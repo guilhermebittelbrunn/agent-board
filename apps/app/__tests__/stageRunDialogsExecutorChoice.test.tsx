@@ -10,6 +10,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { runBoard, runCard } from "./runCardFixtures";
+import { withQueryClient } from "./withQueryClient";
 
 const AUTO_OPTION = /^Automático/;
 const CLOUD_OPTION = /^Nuvem/;
@@ -70,11 +71,12 @@ const choiceRefused = {
 const open = () => {
     render(
         <StageRunDialogs
-            board={{ id: "b1", ...runBoard() } as BoardViewDTO}
+            board={{ ...runBoard(), id: "b1" } as BoardViewDTO}
             boardId="b1"
             boardsDictionary={boardsDictionary}
             cards={[]}
-        />
+        />,
+        { wrapper: withQueryClient }
     );
     act(() => {
         useStageRunDialogStore.getState().requestTrigger({

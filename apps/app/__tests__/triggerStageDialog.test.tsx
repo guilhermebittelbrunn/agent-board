@@ -19,13 +19,21 @@ import {
     TriggerStageDialog,
 } from "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/TriggerStageDialog";
 import { runBoard, runCard } from "./runCardFixtures";
+import { withQueryClient } from "./withQueryClient";
 
 const AUTO_OPTION = /^Automático/;
 const LOCAL_OPTION = /^Runner local/;
+const { uploadMock } = vi.hoisted(() => ({ uploadMock: vi.fn() }));
+
+vi.mock("@/shared/lib/client", () => ({
+    apiClient: { boardDraft: { uploadAttachment: uploadMock } },
+}));
+
 const CLOUD_OPTION = /^Nuvem/;
 
 const STAGE_DEFAULT_NOTE = /padrão da etapa:/;
 const AGAIN = /de novo/;
+const WHAT_TO_CHANGE = /^O que mudar/;
 const DROPPED = /soltou/;
 
 const boardsDictionary =
@@ -63,7 +71,8 @@ const draw = ({
             onRequestedExecutorChange={onRequestedExecutorChange}
             request={request}
             requestedExecutor={requestedExecutor}
-        />
+        />,
+        { wrapper: withQueryClient }
     );
     return { onConfirm, onCancel, onRequestedExecutorChange, request };
 };
@@ -277,6 +286,49 @@ describe("TriggerStageDialog", () => {
         );
     });
 
+    it("uploads a picture before confirming and holds the dialog meanwhile", async () => {
+        const upload = { finish: (value: unknown) => String(value) as unknown };
+        uploadMock.mockReturnValue(
+            new Promise((resolve) => {
+                upload.finish = resolve;
+            })
+        );
+        const request = {
+            card: runCard("search"),
+            stageKey: "analyze",
+            kind: "rerun",
+        } as TriggerRequest;
+        const { onConfirm, onCancel } = draw({ request });
+
+        fireEvent.change(
+            document.querySelector('input[type="file"]') as HTMLInputElement,
+            {
+                target: {
+                    files: [new File(["x"], "a.png", { type: "image/png" })],
+                },
+            }
+        );
+        fireEvent.click(screen.getByRole("button", { name: "Rodar de novo" }));
+        await waitFor(() => expect(uploadMock).toHaveBeenCalled());
+
+        fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+        expect(onCancel).not.toHaveBeenCalled();
+        upload.finish({ path: "uploads/p/a.png", name: "a.png" });
+
+        await waitFor(() =>
+            expect(onConfirm).toHaveBeenCalledWith(
+                {
+                    ...request,
+                    feedback: undefined,
+                    feedbackAttachments: [
+                        { path: "uploads/p/a.png", name: "a.png" },
+                    ],
+                },
+                "auto"
+            )
+        );
+    });
+
     it("shows the field when a card goes back and hides it going forward or from Tasks", () => {
         const label = "O que mudar (opcional)";
         draw({
@@ -480,6 +532,40 @@ describe("TriggerStageDialog", () => {
             await waitFor(() =>
                 expect(onConfirm).toHaveBeenCalledWith(request, "cloud")
             );
+        });
+    });
+
+    const revise = () =>
+        draw({
+            request: {
+                card: runCard("search", { lane: "drafts", stageKey: "spec" }),
+                stageKey: "spec",
+                kind: "revise",
+            },
+        });
+
+    it("requires the request when a change is asked", async () => {
+        const { onConfirm } = revise();
+        const field = screen.getByRole("textbox", { name: WHAT_TO_CHANGE });
+        const confirm = screen.getByRole("button", { name: "Pedir mudança" });
+
+        expect(screen.getByText("Pedir mudança nesta tarefa")).toBeTruthy();
+        expect(screen.queryByText("O que mudar (opcional)")).toBeNull();
+        for (const value of ["", "   "]) {
+            fireEvent.change(field, { target: { value } });
+            fireEvent.click(confirm);
+            expect(
+                await screen.findByText("Escreva o que mudar.")
+            ).toBeTruthy();
+        }
+        expect(onConfirm).not.toHaveBeenCalled();
+
+        fireEvent.change(field, { target: { value: "  Tire o item 3  " } });
+        fireEvent.click(confirm);
+        await waitFor(() => expect(onConfirm).toHaveBeenCalledTimes(1));
+        expect(onConfirm.mock.calls[0]?.[0]).toMatchObject({
+            kind: "revise",
+            feedback: "Tire o item 3",
         });
     });
 });

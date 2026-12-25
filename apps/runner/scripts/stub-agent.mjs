@@ -7,23 +7,33 @@
  * It refuses to push anywhere but a `file://` remote, so it can never touch a real
  * repository.
  *
+ * Like `claude -p --input-format stream-json`, it takes the prompt from the first input line,
+ * echoes every line it takes as a replay and exits only once its input closes.
+ *
  * A prompt without a slug (`/spec --board <id>`) is a discovery: it reads `get_discovery`, sends
  * one proposal naming the state of its checkout, commits nothing and closes the stage.
  *
  * Env: STUB_TURNS (default 3), STUB_OUTCOME or STUB_OUTCOME_<STAGE> (success, needs_input,
  * needs_rework, failed, none), STUB_HANG=1 to wait for a signal, STUB_USAGE_LIMIT=<message> to end
- * the session the way the CLI does when the subscription's allowance runs out, STUB_SESSION=1
+ * the session the way the CLI does when the subscription's allowance runs out, STUB_CLI_ERROR=<code>
+ * to end it on an API error, STUB_SESSION=1
  * to give every turn a text, a Bash call with a description and a subagent call, with a runner
  * token, a GitHub token and an API_KEY assignment (built here, so no secret sits in the repo) in
  * the first text and markup in the second. STUB_DENIALS=1 emits five refused calls (one inside a
  * subagent, one the runner blocks, one with a made-up token, one compound command) and a final
- * `result` that repeats them.
+ * `result` that repeats them. STUB_LIVE=1 waits for one more input line, a card comment, before
+ * closing the stage. STUB_DIRTY_FILE=<name> leaves an uncommitted file; a `--resume` keeps the
+ * session id, or with STUB_RESUME_MISSING=1 fails the way the CLI does for an unknown one.
+ * STUB_UNPUSHED=once commits without pushing and pushes after the first refusal of
+ * `complete_stage`; STUB_UNPUSHED=always never pushes and insists. STUB_GATE=1 answers a refusal of `complete_stage`
+ * with a commit of `gate-fix.txt`, pushed, and tries again.
  */
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { createInterface } from "node:readline";
 
 const argv = process.argv.slice(2);
 const flagValue = (flag) => {
@@ -67,8 +77,33 @@ if (process.env.STUB_SETTINGS_COPY) {
     );
 }
 
-const prompt = flagValue("-p") ?? "";
-const [command, slug] = prompt.split(" ");
+let takePrompt;
+let takeMessage;
+let prompted = false;
+const promptLine = new Promise((resolve) => {
+    takePrompt = resolve;
+});
+const liveMessage = new Promise((resolve) => {
+    takeMessage = resolve;
+});
+const stdin = createInterface({ input: process.stdin });
+const inputClosed = new Promise((resolve) => stdin.once("close", resolve));
+stdin.on("line", (line) => {
+    const record = JSON.parse(line);
+    emit({ ...record, isReplay: true });
+    const text = record.message.content[0].text;
+    if (prompted) {
+        takeMessage(text);
+        return;
+    }
+    prompted = true;
+    takePrompt(text);
+});
+
+if (flagValue("--input-format") !== "stream-json") {
+    fail("esperava --input-format stream-json");
+}
+const [command, slug] = (await promptLine).split(" ");
 
 async function tool(name, input) {
     const response = await fetch(`${apiUrl}/agent/tools/${name}`, {
@@ -88,7 +123,49 @@ async function tool(name, input) {
 
 const git = (...args) => execFileSync("git", args, { encoding: "utf8" }).trim();
 
-const sessionId = randomUUID();
+const COMPLETE_STAGE_TOOL = "mcp__kanban__complete_stage";
+const UNPUSHED_ATTEMPTS = 6;
+
+/** What the CLI does with a `PreToolUse` hook: a deny keeps the call from the board, `updatedInput` replaces its input. */
+function hookedInput(input) {
+    const settingsFile = flagValue("--settings");
+    const settings = settingsFile
+        ? JSON.parse(readFileSync(settingsFile, "utf8"))
+        : {};
+    const hooks = (settings.hooks?.PreToolUse ?? [])
+        .filter((entry) => entry.matcher === COMPLETE_STAGE_TOOL)
+        .flatMap((entry) => entry.hooks);
+    let asked = input;
+    for (const hook of hooks) {
+        const output = execFileSync("/bin/sh", ["-c", hook.command], {
+            encoding: "utf8",
+            input: JSON.stringify({
+                hook_event_name: "PreToolUse",
+                tool_name: COMPLETE_STAGE_TOOL,
+                cwd: process.cwd(),
+                tool_input: asked,
+            }),
+        });
+        const answer =
+            output === "" ? null : JSON.parse(output).hookSpecificOutput;
+        if (answer?.permissionDecision === "deny") {
+            return null;
+        }
+        asked = answer?.updatedInput ?? asked;
+    }
+    return asked;
+}
+
+const resumed = flagValue("--resume");
+if (resumed && process.env.STUB_RESUME_MISSING === "1") {
+    emit({
+        type: "result",
+        subtype: "error_during_execution",
+        num_turns: 0,
+    });
+    fail(`No conversation found with session ID: ${resumed}`);
+}
+const sessionId = resumed ?? randomUUID();
 emit({ type: "system", subtype: "init", session_id: sessionId });
 
 const DEFAULT_TURNS = 3;
@@ -206,6 +283,7 @@ if (slug === "--board") {
         num_turns: turns,
         session_id: sessionId,
     });
+    await inputClosed;
     process.exit(0);
 }
 
@@ -263,6 +341,10 @@ if (process.env.STUB_DENIALS === "1") {
     emitDenials();
 }
 
+if (process.env.STUB_DIRTY_FILE) {
+    writeFileSync(process.env.STUB_DIRTY_FILE, "uncommitted\n");
+}
+
 if (process.env.STUB_USAGE_LIMIT) {
     emit({
         type: "result",
@@ -274,8 +356,33 @@ if (process.env.STUB_USAGE_LIMIT) {
     process.exit(1);
 }
 
+if (process.env.STUB_CLI_ERROR) {
+    emit({
+        type: "assistant",
+        parent_tool_use_id: null,
+        error: process.env.STUB_CLI_ERROR,
+        message: {
+            id: "msg_cli_error",
+            model: "<synthetic>",
+            content: [{ type: "text", text: "API Error" }],
+        },
+    });
+    emit({
+        type: "result",
+        subtype: "success",
+        is_error: true,
+        result: "API Error",
+        session_id: sessionId,
+    });
+    process.exit(1);
+}
+
 if (process.env.STUB_HANG === "1") {
     await new Promise(() => setInterval(() => null, HANG_TICK_MS));
+}
+
+if (process.env.STUB_LIVE === "1") {
+    await liveMessage;
 }
 
 await tool("post_update", {
@@ -293,20 +400,45 @@ writeFileSync(
     file,
     `# ${command} ${slug}\n\nEscrito pelo agente de teste do runner.\n`
 );
-git("add", file);
-git(
-    "-c",
-    "user.name=runner-stub",
-    "-c",
-    "user.email=runner-stub@localhost",
-    "-c",
-    "commit.gpgsign=false",
-    "commit",
-    "--allow-empty",
-    "-m",
-    `docs(features): ${slug} ${stage} smoke`
-);
-git("push", "-u", "origin", view.run.branch);
+function commit(added, message) {
+    git("add", added);
+    git(
+        "-c",
+        "user.name=runner-stub",
+        "-c",
+        "user.email=runner-stub@localhost",
+        "-c",
+        "commit.gpgsign=false",
+        "commit",
+        "--allow-empty",
+        "-m",
+        message
+    );
+}
+commit(file, `docs(features): ${slug} ${stage} smoke`);
+const push = () => git("push", "-u", "origin", view.run.branch);
+const unpushed = process.env.STUB_UNPUSHED;
+if (!unpushed) {
+    push();
+}
+
+async function completeStage(input) {
+    for (let attempt = 1; attempt <= UNPUSHED_ATTEMPTS; attempt += 1) {
+        const asked = hookedInput(input);
+        if (asked !== null) {
+            await tool("complete_stage", asked);
+            return;
+        }
+        if (unpushed === "once") {
+            push();
+        }
+        if (process.env.STUB_GATE === "1") {
+            writeFileSync("gate-fix.txt", "fixed\n");
+            commit("gate-fix.txt", "fix: what the gate asked for");
+            push();
+        }
+    }
+}
 
 const outcome =
     process.env[`STUB_OUTCOME_${stage.toUpperCase().replaceAll("-", "_")}`] ??
@@ -336,7 +468,7 @@ if (outcome !== "none") {
             ],
         });
     }
-    await tool("complete_stage", {
+    await completeStage({
         ...ref,
         outcome,
         summary: [
@@ -358,3 +490,5 @@ emit({
     num_turns: turns,
     session_id: sessionId,
 });
+await inputClosed;
+process.exit(0);

@@ -22,6 +22,7 @@ const SETTLE_MS = 20;
 
 const apiWith = (claim: RunnerApi["claim"]): RunnerApi => ({
     claim,
+    reportVerification: vi.fn(),
     heartbeat: vi.fn(),
     finish: vi.fn(),
     tool: vi.fn(),
@@ -134,6 +135,7 @@ describe("pollForWork with a health monitor", () => {
                     controller.abort();
                     return Promise.resolve({ job: null });
                 }),
+            reportVerification: vi.fn(),
             heartbeat: vi.fn(),
             finish,
             tool,

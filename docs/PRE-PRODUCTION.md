@@ -231,6 +231,8 @@ A chave restrita responde **403**; **400** quer dizer que ela aceita chamada de 
 - [ ] A política de TTL em `runSession.expiresAt` ativa no console, pelo mesmo deploy. Sem ela, os registros
       de sessão passam dos 30 dias e só o armazenamento cresce. O emulador não aplica TTL, então a exclusão só
       se confere em produção
+- [ ] A política de TTL em `chatWebhookDelivery.expiresAt` ativa no console, pelo mesmo deploy. Sem ela, os
+      registros de envio ao Discord passam dos 90 dias; a proteção contra mensagem repetida continua valendo
 - [ ] Os índices de `entity` e os dois de `user` (`deletedAt` + `type`, `deletedAt` + `lastAccessAt`)
       apagados no console, ou com `--force` no deploy
 
@@ -332,21 +334,19 @@ Opções, todas com custo:
   "Relógio da agenda de ciclos" abaixo.
 
 **Por quê:** a API não tem worker. O que depende de evento (disparo, resultado, parada, resposta) roda no próprio
-request. O que depende do relógio (o prazo de cada execução e, no emulador, a resposta do executor de teste) roda no
-começo de `GET /boards/<id>/cards` e `GET /boards/<id>/cards/<slug>`. O quadro consulta a cada 5 segundos enquanto há
-card na fila ou rodando.
+request. O que depende do relógio (o prazo de cada execução, o runner que parou de responder e a fila) roda quando
+alguém lê o board, quando um runner de um membro consulta o board (`claim` ou heartbeat) e no cron diário
+`GET /cron/cycle-schedules`. Com execução ativa, no máximo uma vez por minuto por board.
 
-**O que acontece sem ele:** com alguém olhando o board, o prazo é aplicado em até 5 segundos. Sem ninguém olhando,
-uma execução vencida continua `running` no banco até a próxima leitura; a tela nunca mostra o estado velho, porque a
-leitura aplica o prazo antes de responder. A etapa seguinte de um card que estourou o prazo de madrugada só começa
-quando alguém abre o board. Gatilho para reavaliar: o primeiro ciclo noturno que travar por isso.
-
-Com runner local, o ciclo não depende mais disso para prazos: o runner avisa o `finish` com `exit: "deadline"` e o
-board fecha a execução vencida na hora (spec `cycle-runs`). Continua dependendo para um `run` que nenhum runner pegou.
+**O que acontece sem ele:** quem tem uma máquina com runner ligada está coberto. Sem runner de nenhum membro e sem
+ninguém no board, uma execução vencida continua `running` até a próxima leitura ou até o cron diário; a tela pode
+levar cerca de um minuto para mostrar o prazo vencido. Gatilho para reavaliar: execuções na nuvem travando fila sem
+runner ligado, ou consumo diário acima de 25 mil leituras no painel do Firebase.
 
 **Como verificar:** no emulador, `pnpm --filter api fake-executor script <boardId> <slug> silent`, disparar a etapa,
 esperar o card ficar Rodando e rodar `pnpm --filter api fake-executor expire <boardId> <slug>`. O card continua
-Rodando no Firestore até o quadro ser aberto; ao abrir, vira "Falhou" com "O agente não respondeu em 45 min.".
+Rodando no Firestore até o quadro ser aberto ou um runner do membro consultar o board; aí vira "Falhou" com
+"O agente não respondeu em 45 min.".
 
 ### Relógio da agenda de ciclos (spec `cycle-schedule`, 2026-12-09)
 
@@ -366,16 +366,18 @@ Rodando no Firestore até o quadro ser aberto; ao abrir, vira "Falhou" com "O ag
      `GET /cron/cycle-schedules` com o header `Authorization: Bearer <CRON_SECRET>` a cada 15 minutos, ou Vercel
      Pro com cron por minuto.
 
-**Por quê:** a API não tem worker. Com o board aberto, a leitura de 5 em 5 segundos já começa o ciclo no horário.
+**Por quê:** a API não tem worker. Com o board aberto, a leitura periódica da tela já começa o ciclo no horário.
 Com ninguém olhando, só um relógio externo chama a rota.
 
 **O que acontece sem ele:** a agenda dispara na primeira leitura do board depois do horário, até 3 horas depois.
 Passadas as 3 horas sem leitura nem chamada da rota, o horário é registrado como perdido ("perdido, ninguém abriu o
 board nem acionou o relógio a tempo" na Configuração) e nenhum ciclo começa fora de hora; o próximo horário segue
-normal. A rota só varre agendas ligadas e responde contagens, nunca dados de board.
+normal. A mesma rota move o relógio de todo board com execução ativa, depois das agendas, e responde contagens, nunca
+dados de board.
 
 **Como verificar:** `curl -H "Authorization: Bearer $CRON_SECRET" https://<api>/cron/cycle-schedules` responde
-`{"data":{"boards":N,"fired":M}}`; sem o header, `401`.
+`{"data":{"boards":N,"fired":M,"moved":K}}` (`moved` são os boards com execução ativa varridos); sem o header,
+`401`.
 
 ### Expiração dos prints (spec `run-data-retention`, 2026-12-16)
 
@@ -389,14 +391,15 @@ normal. A rota só varre agendas ligadas e responde contagens, nunca dados de bo
    marca nada.
 
 **Por quê:** os prints das etapas ficam no bucket para sempre. A rotina apaga os de cards que saíram do fluxo há
-mais que `retention.imageDays` (padrão 90 dias).
+mais que `retention.imageDays` (padrão 90 dias), prints e imagens de comentário. A mesma rotina apaga o arquivo
+enviado e não ligado a nada em 24 horas; como ela é diária, isso acontece entre 24 e 48 horas depois do upload.
 
 **Aviso da primeira rodada:** não há backfill. Na primeira rodada em produção, todo card que saiu do fluxo há
 mais de 90 dias perde os prints, no máximo 50 cards por dia. Quem quiser manter mais tempo põe
 `retention.imageDays` no `board.yml` antes do deploy.
 
 **Como verificar:** `curl -H "Authorization: Bearer $CRON_SECRET" https://<api>/cron/artifact-retention`
-responde `{"data":{"boards":N,"cards":M,"images":K,"failed":0}}`; sem o header, `401`.
+responde `{"data":{"boards":N,"cards":M,"images":K,"failed":0,"uploads":{"removed":R,"failed":0}}}`; sem o header, `401`.
 
 ### Token do agente no connector MCP da nuvem (spec `agent-contract`, 2026-11-26)
 
@@ -456,6 +459,11 @@ as etapas, a cota acabou às 19:17 (horário de Brasília) e a API passou a resp
 Com ela, a tabela acima deixa de valer: o runner faz poll a cada 30 s, recua para 120 s depois de 5 minutos sem
 trabalho e lê dois documentos por poll, o que dá cerca de 1.500 leituras por dia para um runner ocioso. O
 `--poll-interval 30` deixa de ser necessário.
+
+**Atualização (2026-12-25):** o runner também move o relógio dos boards, e o poll ocioso passa a ler três documentos,
+um deles depois da resposta. São 720 polls por dia, ou 2.160 leituras, quando nenhum board tem execução ativa. Com
+execução ativa, um runner ocupado o dia inteiro num board só passa de 5.760 para cerca de 11.520 leituras, na conta
+feita sobre o código.
 
 ### Índice de cards alterados (spec `firestore-read-budget`, 2026-11-29)
 
@@ -554,9 +562,10 @@ que ele aceita o que a API manda.
 
 **O que acontece sem ela:** a API sobe e o build passa. O boot imprime
 `[push] WEB_PUSH_VAPID_PRIVATE_KEY is not set: push to devices is switched off.` (ou a versão de erro, quando o valor
-não é uma chave P-256 de 32 bytes em base64url). A aba Notificações da conta fica como antes, sem a seção de
-dispositivos, e `POST /push-subscriptions` responde `503 WEB_PUSH_NOT_CONFIGURED`. O sino e o aviso do navegador com a
-aba aberta seguem iguais. No emulador do Firestore vale uma chave de desenvolvimento pública.
+não é uma chave P-256 de 32 bytes em base64url). A aba Notificações da conta fica sem a coluna de push, sem o
+horário de silêncio e sem a seção de dispositivos, e `POST /push-subscriptions` responde `503 WEB_PUSH_NOT_CONFIGURED`.
+O sino e o aviso do navegador com a aba aberta seguem iguais. No emulador do Firestore vale uma chave de
+desenvolvimento pública.
 
 **Trocar a chave:** toda inscrição feita com a chave antiga deixa de valer e é apagada no envio seguinte. Cada pessoa
 ativa de novo em cada dispositivo.
@@ -722,6 +731,38 @@ Firestore exige índice composto para isso. O emulador não exige, então nenhum
 `[flow-metrics] index-missing` no log da API. Cada abertura sem cache lê cerca de 600 documentos no volume de
 referência (40 features por mês) e até 2.550 no teto; se `truncated` aparecer com frequência ou a aba de uso
 passar de 40 mil leituras num dia, reavaliar um agregado gravado.
+
+### Webhook do Discord do board (spec `chat-webhook-notifications`, 2026-12-23)
+
+**O que fazer:** no ambiente da API de produção, conferir `CREDENTIALS_ENCRYPTION_KEY` (a mesma das credenciais da
+nuvem) e `NEXT_PUBLIC_APP_URL`. Publicar o TTL com `npx -y firebase-tools@latest deploy --only firestore:indexes`.
+Depois, cadastrar um webhook de um canal de teste e conferir no Discord real: a mensagem chega com negrito e link;
+um card com `@everyone` no título não notifica ninguém; um webhook apagado mostra o código HTTP na tela.
+
+**Por quê:** a URL fica cifrada com a chave das credenciais e o link da mensagem sai do endereço do app. O formato da
+URL, o limite de 2000 caracteres, `allowed_mentions` e `?wait=true` não foram conferidos contra o Discord: os testes
+usam um `fetch` falso.
+
+**O que acontece sem isso:** sem a chave, a seção Discord aparece desligada e nada é enviado. Trocar a chave obriga a
+colar a URL de novo. Sem `NEXT_PUBLIC_APP_URL`, a mensagem sai sem link. Sem o TTL, os registros de envio ficam no
+banco.
+
+**Como verificar:** em Configuração, Discord, "Enviar teste" mostra que o Discord aceitou e a mensagem aparece no
+canal com o link do board.
+
+---
+
+### Permissões do revert de entrega (spec `delivery-revert`, 2026-12-24)
+
+- [ ] Num repositório de teste com o App instalado, "Reverter entrega" abre a PR só com Contents e Pull requests em escrita
+- [ ] Anotado o que o GitHub responde num revert com conflito e num revert de PR que mexeu em `.github/workflows/`
+- [ ] Conferido que a branch criada se chama `revert-<número>-<branch>` e que o CI do repositório roda na PR
+
+**Por quê:** a mutation `revertPullRequest` só foi exercitada contra o GitHub falso. O board usa o nome da branch
+para recuperar uma PR criada e não gravada no card.
+
+**O que acontece sem isso:** se o contrato ou a permissão forem outros, o card mostra o erro com o link da PR
+original e a pessoa reverte pelo GitHub.
 
 ---
 

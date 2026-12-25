@@ -1,7 +1,7 @@
 export const runnersTranslations = {
     "pt-br": {
-        triggerLabel: "Runners: {online} online, {busy} em uso",
-        triggerLabelNone: "Runners: nenhum online",
+        triggerLabel: "Runners: {online} online · {busy} em uso",
+        triggerLabelNone: "Runners: nenhum runner online",
         summary: "{online} online · {busy} em uso",
         summaryNone: "Nenhum runner online",
         title: "Seus runners",

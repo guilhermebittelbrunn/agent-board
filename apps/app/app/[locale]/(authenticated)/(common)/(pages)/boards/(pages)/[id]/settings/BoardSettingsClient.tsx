@@ -16,6 +16,7 @@ import {
     FileCode2Icon,
     HistoryIcon,
     LayersIcon,
+    MessageSquareIcon,
     RefreshCwIcon,
     ShieldCheckIcon,
     TelescopeIcon,
@@ -33,6 +34,7 @@ import { useMyAccount } from "@/shared/hooks/useMyAccount";
 import { useFormatDisplayDateTime } from "@/shared/lib/formatDisplayDateTime";
 import { BoardActivitySection } from "../../../(components)/BoardActivitySection";
 import { BoardBreadcrumb } from "../../../(components)/BoardBreadcrumb";
+import { BoardChatWebhookSection } from "../../../(components)/BoardChatWebhookSection";
 import { BoardCycleScheduleForm } from "../../../(components)/BoardCycleScheduleForm";
 import { BoardDiscoverySettingsForm } from "../../../(components)/BoardDiscoverySettingsForm";
 import { BoardFlowSettingsForm } from "../../../(components)/BoardFlowSettingsForm";
@@ -197,6 +199,73 @@ function StagesSection({
     );
 }
 
+function settingsMenuItems(
+    settingsCopy: BoardsDictionary["settings"],
+    canConfigure: boolean,
+    canReadActivity: boolean
+) {
+    return [
+        {
+            key: "source",
+            label: settingsCopy.menu.source,
+            icon: <FileCode2Icon aria-hidden />,
+        },
+        {
+            key: "stages",
+            label: settingsCopy.menu.stages,
+            icon: <LayersIcon aria-hidden />,
+        },
+        {
+            key: "flow",
+            label: settingsCopy.menu.flow,
+            icon: <WorkflowIcon aria-hidden />,
+        },
+        {
+            key: "cycle",
+            label: settingsCopy.menu.cycle,
+            icon: <CalendarClockIcon aria-hidden />,
+        },
+        {
+            key: "discovery",
+            label: settingsCopy.menu.discovery,
+            icon: <TelescopeIcon aria-hidden />,
+        },
+        {
+            key: "members",
+            label: settingsCopy.menu.members,
+            icon: <UsersIcon aria-hidden />,
+        },
+        {
+            key: "runners",
+            label: settingsCopy.menu.runners,
+            icon: <CpuIcon aria-hidden />,
+        },
+        {
+            key: "scheduled",
+            label: settingsCopy.menu.scheduled,
+            icon: <CalendarClockIcon aria-hidden />,
+        },
+        ...(canConfigure
+            ? [
+                  {
+                      key: "chat",
+                      label: settingsCopy.menu.chat,
+                      icon: <MessageSquareIcon aria-hidden />,
+                  },
+              ]
+            : []),
+        ...(canReadActivity
+            ? [
+                  {
+                      key: "activity",
+                      label: settingsCopy.menu.activity,
+                      icon: <HistoryIcon aria-hidden />,
+                  },
+              ]
+            : []),
+    ];
+}
+
 export function BoardSettingsClient() {
     const params = useParams<{ id: string }>();
     const id = typeof params.id === "string" ? params.id : "";
@@ -308,6 +377,9 @@ export function BoardSettingsClient() {
                       boardsDictionary={boardsDictionary}
                   />
               ),
+              chat: canReload ? (
+                  <BoardChatWebhookSection board={board} />
+              ) : null,
               activity: canReadActivity ? (
                   <BoardActivitySection board={board} />
               ) : null,
@@ -317,7 +389,7 @@ export function BoardSettingsClient() {
     return (
         <Container
             header={
-                <div className="flex flex-col gap-4">
+                <div className="flex flex-col gap-2 md:gap-4">
                     <BoardBreadcrumb
                         boardId={id}
                         boardName={board?.name}
@@ -343,57 +415,11 @@ export function BoardSettingsClient() {
         >
             {board ? (
                 <SectionMenuLayout
-                    items={[
-                        {
-                            key: "source",
-                            label: settingsCopy.menu.source,
-                            icon: <FileCode2Icon aria-hidden />,
-                        },
-                        {
-                            key: "stages",
-                            label: settingsCopy.menu.stages,
-                            icon: <LayersIcon aria-hidden />,
-                        },
-                        {
-                            key: "flow",
-                            label: settingsCopy.menu.flow,
-                            icon: <WorkflowIcon aria-hidden />,
-                        },
-                        {
-                            key: "cycle",
-                            label: settingsCopy.menu.cycle,
-                            icon: <CalendarClockIcon aria-hidden />,
-                        },
-                        {
-                            key: "discovery",
-                            label: settingsCopy.menu.discovery,
-                            icon: <TelescopeIcon aria-hidden />,
-                        },
-                        {
-                            key: "members",
-                            label: settingsCopy.menu.members,
-                            icon: <UsersIcon aria-hidden />,
-                        },
-                        {
-                            key: "runners",
-                            label: settingsCopy.menu.runners,
-                            icon: <CpuIcon aria-hidden />,
-                        },
-                        {
-                            key: "scheduled",
-                            label: settingsCopy.menu.scheduled,
-                            icon: <CalendarClockIcon aria-hidden />,
-                        },
-                        ...(canReadActivity
-                            ? [
-                                  {
-                                      key: "activity",
-                                      label: settingsCopy.menu.activity,
-                                      icon: <HistoryIcon aria-hidden />,
-                                  },
-                              ]
-                            : []),
-                    ]}
+                    items={settingsMenuItems(
+                        settingsCopy,
+                        canReload,
+                        canReadActivity
+                    )}
                     label={settingsCopy.menu.label}
                 >
                     {(section) => sectionContent[section] ?? null}

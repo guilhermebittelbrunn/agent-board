@@ -17,6 +17,7 @@ import type { RadioOption } from "@repo/design-system/components/ui/radio-group-
 import { getDictionary } from "@repo/internationalization/client";
 import {
     canTriggerStages,
+    cycleBusySlugs,
     cycleDependencyWarnings,
     type StageExecutorOptions,
 } from "@repo/kanban-contract";
@@ -34,6 +35,7 @@ import { PageHeader } from "@/shared/components/ui/PageHeader";
 import { useListRunners } from "@/shared/hooks/useListRunners";
 import { onlineSlots } from "@/shared/lib/runnerAvailability";
 import { COMMON_ROUTES } from "../../../../../../paths";
+import { boardAncestors } from "../../../../(components)/boardAncestors";
 import {
     type BoardsDictionary,
     fillMessage,
@@ -43,7 +45,6 @@ import { CycleExecutorPlan } from "../../../../(components)/CycleExecutorPlan";
 import { CycleSpecPicker } from "../../../../(components)/CycleSpecPicker";
 import { isCycleCandidate } from "../../../../(components)/cycleCandidates";
 import { cycleExecutorState } from "../../../../(components)/cycleExecutorState";
-import { isCycleLive } from "../../../../(components)/cycleRefetch";
 import { executorChoiceOptions } from "../../../../(components)/executorChoiceOptions";
 import { useBoardCycleCrud } from "../../../../(hooks)/useBoardCycleCrud";
 import { useFindBoardById } from "../../../../(hooks)/useFindBoardById";
@@ -199,11 +200,7 @@ export function NewCycleClient() {
     });
 
     const candidates = useMemo(() => {
-        const inActiveCycle = new Set(
-            cycles
-                .filter(isCycleLive)
-                .flatMap((cycle) => cycle.items.map((item) => item.slug))
-        );
+        const inActiveCycle = cycleBusySlugs(cycles);
         return cards
             .filter(
                 (card) =>
@@ -264,16 +261,12 @@ export function NewCycleClient() {
     return (
         <>
             <Header
-                breadcrumbs={[
-                    {
-                        label: routes.boards.list.label,
-                        href: routes.boards.list.url,
-                    },
-                    {
-                        label: board?.name ?? routes.boards.cycles(id).label,
-                        href: routes.boards.cycles(id).url,
-                    },
-                ]}
+                breadcrumbs={boardAncestors(
+                    routes.boards,
+                    id,
+                    board?.name,
+                    "cycles"
+                )}
                 page={newCopy.title}
             />
             <Container

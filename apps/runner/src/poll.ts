@@ -6,8 +6,10 @@ import {
     isUnauthorized,
     type RunnerApi,
 } from "./api.ts";
+import { runnerPaths } from "./config.ts";
 import { blocksWork, type HealthMonitor } from "./health.ts";
-import { type JobContext, runJob, runLog } from "./run-job.ts";
+import { sweepKeptWorktrees } from "./leftovers.ts";
+import { type JobContext, removeWorktree, runJob, runLog } from "./run-job.ts";
 
 /**
  * Copies of `RUNNER_POLL_MS`, `RUNNER_IDLE_POLL_MS` and `RUNNER_IDLE_AFTER_MS` from
@@ -112,6 +114,16 @@ function createDiskGuard(options: PollOptions): () => Promise<boolean> {
                 );
             }
             lowDisk = true;
+            // The sweep otherwise only runs when a job is taken, which low disk prevents.
+            await sweepKeptWorktrees(
+                runnerPaths(options.home),
+                Date.now(),
+                removeWorktree
+            ).catch((error: Error) =>
+                options.log(
+                    `não deu para limpar as pastas vencidas: ${error.message}`
+                )
+            );
             return false;
         }
         if (lowDisk) {

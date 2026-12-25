@@ -102,7 +102,7 @@ então o board é construído. As opções abaixo servem de referência de produ
 | GitHub Projects + Actions | Board nativo e workflows no mesmo lugar | Mover coluna não dispara workflow direto (exige um GitHub App no meio); pouco espaço para o relatório de cada etapa |
 
 Duas ideias copiadas: os estados do Projects (*aguardando você* como sinal no card, não como coluna) e o MCP
-do Cline Kanban, que deixa o agente quebrar um épico em cards ligados (`kanban.create_card`). No board, o agente sugere no `complete_stage` e uma pessoa transforma em rascunho.
+do Cline Kanban, que deixa o agente quebrar um épico em cards ligados (`kanban.create_card`). No board, o agente sugere no `complete_stage` e uma pessoa transforma em rascunho, e a escrita de um rascunho pode propor a divisão do pedido em partes ligadas.
 
 ## Riscos e mitigações
 
@@ -114,6 +114,7 @@ preview. Os dois têm mitigação barata se entrarem desde o MVP.
 | Tarefas agendadas e Managed Agents estão em preview/beta; a API pode mudar | Cada executor atrás de um adapter; o board não depende de nenhum deles |
 | Agente sem supervisão commita onde não deve | O runner passa a toda sessão, por `--settings`, um hook `PreToolUse` que recusa commit em branch protegida, envio para ela e envio forçado, com a lista `protectedBranches` do `board.yml`; vale também com `--dangerously-skip-permissions` e avisa o card. O mesmo `--settings` fixa `disableAllHooks: false`, então os hooks que o repositório desligou voltam a rodar nessas sessões. O hook lê texto e deixa passar quando falha (alias, `sh -c`, arquivo de configuração ilegível), por isso o ruleset no GitHub continua sendo a proteção do lado do servidor. Além disso, nunca merge automático e limite de turnos por etapa |
 | Agente grava segredo num artefato versionado (senha em `test/report.md`) | O mesmo hook `PreToolUse` roda o Gitleaks antes de `git commit` e `git push` e recusa com arquivo e linha, sem o valor, avisando o card; liga e desliga por `secretScan` no `board.yml`. O hook lê texto (alias e `sh -c` escapam) e falha aberto sem Gitleaks, com erro ou com a varredura acima de 40 s; o job `secrets` do CI e a push protection do GitHub ficam como proteção do lado do servidor |
+| Agente fecha a etapa sem push e o trabalho some com o worktree | No runner local, o hook recusa `success` com commit ou arquivo fora da branch remota, até três vezes; depois o relatório mostra o que ficou para trás e, em ciclo, a etapa falha. Etapas na nuvem não são conferidas |
 | Injeção de prompt via spec, comentário de PR ou ClickUp | Conteúdo do card tratado como dado; o disparo leva só campos esperados (card, slug, etapa); as tarefas agendadas já marcam o texto do disparo como não confiável; no runner local, a ferramenta Read nunca lê a pasta de credenciais do runner nem `~/.ssh`, e um board pode ligar o sandbox do Claude Code (`sandbox` no `board.yml`), que limita a escrita dos comandos ao worktree e a rede a uma lista de domínios |
 | Loop review ↔ develop queimando tokens | No máximo duas voltas; na terceira o card para em *aguardando você*; limite de turnos por etapa |
 | Cards em paralelo conflitando (i18n, lockfile) | Limite WIP por coluna e rebase antes do review |
@@ -139,11 +140,13 @@ preview. Os dois têm mitigação barata se entrarem desde o MVP.
 | Fonte do backlog | `specs/` + `specs/BACKLOG.md` de cada repositório importado |
 | Com que credencial a etapa roda | A de quem disparou; API key do board como fallback (fase 4) |
 | Merge da PR | Nunca automático: o board mergeia só quando alguém com papel `operator` ou acima clica em "Fazer merge" e confirma. Exige PR fora do rascunho, sem conflito, com checks passando (ou sem nenhum check, quando a etapa declara `requireChecks: false`) e a cabeça que a pessoa viu; o método vem de `pullRequest.mergeMethod` (padrão `merge`) |
+| Revert da entrega | Do card concluído, quem é `operator` ou acima abre a PR de revert. O merge dela é manual, com as exigências das outras PRs, e o card continua em Concluído, marcado como Revertida e ainda contado nos Números |
 | Conflito da PR | Um agente resolve a pedido (`onConflict`, gatilho `pr_conflict`, comando `/resolve-conflicts`), com merge da base na branch do card e sem rebase. O "Atualizar com a base" sem conflito é só a chamada `update-branch` do GitHub, sem agente |
 | CI vermelho da PR | Com `onChecksFailed` na etapa de PR, um agente corrige sozinho (gatilho `pr_checks`, comando `/fix-checks`), uma vez por commit e até `maxCheckFixRunsPerPr` vezes por PR; depois o card espera uma pessoa. Sem merge automático |
 | Executores no MVP | Runner local (Agent SDK) primeiro; nuvem (tarefas agendadas com gatilho de API) na fase 2 |
 | Modelo e esforço de cada execução | Quem dispara pode trocar modelo e esforço só daquela execução (`modelOverride` na run); o padrão continua no `board.yml`. Ciclos e disparos automáticos usam o padrão da etapa |
 | Executor de cada execução | Quem dispara escolhe Automático, Runner local ou Nuvem (`requestedExecutor`); o board não tem executor padrão. Automático segue a ordem de credencial de `ACCESS.md`; escolha explícita não faz fallback |
+| Gates da etapa | O runner mede o comando `verify` fora da sessão e a API só aceita `success` com essa medição; o hook do Claude Code só dá a resposta na mesma sessão |
 
 ## Em aberto
 
@@ -152,6 +155,12 @@ preview. Os dois têm mitigação barata se entrarem desde o MVP.
 - PR aberta automaticamente como draft, ou só depois de aprovação no card?
 - GitHub App do board instalado na organização inteira ou repositório a repositório?
 - Projeto Firebase novo para o agent-board (recomendado) ou reaproveitar um existente?
+
+## Retomada automática de etapa interrompida
+
+A execução seguinte a um corte por limite de uso ou por prazo espera o runner que guardou a sessão por 15 minutos,
+valor fixo no contrato. O prazo dá direito a uma retomada por etapa, para uma etapa em círculo não consumir mais do
+que as tentativas de hoje. O limite de uso fica fora desse teto e do botão "Continuar".
 
 ## Fontes
 

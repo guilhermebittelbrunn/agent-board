@@ -1,3 +1,4 @@
+/** biome-ignore-all lint/style/noMagicNumbers: limits are the fixtures of these cases. */
 import { describe, expect, it } from "vitest";
 import { type StageConfig, stageConfigSchema } from "../src/boardConfig";
 import { diffBoardStages, isEmptyStagesDiff } from "../src/boardConfigDiff";
@@ -219,5 +220,28 @@ describe("diffBoardStages with onChecksFailed", () => {
         expect(diff.changed).toEqual([
             { key: "pr", column: "PR", fields: ["onChecksFailed"] },
         ]);
+    });
+});
+
+describe("diffBoardStages with a verification", () => {
+    const withVerify = (command: string, timeoutMinutes = 10) => [
+        stage("develop", { verify: { command, timeoutMinutes } }),
+    ];
+
+    it("reports a changed command or time limit, not an equal object", () => {
+        const before = withVerify("pnpm test");
+
+        expect(
+            isEmptyStagesDiff(diffBoardStages(before, withVerify("pnpm test")))
+        ).toBe(true);
+        for (const after of [
+            withVerify("pnpm check"),
+            withVerify("pnpm test", 20),
+            [stage("develop")],
+        ]) {
+            expect(diffBoardStages(before, after).changed[0]?.fields).toEqual([
+                "verify",
+            ]);
+        }
     });
 });

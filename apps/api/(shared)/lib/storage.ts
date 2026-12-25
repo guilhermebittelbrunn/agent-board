@@ -7,6 +7,7 @@ import {
 import { getStorageAdmin } from "@repo/auth/server";
 import { logEvent } from "@repo/shared/utils/helpers/log";
 import { env } from "@/env";
+import { UPLOAD_PREFIX } from "./object-path";
 
 const MS_PER_SECOND = 1000;
 const SECONDS_PER_MINUTE = 60;
@@ -17,7 +18,6 @@ const SECONDS_PER_MINUTE = 60;
 const SIGNED_URL_TTL_MINUTES = 15;
 const SIGNED_URL_TTL_MS =
     SIGNED_URL_TTL_MINUTES * SECONDS_PER_MINUTE * MS_PER_SECOND;
-const UPLOAD_PREFIX = "uploads";
 
 /**
  * Owner segment is the Firestore profile id, object name is a v4 UUID and the extension
@@ -47,6 +47,9 @@ const bucketName = (): string =>
 
 const bucket = () => getStorageAdmin().bucket(bucketName());
 
+// biome-ignore lint/performance/noBarrelFile: callers name these from the bucket module
+export { isOwnedBy, objectIdOf, ownerPrefix } from "./object-path";
+
 export const buildObjectPath = (ownerId: string, extension: string): string =>
     `${UPLOAD_PREFIX}/${ownerId}/${randomUUID()}.${extension}`;
 
@@ -55,22 +58,6 @@ export const isStorageObjectPath = (value: string): boolean =>
 
 export const isAttachmentObjectPath = (value: string): boolean =>
     ATTACHMENT_OBJECT_PATH_RE.test(value);
-
-const OBJECT_EXTENSION_RE = /\.[a-z]+$/;
-
-/** The object name without its extension: the UUID an attachment is known by. */
-export const objectIdOf = (path: string): string =>
-    path.slice(path.lastIndexOf("/") + 1).replace(OBJECT_EXTENSION_RE, "");
-
-/**
- * Everything an owner ever uploaded lives under this one prefix, whatever the resource,
- * which is what lets an erasure sweep by prefix instead of gaining a step per feature.
- */
-export const ownerPrefix = (ownerId: string): string =>
-    `${UPLOAD_PREFIX}/${ownerId}/`;
-
-export const isOwnedBy = (path: string, ownerId: string): boolean =>
-    path.startsWith(ownerPrefix(ownerId));
 
 export async function putObject(
     path: string,

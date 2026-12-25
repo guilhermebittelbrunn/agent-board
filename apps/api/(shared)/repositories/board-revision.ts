@@ -37,6 +37,15 @@ export function boardRevisionPatch({
     };
 }
 
+/** Queues a delivery, merged into the board write; a new one does not inherit attempts or waits. */
+export const releaseQueueEntry = (slug: string): DocumentData => ({
+    releaseQueue: {
+        slugs: FieldValue.arrayUnion(slug),
+        attempts: 0,
+        nextAttemptAt: null,
+    },
+});
+
 const boardRef = (db: Firestore, boardId: string) =>
     db.collection(BOARD_TABLE).doc(boardId);
 

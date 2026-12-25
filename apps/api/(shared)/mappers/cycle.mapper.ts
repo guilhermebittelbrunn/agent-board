@@ -14,6 +14,7 @@ import {
     type CycleOnFailure,
     type CycleOptions,
     type CycleOrigin,
+    type CycleQueueChange,
     type CycleStatus,
     type CycleUntil,
     REQUESTED_EXECUTORS,
@@ -33,6 +34,12 @@ export type CycleFirestoreRow = Record<string, unknown> & { id: string };
 export type CycleItemRecord = CycleItemState & {
     cardId: string;
     title: string;
+    removedBy: RunPerson | null;
+};
+
+export type CycleQueueChangeRecord = CycleQueueChange & {
+    by: RunPerson;
+    at: string;
 };
 
 /** The stored cycle as the API sees it; `CycleDTO` is what leaves the API. */
@@ -46,6 +53,7 @@ export type CycleRecord = {
     /** Where each stage runs, fixed at creation; empty on cycles that predate it. */
     executorPlan: CycleExecutorPlanEntry[];
     items: CycleItemRecord[];
+    queueChanges: CycleQueueChangeRecord[];
     startedBy: RunPerson;
     stoppedBy: RunPerson | null;
     pausedAt: string | null;
@@ -65,6 +73,7 @@ const PERSISTED_KEYS = [
     "options",
     "executorPlan",
     "items",
+    "queueChanges",
     "startedBy",
     "stoppedBy",
     "pausedAt",
@@ -163,7 +172,27 @@ function toItem(value: unknown): CycleItemRecord | null {
         startedAt: instantOrNull(item.startedAt),
         endedAt: instantOrNull(item.endedAt),
         contendsOn: textList(item.contendsOn),
+        removedBy: toRunPerson(item.removedBy),
     };
+}
+
+function toQueueChange(value: unknown): CycleQueueChangeRecord | null {
+    const change = asRecord(value);
+    const slug = textOrNull(change.slug);
+    const by = toRunPerson(change.by);
+    const at = instantOrNull(change.at);
+    if (slug === null || by === null || at === null) {
+        return null;
+    }
+    if (change.kind === "remove") {
+        return { kind: "remove", slug, by, at };
+    }
+    const { from, to } = change;
+    return change.kind === "move" &&
+        typeof from === "number" &&
+        typeof to === "number"
+        ? { kind: "move", slug, from, to, by, at }
+        : null;
 }
 
 const toDate = (iso: string | null): Date | null =>
@@ -176,6 +205,9 @@ export const cycleItemsDocument = (items: CycleItemRecord[]) =>
         startedAt: toDate(item.startedAt),
         endedAt: toDate(item.endedAt),
     }));
+
+export const cycleQueueChangesDocument = (changes: CycleQueueChangeRecord[]) =>
+    changes.map((change) => ({ ...change, at: new Date(change.at) }));
 
 class CycleMapper extends Mapper<CycleFirestoreRow, CycleRecord> {
     toDTO(row: CycleFirestoreRow): CycleRecord {
@@ -196,6 +228,14 @@ class CycleMapper extends Mapper<CycleFirestoreRow, CycleRecord> {
                 ? record.items
                       .map(toItem)
                       .filter((item): item is CycleItemRecord => item !== null)
+                : [],
+            queueChanges: Array.isArray(record.queueChanges)
+                ? record.queueChanges
+                      .map(toQueueChange)
+                      .filter(
+                          (change): change is CycleQueueChangeRecord =>
+                              change !== null
+                      )
                 : [],
             startedBy: toRunPerson(record.startedBy) ?? {
                 userId: "",
@@ -237,7 +277,10 @@ export function toCycleDTO(cycle: CycleRecord): CycleDTO {
         origin: cycle.origin,
         options: cycle.options,
         executorPlan: cycle.executorPlan,
-        items: cycle.items.map(({ cardId: _cardId, ...item }) => item),
+        items: cycle.items.map(({ cardId: _cardId, removedBy, ...item }) => ({
+            ...item,
+            removedByLogin: removedBy?.login ?? null,
+        })),
         startedByLogin: cycle.startedBy.login,
         stoppedByLogin: cycle.stoppedBy?.login ?? null,
         pausedAt: cycle.pausedAt,

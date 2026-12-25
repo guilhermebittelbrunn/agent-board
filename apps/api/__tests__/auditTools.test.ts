@@ -4,6 +4,9 @@ import { runFixture } from "./runnerFixtures";
 
 const { completeMock } = vi.hoisted(() => ({ completeMock: vi.fn() }));
 
+vi.mock("@/(shared)/repositories/card.repository", () => ({
+    cardRepository: {},
+}));
 vi.mock("@/(shared)/lib/repo-setup/setup-adaptation", () => ({
     completeRepoSetupRun: vi.fn(),
 }));

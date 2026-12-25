@@ -34,6 +34,7 @@ const delivery = (
     },
     doneBySync: false,
     observation: "A página passa a listar o que saiu.",
+    reverted: false,
     ...overrides,
 });
 
@@ -67,6 +68,14 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("FlowDeliveries", () => {
+    it("marks a reverted delivery on the list and in the copied markdown", () => {
+        draw([delivery({ reverted: true })]);
+
+        expect(screen.getByText(copy.reverted)).toBeTruthy();
+        fireEvent.click(screen.getByRole("button", { name: copy.copy }));
+        expect(writeText.mock.calls[0][0]).toContain(copy.revertedNote);
+    });
+
     it("links the title to the card and the PR to GitHub in a new tab", () => {
         draw([delivery()]);
 

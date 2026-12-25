@@ -10,6 +10,7 @@ import { boardRepository } from "@/(shared)/repositories/board.repository";
 import { cardRepository } from "@/(shared)/repositories/card.repository";
 import { cardEventRepository } from "@/(shared)/repositories/card-event.repository";
 import { artifactImagePath } from "./card-artifact-image";
+import { commentAttachmentPaths } from "./object-path";
 import { deleteObjects } from "./storage";
 
 export const ARTIFACT_RETENTION_CARDS_PER_RUN = 50;
@@ -31,32 +32,47 @@ const isImageEvent = (event: CardEventDTO): event is ImageEvent =>
     event.type === "artifact" && event.artifact.kind === "image";
 
 /**
- * Each step is safe to repeat: objects already gone count as deleted, and the cover leaves
- * last, so a card that failed halfway still has one and comes back on the next run.
+ * Each step is safe to repeat: objects already gone count as deleted, and the cover and the
+ * comment marker leave last, so a card that failed halfway comes back on the next run.
  */
-async function expireCardImages(
-    card: CardRecord & { coverImage: NonNullable<CardRecord["coverImage"]> },
-    now: Date
-): Promise<number> {
-    const pending = (await cardEventRepository.listByCard(card.id))
+async function expireCardImages(card: CardRecord, now: Date): Promise<number> {
+    const events = await cardEventRepository.listByCard(card.id);
+    const prints = events
         .filter(isImageEvent)
         .filter((event) => event.artifact.expiredAt === null);
-    await deleteObjects(
-        pending.map((event) =>
+    const comments = events
+        .map((event) => ({ event, paths: commentAttachmentPaths(event) }))
+        .filter((comment) => comment.paths.length > 0);
+    const commentPaths = comments.flatMap((comment) => comment.paths);
+    await deleteObjects([
+        ...prints.map((event) =>
             artifactImagePath({
                 boardId: card.boardId,
                 cardId: card.id,
                 eventId: event.id,
                 contentType: event.artifact.contentType,
             })
-        )
-    );
+        ),
+        ...commentPaths,
+    ]);
     await cardEventRepository.markImagesExpired(
-        pending.map((event) => event.id),
+        prints.map((event) => event.id),
         now
     );
-    await cardRepository.clearCover(card.id, card.coverImage.eventId, now);
-    return pending.length;
+    await cardEventRepository.markAttachmentsExpired(
+        comments.map((comment) => comment.event.id),
+        now
+    );
+    if (card.coverImage) {
+        await cardRepository.clearCover(card.id, card.coverImage.eventId, now);
+    }
+    if (card.attachmentEventId) {
+        await cardRepository.clearAttachmentMarker(
+            card.id,
+            card.attachmentEventId
+        );
+    }
+    return prints.length + commentPaths.length;
 }
 
 type LaneSweep = {
@@ -76,17 +92,17 @@ async function expireLane(
         cutoff
     );
     for (const card of candidates) {
-        if (card.deletedAt !== null || card.coverImage == null) {
+        if (
+            card.deletedAt !== null ||
+            (card.coverImage == null && card.attachmentEventId == null)
+        ) {
             continue;
         }
         if (result.cards + result.failed >= ARTIFACT_RETENTION_CARDS_PER_RUN) {
             return;
         }
         try {
-            result.images += await expireCardImages(
-                { ...card, coverImage: card.coverImage },
-                now
-            );
+            result.images += await expireCardImages(card, now);
             result.cards += 1;
         } catch (error) {
             if (isFirestoreQuotaError(error)) {

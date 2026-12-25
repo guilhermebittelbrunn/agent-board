@@ -27,6 +27,7 @@ import { RadioGroupInput } from "@repo/design-system/components/ui/radio-group-i
 import { Skeleton } from "@repo/design-system/components/ui/skeleton";
 import { getDictionary } from "@repo/internationalization/client";
 import {
+    type AttachmentLink,
     type BoardConfig,
     effortSchema,
     findStageConfig,
@@ -42,10 +43,12 @@ import type { BoardViewDTO, CardDTO, CycleDTO } from "@repo/sdk/src/types";
 import { ChevronDownIcon } from "lucide-react";
 import { useEffect, useMemo } from "react";
 import { useForm, useWatch } from "react-hook-form";
+import { useImagePicker } from "../(hooks)/useImagePicker";
 import {
     buildTriggerStageSchema,
     type TriggerStageFormValues,
 } from "../(validations)/cardEventSchemas";
+import { AttachmentPicker, DropOverlay } from "./AttachmentPicker";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 import { cardCycleMark, pendingCycleBySlug } from "./cardCycleMark";
 import { executorChoiceOptions } from "./executorChoiceOptions";
@@ -53,20 +56,24 @@ import { stageColumnName } from "./stageColumnName";
 import { formatEstimate } from "./stageEstimateText";
 import { acceptsStageFeedback } from "./stageFeedback";
 
-export type TriggerKind = "drag" | "rerun" | "approve";
+export type TriggerKind = "drag" | "rerun" | "approve" | "revise";
 
 export type TriggerRequest = {
     card: CardDTO;
     stageKey: string;
     kind: TriggerKind;
     feedback?: string;
+    feedbackAttachments?: AttachmentLink[];
     model?: RunModelChoice["model"];
     effort?: RunModelChoice["effort"];
 };
 
 type TriggerStageDialogProps = {
     request: TriggerRequest | null;
-    board: Pick<BoardViewDTO, "config" | "executor" | "stageSettings">;
+    board: Pick<
+        BoardViewDTO,
+        "id" | "config" | "executor" | "stageSettings" | "storageAvailable"
+    >;
     /** Every card of the board, to tell whether the column is at its limit. */
     cards: readonly CardDTO[];
     /** The board's cycles, to warn when the card waits in the queue of one. */
@@ -98,6 +105,12 @@ function branchOf(card: CardDTO, config: BoardConfig): string {
         return "";
     }
 }
+
+const wipLimitOf = (
+    board: Pick<BoardViewDTO, "stageSettings">,
+    stage: { key: string } | undefined
+): number | null =>
+    stage ? (board.stageSettings[stage.key]?.wipLimit ?? null) : null;
 
 function isColumnFull(
     request: TriggerRequest,
@@ -215,12 +228,14 @@ function ColumnFullNotice({
 
 function useTriggerStageForm(
     stage: StageConfigEntry | undefined,
-    open: boolean
+    open: boolean,
+    feedbackRequired: boolean
 ) {
     const { dictionary } = getDictionary();
     const schema = useMemo(
-        () => buildTriggerStageSchema(dictionary),
-        [dictionary]
+        () =>
+            buildTriggerStageSchema(dictionary, { required: feedbackRequired }),
+        [dictionary, feedbackRequired]
     );
     const stageModel = stage?.model ?? "sonnet";
     const stageEffort = stage?.effort ?? "medium";
@@ -368,6 +383,165 @@ function ExecutorSection({
     );
 }
 
+/** The request as confirmed: only what differs from the stage travels. */
+function confirmedRequest(
+    request: TriggerRequest,
+    values: TriggerStageFormValues,
+    {
+        withFeedback,
+        attachments,
+        stageModel,
+        stageEffort,
+    }: {
+        withFeedback: boolean;
+        attachments: AttachmentLink[];
+        stageModel: RunModelChoice["model"];
+        stageEffort: RunModelChoice["effort"];
+    }
+): TriggerRequest {
+    return {
+        ...request,
+        feedback: withFeedback
+            ? values.feedback.trim() || undefined
+            : undefined,
+        ...(attachments.length > 0 ? { feedbackAttachments: attachments } : {}),
+        model: values.model === stageModel ? undefined : values.model,
+        effort: values.effort === stageEffort ? undefined : values.effort,
+    };
+}
+
+function useStageRequestPictures(
+    boardId: string,
+    request: TriggerRequest | null,
+    enabled: boolean
+) {
+    const pictures = useImagePicker(boardId, enabled);
+    const { reset } = pictures.picker;
+    // Pictures picked for one request must not travel with the next one.
+    // biome-ignore lint/correctness/useExhaustiveDependencies: a new request is the trigger, not an input
+    useEffect(() => {
+        reset();
+    }, [request, reset]);
+    return pictures;
+}
+
+/** What the dialog says for each way of starting a run. */
+function dialogTexts(
+    kind: TriggerKind,
+    values: { title: string | undefined; column: string },
+    triggerCopy: BoardsDictionary["trigger"]
+) {
+    const copy = {
+        drag: {
+            title: triggerCopy.title,
+            confirm: triggerCopy.confirm,
+            description: triggerCopy.description,
+        },
+        rerun: {
+            title: triggerCopy.rerunTitle,
+            confirm: triggerCopy.confirmRerun,
+            description: triggerCopy.rerunDescription,
+        },
+        approve: {
+            title: triggerCopy.approveTitle,
+            confirm: triggerCopy.confirmApprove,
+            description: triggerCopy.approveDescription,
+        },
+        revise: triggerCopy.revise,
+    }[kind];
+    return {
+        title: fillMessage(copy.title, { column: values.column }),
+        confirm: fillMessage(copy.confirm, { column: values.column }),
+        description: fillMessage(copy.description, values),
+    };
+}
+
+function RunDetailList({
+    details,
+}: {
+    details: ReturnType<typeof runDetails>;
+}) {
+    if (details.length === 0) {
+        return null;
+    }
+    return (
+        <dl className="grid grid-cols-1 gap-x-4 gap-y-3 rounded-md border border-border bg-muted/40 p-3 sm:grid-cols-2">
+            {details.map((detail) => (
+                <div className="flex min-w-0 flex-col gap-1" key={detail.label}>
+                    <dt className="text-muted-foreground text-xs">
+                        {detail.label}
+                    </dt>
+                    <dd
+                        className={
+                            detail.mono
+                                ? "break-all font-mono text-[13px]"
+                                : "text-[13px] tabular-nums"
+                        }
+                        translate={detail.mono ? "no" : undefined}
+                    >
+                        {detail.value}
+                    </dd>
+                    {detail.note ? (
+                        <dd className="text-muted-foreground text-xs">
+                            {detail.note}
+                        </dd>
+                    ) : null}
+                </div>
+            ))}
+        </dl>
+    );
+}
+
+/** "O que mudar": the text and the pictures that travel with it. */
+function StageRequestFields({
+    boardsDictionary,
+    canAttach,
+    fieldProps,
+    isPending,
+    kind,
+    picker,
+    visible,
+}: {
+    boardsDictionary: BoardsDictionary;
+    canAttach: boolean;
+    fieldProps: ReturnType<typeof useImagePicker>["fieldProps"];
+    isPending: boolean;
+    kind: TriggerKind;
+    picker: ReturnType<typeof useImagePicker>["picker"];
+    visible: boolean;
+}) {
+    const { locale } = getDictionary();
+    if (!visible) {
+        return null;
+    }
+    const isRevision = kind === "revise";
+    const fieldCopy = isRevision
+        ? boardsDictionary.trigger.revise
+        : boardsDictionary.trigger;
+    return (
+        <>
+            <HookFormTextarea<TriggerStageFormValues>
+                className="max-h-40 overflow-y-auto"
+                hint={fieldCopy.feedbackDescription}
+                id="trigger-stage-feedback"
+                label={fieldCopy.feedbackLabel}
+                name="feedback"
+                onPaste={picker.onPaste}
+                required={isRevision && picker.count === 0}
+            />
+            {canAttach ? (
+                <AttachmentPicker
+                    {...fieldProps}
+                    boardsDictionary={boardsDictionary}
+                    disabled={isPending || picker.isUploading}
+                    locale={locale}
+                    picker={picker}
+                />
+            ) : null}
+        </>
+    );
+}
+
 /** Confirms a stage run before it starts, showing what the agent will run and where. */
 export function TriggerStageDialog({
     request,
@@ -386,33 +560,36 @@ export function TriggerStageDialog({
     onCloseAutoFocus,
 }: TriggerStageDialogProps) {
     const triggerCopy = boardsDictionary.trigger;
-    const stage =
-        request === null || request === undefined
-            ? undefined
-            : findStageConfig(board.config, request.stageKey);
-    const { form, stageModel, stageEffort, chosen } = useTriggerStageForm(
-        stage,
-        request !== null
-    );
+    const stage = request
+        ? findStageConfig(board.config, request.stageKey)
+        : undefined;
     const withFeedback =
         request !== null && acceptsStageFeedback(request, board.config);
     const showsPicker =
         executorOptions !== undefined && showsExecutorPicker(executorOptions);
-    const submit = (values: TriggerStageFormValues) => {
-        if (request) {
+    const canAttach = withFeedback && board.storageAvailable;
+    const { picker, fieldProps, dropHint } = useStageRequestPictures(
+        board.id,
+        request,
+        canAttach
+    );
+    const { isUploading } = picker;
+    const { form, stageModel, stageEffort, chosen } = useTriggerStageForm(
+        stage,
+        request !== null,
+        request?.kind === "revise" && picker.count === 0
+    );
+    const submit = async (values: TriggerStageFormValues) => {
+        const attachments =
+            canAttach && picker.count > 0 ? await picker.uploadAll() : [];
+        if (request && attachments !== null) {
             onConfirm(
-                {
-                    ...request,
-                    feedback: withFeedback
-                        ? values.feedback.trim() || undefined
-                        : undefined,
-                    model:
-                        values.model === stageModel ? undefined : values.model,
-                    effort:
-                        values.effort === stageEffort
-                            ? undefined
-                            : values.effort,
-                },
+                confirmedRequest(request, values, {
+                    withFeedback,
+                    attachments,
+                    stageModel,
+                    stageEffort,
+                }),
                 showsPicker ? requestedExecutor : "auto"
             );
         }
@@ -423,27 +600,12 @@ export function TriggerStageDialog({
             request?.stageKey ?? null,
             boardsDictionary
         ) ?? "";
-    const wipLimit = stage
-        ? (board.stageSettings[stage.key]?.wipLimit ?? null)
-        : null;
+    const wipLimit = wipLimitOf(board, stage);
     const kind = request?.kind ?? "drag";
-    const title = {
-        drag: triggerCopy.title,
-        rerun: triggerCopy.rerunTitle,
-        approve: triggerCopy.approveTitle,
-    }[kind];
-    const confirm = {
-        drag: fillMessage(triggerCopy.confirm, { column }),
-        rerun: triggerCopy.confirmRerun,
-        approve: triggerCopy.confirmApprove,
-    }[kind];
-    const description = fillMessage(
-        {
-            drag: triggerCopy.description,
-            rerun: triggerCopy.rerunDescription,
-            approve: triggerCopy.approveDescription,
-        }[kind],
-        { title: request?.card.title, column }
+    const { title, confirm, description } = dialogTexts(
+        kind,
+        { title: request?.card.title, column },
+        triggerCopy
     );
 
     const details =
@@ -461,7 +623,7 @@ export function TriggerStageDialog({
     return (
         <Dialog
             onOpenChange={(open) => {
-                if (!open) {
+                if (!(open || isUploading)) {
                     onCancel();
                 }
             }}
@@ -470,40 +632,19 @@ export function TriggerStageDialog({
             <DialogContent
                 className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
                 onCloseAutoFocus={onCloseAutoFocus}
+                {...picker.dropHandlers}
             >
+                {picker.isDragging ? (
+                    <DropOverlay
+                        label={dropHint}
+                        testId="trigger-drop-overlay"
+                    />
+                ) : null}
                 <DialogHeader>
-                    <DialogTitle>{fillMessage(title, { column })}</DialogTitle>
+                    <DialogTitle>{title}</DialogTitle>
                     <DialogDescription>{description}</DialogDescription>
                 </DialogHeader>
-                {details.length > 0 ? (
-                    <dl className="grid grid-cols-1 gap-x-4 gap-y-3 rounded-md border border-border bg-muted/40 p-3 sm:grid-cols-2">
-                        {details.map((detail) => (
-                            <div
-                                className="flex min-w-0 flex-col gap-1"
-                                key={detail.label}
-                            >
-                                <dt className="text-muted-foreground text-xs">
-                                    {detail.label}
-                                </dt>
-                                <dd
-                                    className={
-                                        detail.mono
-                                            ? "break-all font-mono text-[13px]"
-                                            : "text-[13px] tabular-nums"
-                                    }
-                                    translate={detail.mono ? "no" : undefined}
-                                >
-                                    {detail.value}
-                                </dd>
-                                {detail.note ? (
-                                    <dd className="text-muted-foreground text-xs">
-                                        {detail.note}
-                                    </dd>
-                                ) : null}
-                            </div>
-                        ))}
-                    </dl>
-                ) : null}
+                <RunDetailList details={details} />
                 <ColumnFullNotice
                     boardsDictionary={boardsDictionary}
                     column={column}
@@ -524,15 +665,15 @@ export function TriggerStageDialog({
                         noValidate
                         onSubmit={form.handleSubmit(submit)}
                     >
-                        {withFeedback ? (
-                            <HookFormTextarea<TriggerStageFormValues>
-                                className="max-h-40 overflow-y-auto"
-                                hint={triggerCopy.feedbackDescription}
-                                id="trigger-stage-feedback"
-                                label={triggerCopy.feedbackLabel}
-                                name="feedback"
-                            />
-                        ) : null}
+                        <StageRequestFields
+                            boardsDictionary={boardsDictionary}
+                            canAttach={canAttach}
+                            fieldProps={fieldProps}
+                            isPending={isPending}
+                            kind={kind}
+                            picker={picker}
+                            visible={withFeedback}
+                        />
                         <ModelChoiceSection
                             boardsDictionary={boardsDictionary}
                         />
@@ -546,6 +687,7 @@ export function TriggerStageDialog({
                         />
                         <DialogFooter>
                             <Button
+                                disabled={isUploading}
                                 onClick={onCancel}
                                 type="button"
                                 variant="outline"
@@ -554,7 +696,10 @@ export function TriggerStageDialog({
                                     ? triggerCopy.cancel
                                     : triggerCopy.cancelRerun}
                             </Button>
-                            <Button loading={isPending} type="submit">
+                            <Button
+                                loading={isPending || isUploading}
+                                type="submit"
+                            >
                                 {confirm}
                             </Button>
                         </DialogFooter>

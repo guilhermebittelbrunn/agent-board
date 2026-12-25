@@ -1,8 +1,10 @@
 import {
     type CardState,
     type CycleItemStatus,
+    type CycleMoveDirection,
     cycleContentions,
     displayCardState,
+    pendingNeighbors,
     type StageConfig,
 } from "@repo/kanban-contract";
 import type { CardDTO, CycleDTO } from "@repo/sdk/src/types";
@@ -16,8 +18,12 @@ export type CycleProgressCell =
 export type CycleProgressRow = {
     slug: string;
     title: string;
-    position: number;
+    /** `null` for an item taken out of the cycle. */
+    position: number | null;
     status: CycleItemStatus;
+    removedByLogin: string | null;
+    /** The pending items this one can trade places with. */
+    neighbors: Record<CycleMoveDirection, string | null>;
     cells: CycleProgressCell[];
     /** Titles of the running items this pending one shares a file with. */
     waitsFor: string[];
@@ -86,8 +92,10 @@ export function cycleProgress(
     return cycle.items.map((item, index) => ({
         slug: item.slug,
         title: item.title,
-        position: index + 1,
+        position: item.status === "removed" ? null : index + 1,
         status: item.status,
+        removedByLogin: item.removedByLogin,
+        neighbors: pendingNeighbors(cycle.items, item.slug),
         cells: cellsOf(bySlug.get(item.slug), stages),
         waitsFor: waits.get(item.slug) ?? [],
     }));

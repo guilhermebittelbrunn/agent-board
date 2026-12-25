@@ -103,8 +103,8 @@ fontes do desenho (Sora nos títulos, Inter no texto) ou fica com a `--font-sans
 - **Cabeçalho do board:** logo, nome do board, menu (Quadro · Ciclos · Descobertas · Membros · Minhas
   credenciais · Configuração), estado do runner, botão de tema e avatar.
 - **Card no quadro:** a coluna é a etapa; o estado vai num selo. Na fila; rodando, com a última atualização e
-  os turnos; aguardando você, com borda de aviso e botão Responder; falhou, com borda de erro, o motivo e
-  Rodar de novo; plano pronto, com Aprovar e seguir; volta de retrabalho; selo do ciclo ("Ciclo" ou "Ciclo ·
+  os turnos; aguardando você, com borda de aviso e botão Responder; falhou, com borda de erro e uma faixa
+  com a causa, a ação sugerida em destaque e Rodar de novo; plano pronto, com Aprovar e seguir; volta de retrabalho; selo do ciclo ("Ciclo" ou "Ciclo ·
   na fila"). O selo de estado leva um robô quando a vez é da IA e uma pessoa quando é sua. Nenhum card
   mostra valor ou custo.
 - **Sem faixa colorida na borda esquerda dos cards.** O estado fica no selo e na cor da borda.

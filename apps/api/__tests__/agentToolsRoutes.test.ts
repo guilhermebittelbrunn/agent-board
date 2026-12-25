@@ -179,6 +179,9 @@ const runRecord = (overrides: Record<string, unknown> = {}) => ({
     deadlineAt: "2099-01-01T00:00:00.000Z",
     cycleId: null,
     triggeredBy: { userId: "u1", login: "octo" },
+    verify: null,
+    verifyGate: null,
+    verification: null,
     ...overrides,
 });
 
@@ -644,6 +647,26 @@ describe("agent tools", () => {
         );
     });
 
+    it("keeps the CLI error only of a broken session the runner closed", async () => {
+        const report = async (extra: Record<string, unknown>) => {
+            await call("complete_stage", {
+                ...ref,
+                outcome: "failed",
+                summary: "### Falha",
+                cliError: "server_error",
+                ...extra,
+            });
+            return completeRunMock.mock.lastCall?.[0].cliError;
+        };
+
+        expect(await report({ runnerExit: "error" })).toBe("server_error");
+        expect(await report({ runnerExit: "turn_limit" })).toBeNull();
+        expect(await report({})).toBeNull();
+        expect(
+            await report({ runnerExit: "error", outcome: "success" })
+        ).toBeNull();
+    });
+
     it("holds the person's runners and closes the run as usage limited, with the reset time", async () => {
         const resetAt = new Date(Date.now() + TWO_HOURS_MS).toISOString();
         await call("complete_stage", {
@@ -825,6 +848,26 @@ describe("agent tools", () => {
             status: HTTP_STATUS.BAD_REQUEST,
             code: "VALIDATION_FAILED",
         });
+    });
+
+    it("closes the stage even with a malformed unpushedWork, storing none", async () => {
+        findWithTokenMock.mockResolvedValue({
+            run: runRecord(),
+            token: storedToken(),
+        });
+
+        await dataOf(
+            await call("complete_stage", {
+                ...ref,
+                outcome: "success",
+                summary: "### Develop",
+                unpushedWork: { state: "lost" },
+            })
+        );
+
+        expect(agentEvents()).toMatchObject([
+            { type: "report", unpushedWork: null },
+        ]);
     });
 
     it("ignores complete_stage once the run is closed, without a second report", async () => {
@@ -1094,6 +1137,237 @@ describe("complete_stage of a spec writing round", () => {
 
         expect(readFileMock).not.toHaveBeenCalled();
         expect(completeRunMock).toHaveBeenCalledTimes(1);
+    });
+
+    describe("with a split", () => {
+        const part = (slug: string, dependsOn: string[] = []) => ({
+            slug,
+            title: slug,
+            summary: "summary",
+            request: "request",
+            dependsOn,
+        });
+        const split = [part("invite-link"), part("roles", ["invite-link"])];
+        const answered = () =>
+            events.seed({
+                boardId: BOARD_ID,
+                cardId: CARD_ID,
+                stageKey: "spec",
+                lane: "drafts",
+                type: "answer",
+                author: { kind: "person", userId: "u1", login: "octo" },
+            });
+
+        it("closes without reading a spec file and hands the parts over", async () => {
+            answered();
+
+            await dataOf(await call("complete_stage", { ...finished, split }));
+
+            expect(readFileMock).not.toHaveBeenCalled();
+            expect(completeRunMock).toHaveBeenCalledWith(
+                expect.objectContaining({ split })
+            );
+        });
+
+        it("clears an earlier proposal when the round writes a spec", async () => {
+            draftOnBranch(`---\nid: ${SLUG}\nstatus: proposed\n---\n`);
+
+            await dataOf(await call("complete_stage", finished));
+
+            expect(completeRunMock).toHaveBeenCalledWith(
+                expect.objectContaining({ split: null })
+            );
+        });
+
+        it("needs a question somebody answered", async () => {
+            expect(
+                await errorOf(
+                    await call("complete_stage", { ...finished, split })
+                )
+            ).toEqual({
+                status: HTTP_STATUS.CONFLICT,
+                code: "AGENT_SPLIT_NOT_CONFIRMED",
+            });
+            expect(completeRunMock).not.toHaveBeenCalled();
+            expect(agentEvents()).toEqual([]);
+        });
+
+        it.each([
+            [{ outcome: "failed" }, {}, "outcome"],
+            [{}, { cycleId: "c1" }, "cycle"],
+        ])("is not allowed with %o %o", async (body, run, reason) => {
+            answered();
+            findWithTokenMock.mockResolvedValue({
+                run: runRecord({ stageKey: "spec", ...run }),
+                token: storedToken(),
+            });
+
+            const response = await call("complete_stage", {
+                ...finished,
+                ...body,
+                split,
+            });
+
+            expect(await response.json()).toEqual({
+                error: {
+                    code: "AGENT_SPLIT_NOT_ALLOWED",
+                    detail: { reason },
+                },
+            });
+            expect(completeRunMock).not.toHaveBeenCalled();
+        });
+
+        it.each([
+            ["stage", { stageKey: "analyze" }, {}],
+            [
+                "unrefined_proposal",
+                { stageKey: "spec" },
+                {
+                    request: {
+                        text: "Pedido",
+                        proposal: {
+                            discoveryId: "d1",
+                            proposalId: "p1",
+                            refine: false,
+                        },
+                    },
+                },
+            ],
+        ])("is not allowed, with reason %s", async (reason, run, card) => {
+            answered();
+            cards.documents.set(CARD_ID, {
+                ...cards.documents.get(CARD_ID),
+                ...card,
+            });
+            findWithTokenMock.mockResolvedValue({
+                run: runRecord(run),
+                token: storedToken(),
+            });
+
+            const response = await call("complete_stage", {
+                ...finished,
+                stage: run.stageKey,
+                split,
+            });
+
+            expect(await response.json()).toEqual({
+                error: {
+                    code: "AGENT_SPLIT_NOT_ALLOWED",
+                    detail: { reason },
+                },
+            });
+            expect(completeRunMock).not.toHaveBeenCalled();
+        });
+
+        it("refuses one part or seven parts and keeps the run open", async () => {
+            answered();
+            const seven = Array.from({ length: 7 }, (_, index) =>
+                part(`part-${index}`)
+            );
+
+            for (const parts of [[part("a")], seven]) {
+                expect(
+                    await errorOf(
+                        await call("complete_stage", {
+                            ...finished,
+                            split: parts,
+                        })
+                    )
+                ).toEqual({
+                    status: HTTP_STATUS.BAD_REQUEST,
+                    code: "VALIDATION_FAILED",
+                });
+            }
+            expect(completeRunMock).not.toHaveBeenCalled();
+        });
+
+        it("tells the agent of a part only the dependencies still on the board", async () => {
+            cards.seed(BOARD_ID, "invite-link", { lane: "drafts" });
+            cards.seed(BOARD_ID, "dropped", { lane: "discarded" });
+            cards.seed(BOARD_ID, "removed", { deletedAt: new Date() });
+            cards.seed("another-board", "foreign", { lane: "drafts" });
+            cards.documents.set(CARD_ID, {
+                ...cards.documents.get(CARD_ID),
+                request: {
+                    text: "Papéis",
+                    split: {
+                        cardSlug: "big",
+                        cardTitle: "Big",
+                        part: 2,
+                        total: 2,
+                        dependsOn: [
+                            { slug: "invite-link", title: "Link" },
+                            { slug: "dropped", title: "Dropped" },
+                            { slug: "removed", title: "Removed" },
+                            { slug: "foreign", title: "Foreign" },
+                        ],
+                        missing: ["Auditoria"],
+                    },
+                },
+            });
+
+            const data = await dataOf<{
+                request: { split: unknown } | null;
+            }>(await call("get_card", { cardId: CARD_ID }));
+
+            expect(data.request?.split).toEqual({
+                cardSlug: "big",
+                cardTitle: "Big",
+                part: 2,
+                total: 2,
+                dependsOn: [{ slug: "invite-link", title: "Link" }],
+                missing: ["Auditoria"],
+            });
+        });
+
+        it("refuses a dependency on a later part", async () => {
+            const response = await call("complete_stage", {
+                ...finished,
+                split: [part("a", ["b"]), part("b")],
+            });
+
+            expect(await errorOf(response)).toEqual({
+                status: HTTP_STATUS.UNPROCESSABLE_ENTITY,
+                code: "AGENT_SPLIT_INVALID",
+            });
+        });
+
+        it("asks the spec of a part for its live dependencies", async () => {
+            cards.seed(BOARD_ID, "invite-link", { lane: "drafts" });
+            cards.seed(BOARD_ID, "dropped", { lane: "discarded" });
+            cards.documents.set(CARD_ID, {
+                ...cards.documents.get(CARD_ID),
+                request: {
+                    text: "Papéis",
+                    split: {
+                        cardSlug: "big",
+                        cardTitle: "Big",
+                        part: 3,
+                        total: 3,
+                        dependsOn: [
+                            { slug: "invite-link", title: "Link" },
+                            { slug: "dropped", title: "Dropped" },
+                        ],
+                        missing: [],
+                    },
+                },
+            });
+            draftOnBranch(`---\nid: ${SLUG}\nstatus: proposed\n---\n`);
+
+            const response = await call("complete_stage", finished);
+
+            expect(await response.json()).toEqual({
+                error: {
+                    code: "AGENT_SPEC_DRAFT_INVALID",
+                    detail: {
+                        path: SPEC_PATH,
+                        ref: BRANCH,
+                        reason: "depends_on_missing",
+                        slugs: ["invite-link"],
+                    },
+                },
+            });
+        });
     });
 
     it("closes the round when GitHub cannot be read, leaving the check to the approval", async () => {
@@ -1521,6 +1795,28 @@ describe("get_attachment", () => {
         });
     });
 
+    it("looks a comment picture up on the card of the run, never on one the agent names", async () => {
+        const find = vi.spyOn(events.repository, "findAttachment");
+        find.mockResolvedValueOnce({
+            id: OTHER_ID,
+            name: "comment.png",
+            contentType: "image/png",
+            size: 3,
+            path: `uploads/u1/${OTHER_ID}.png`,
+        } as never);
+
+        const data = await dataOf<Record<string, unknown>>(
+            await call("get_attachment", {
+                ...specRef,
+                attachmentId: OTHER_ID,
+            })
+        );
+
+        expect(find).toHaveBeenCalledWith(CARD_ID, OTHER_ID);
+        expect(data).toMatchObject({ name: "comment.png", base64: "AQID" });
+        expect(data).not.toHaveProperty("path");
+    });
+
     it("shows the request on get_card without the bucket path", async () => {
         const data = await dataOf<{
             card: { origin: string };
@@ -1731,5 +2027,113 @@ describe("agent token of a discovery run", () => {
             status: 501,
             code: "AGENT_TOOL_NOT_AVAILABLE",
         });
+    });
+});
+
+describe("complete_stage of a stage with a verification", () => {
+    const verify = { command: "pnpm test", timeoutMinutes: 10 };
+    const failed = {
+        status: "failed",
+        exitCode: 1,
+        durationMs: 5,
+        failures: 2,
+        output: "boom",
+    };
+    const success = {
+        ...ref,
+        outcome: "success",
+        summary: "Feito.",
+        result: { label: "Aprovada", tone: "positive" },
+    };
+    const gatedRun = (overrides: Record<string, unknown> = {}) =>
+        findWithTokenMock.mockResolvedValue({
+            run: runRecord({
+                verify,
+                verifyGate: "on",
+                verification: null,
+                ...overrides,
+            }),
+            token: storedToken(),
+        });
+
+    it("refuses a success the runner has not measured, writing nothing", async () => {
+        gatedRun();
+
+        expect(await errorOf(await call("complete_stage", success))).toEqual({
+            status: 409,
+            code: "AGENT_VERIFICATION_PENDING",
+        });
+        expect(agentEvents()).toHaveLength(0);
+        expect(completeRunMock).not.toHaveBeenCalled();
+    });
+
+    it("accepts a measured pass and reports it beside the agent's text", async () => {
+        gatedRun({
+            verification: { ...failed, status: "passed", failures: 0 },
+        });
+
+        await dataOf(await call("complete_stage", success));
+
+        expect(completeRunMock.mock.calls[0][0].outcome).toBe("success");
+        expect(agentEvents()).toMatchObject([
+            {
+                markdown: "Feito.",
+                verification: {
+                    measured: true,
+                    status: "passed",
+                    command: "pnpm test",
+                },
+            },
+        ]);
+    });
+
+    it("closes a stage without rework as failed, without the badge the agent sent", async () => {
+        gatedRun({ verification: failed });
+
+        await dataOf(await call("complete_stage", success));
+
+        const [closed] = completeRunMock.mock.calls[0];
+        expect(closed.outcome).toBe("failed");
+        expect(closed.stageResult).toBeUndefined();
+        expect(closed.summary).toContain("falhou duas vezes");
+        expect(closed.summary.endsWith("Feito.")).toBe(true);
+    });
+
+    it("sends a stage with rework back", async () => {
+        gatedRun({ stageKey: "review", verification: failed });
+        cards.seed(BOARD_ID, SLUG, {
+            lane: "stage",
+            stageKey: "review",
+            state: "running",
+            activeRunId: RUN_ID,
+        });
+
+        await dataOf(
+            await call("complete_stage", { ...success, stage: "review" })
+        );
+
+        expect(completeRunMock.mock.calls[0][0].outcome).toBe("needs_rework");
+    });
+
+    it("lets any other outcome through without a measurement", async () => {
+        gatedRun();
+
+        await dataOf(
+            await call("complete_stage", { ...success, outcome: "failed" })
+        );
+
+        expect(agentEvents()).toMatchObject([
+            { outcome: "failed", verification: null },
+        ]);
+    });
+
+    it("says why a success was not measured", async () => {
+        gatedRun({ verifyGate: "sandbox" });
+
+        await dataOf(await call("complete_stage", success));
+
+        expect(agentEvents()).toMatchObject([
+            { verification: { measured: false, reason: "sandbox" } },
+        ]);
     });
 });

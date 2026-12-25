@@ -4,6 +4,7 @@ import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
 import type { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { GithubClient } from "@/(shared)/lib/github/github-client";
+import { GithubApiError } from "@/(shared)/lib/github/github-errors";
 import { createGithubFakeClient } from "@/(shared)/lib/github/github-fake-client";
 import { createGithubPermissionCache } from "@/(shared)/lib/github/github-permission-cache";
 import { SAMPLE_BOARD_CONFIGS } from "@/(shared)/lib/github/github-sample-repositories";
@@ -36,7 +37,11 @@ const {
     memberStore,
     cardStore,
     boardSync,
+    releaseMock,
+    requestReleaseMock,
 } = vi.hoisted(() => ({
+    releaseMock: vi.fn(),
+    requestReleaseMock: vi.fn(),
     boardSync: {
         current: { revision: null, activeRunCount: null } as {
             revision: number | null;
@@ -52,6 +57,10 @@ const {
     cardStore: { current: null as FakeCardRepository | null },
 }));
 
+vi.mock("@/(shared)/lib/orchestrator/release", () => ({
+    releaseCards: (...args: unknown[]) => releaseMock(...args),
+    processReleaseQueue: vi.fn(() => Promise.resolve()),
+}));
 // Not `importActual`: the real module reaches Firebase Admin through `server-only`.
 vi.mock("@/(shared)/lib/storage", () => ({
     isStorageConfigured: () => false,
@@ -83,6 +92,7 @@ vi.mock("@/(shared)/repositories/board.repository", () => ({
         },
         recordBacklogSync: (...args: unknown[]) =>
             recordBacklogSyncMock(...args),
+        requestRelease: (...args: unknown[]) => requestReleaseMock(...args),
     },
 }));
 
@@ -129,7 +139,7 @@ const { GET: SPEC } = await import(
 
 const BOARD_ID = "agent-board-demo--sample-app";
 /** Specs of the sample backlog that become a card, ready or not. */
-const SAMPLE_SPEC_COUNT = 11;
+const SAMPLE_SPEC_COUNT = 13;
 const VALID_CONFIG = parseBoardConfig(SAMPLE_BOARD_CONFIGS.valid).data;
 const boardWith = (config: unknown = VALID_CONFIG) => ({
     id: BOARD_ID,
@@ -219,6 +229,9 @@ const storedCard = (slug: string) =>
     cards.documents.get(`${BOARD_ID}__${slug}`) as Record<string, unknown>;
 
 beforeEach(() => {
+    releaseMock.mockReset();
+    releaseMock.mockResolvedValue({ started: 0, postponed: [] });
+    requestReleaseMock.mockReset();
     for (const mock of [
         resolveApiActorMock,
         findByReferenceIdMock,
@@ -303,6 +316,8 @@ describe("POST /boards/[id]/cards/sync", () => {
             ["ghost-dependent", "proposed", ["dependency_missing"]],
             ["legacy-sync", "deferred", ["status_blocked"]],
             ["offline-mode", "deferred", ["status_blocked"]],
+            ["search-history", "approved", ["dependency_pending"]],
+            ["release-notes", "proposed", []],
             ["fork-cleanup", "done", []],
         ]);
         expect(
@@ -364,6 +379,34 @@ describe("POST /boards/[id]/cards/sync", () => {
                 skippedTotal: 1,
             })
         );
+    });
+
+    it("hands the synced cards to the release and requeues what it postponed", async () => {
+        releaseMock.mockResolvedValue({
+            started: 0,
+            postponed: [{ slug: "search-history" }],
+        });
+
+        const response = await sync();
+
+        expect(response.status).toBe(HTTP_STATUS.OK);
+        expect(releaseMock).toHaveBeenCalledWith(
+            expect.objectContaining({ released: [], lastAttempt: false })
+        );
+        expect(requestReleaseMock).toHaveBeenCalledWith(
+            BOARD_ID,
+            "search-history"
+        );
+    });
+
+    it("answers the sync even when the release fails", async () => {
+        releaseMock.mockRejectedValue(new Error("boom"));
+
+        const response = await sync();
+        const data = await dataOf<{ created: number }>(response);
+
+        expect(response.status).toBe(HTTP_STATUS.OK);
+        expect(data.created).toBe(SAMPLE_SPEC_COUNT);
     });
 
     it("keeps the board's order on a second sync", async () => {
@@ -467,6 +510,39 @@ describe("POST /boards/[id]/cards/sync", () => {
 
         expect(response.status).toBe(HTTP_STATUS.UNPROCESSABLE_ENTITY);
         expect(await errorCode(response)).toBe("BOARD_BACKLOG_INDEX_NOT_FOUND");
+        expect(recordBacklogSyncMock).not.toHaveBeenCalled();
+    });
+
+    it("does not overwrite a card created while GitHub was being read", async () => {
+        const { getTree } = client;
+        client.getTree = (...args) => {
+            cards.seed(BOARD_ID, "search-cards", {
+                lane: "stage",
+                stageKey: "analyze",
+                activeRunId: "run-1",
+            });
+            return getTree(...args);
+        };
+
+        const response = await sync();
+
+        expect(response.status).toBe(HTTP_STATUS.OK);
+        expect(storedCard("search-cards")).toMatchObject({
+            lane: "stage",
+            stageKey: "analyze",
+            activeRunId: "run-1",
+        });
+    });
+
+    it("answers the GitHub error when the tree cannot be read, and writes nothing", async () => {
+        client.getTree = () =>
+            Promise.reject(new GithubApiError("rate_limited"));
+
+        const response = await sync();
+
+        expect(response.status).toBe(HTTP_STATUS.SERVICE_UNAVAILABLE);
+        expect(await errorCode(response)).toBe("GITHUB_RATE_LIMITED");
+        expect(cards.documents.size).toBe(0);
         expect(recordBacklogSyncMock).not.toHaveBeenCalled();
     });
 });
@@ -675,7 +751,7 @@ describe("POST /boards/[id]/cards/[slug]/move", () => {
         expect(await dataOf<CardDTO>(response)).toMatchObject({
             lane: "tasks",
             stageKey: null,
-            order: 10,
+            order: 12,
         });
     });
 

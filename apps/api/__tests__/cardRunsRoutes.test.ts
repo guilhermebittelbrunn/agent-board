@@ -77,9 +77,20 @@ const {
     cardStore: { current: null as FakeCardRepository | null },
 }));
 
+const storageState = vi.hoisted(() => ({
+    on: false,
+    contentType: "image/png",
+}));
+
 vi.mock("@/(shared)/lib/storage", () => ({
-    isStorageConfigured: () => false,
+    isStorageConfigured: () => storageState.on,
     readObject: vi.fn(),
+    readObjectMetadata: () =>
+        Promise.resolve({ contentType: storageState.contentType, size: 10 }),
+    isAttachmentObjectPath: () => true,
+    isOwnedBy: (path: string, ownerId: string) =>
+        path.startsWith(`uploads/${ownerId}/`),
+    objectIdOf: (path: string) => path.split("/")[2]?.split(".")[0],
 }));
 
 vi.mock("@/(shared)/lib/resolve-api-actor", () => ({
@@ -321,6 +332,7 @@ beforeEach(() => {
     ]) {
         mock.mockReset();
     }
+    Object.assign(storageState, { on: false, contentType: "image/png" });
     client = createGithubFakeClient(createGithubPermissionCache());
     getGithubClientMock.mockImplementation(() => client);
     getStageExecutorMock.mockReturnValue(FAKE_EXECUTOR);
@@ -501,6 +513,91 @@ describe("POST /boards/[id]/cards/[slug]/runs", () => {
                 ([input]) => (input as { feedback: unknown }).feedback
             )
         ).toEqual(["split it", null, null]);
+    });
+
+    it("answers CARD_DRAFT_FEEDBACK_REQUIRED with 422 when the orchestrator asks for a request", async () => {
+        triggerStageMock.mockResolvedValue({
+            ok: false,
+            code: "CARD_DRAFT_FEEDBACK_REQUIRED",
+            status: HTTP_STATUS.UNPROCESSABLE_ENTITY,
+        });
+
+        const response = await trigger({ stageKey: "spec" });
+
+        expect(response.status).toBe(HTTP_STATUS.UNPROCESSABLE_ENTITY);
+        expect(await errorCode(response)).toBe("CARD_DRAFT_FEEDBACK_REQUIRED");
+        expect(recordCardActionMock).not.toHaveBeenCalled();
+    });
+
+    const picture = (ownerId: string = PEOPLE.operator.id) => ({
+        path: `uploads/${ownerId}/3f0c9e1a-1b2c-4d5e-8f90-123456789abc.png`,
+        name: "print.png",
+    });
+
+    it("hands the checked pictures of the request to triggerStage", async () => {
+        storageState.on = true;
+        triggerStageMock.mockResolvedValue({
+            ok: false,
+            code: "CARD_RUN_ACTIVE",
+            status: HTTP_STATUS.CONFLICT,
+        });
+
+        await trigger({
+            stageKey: "analyze",
+            feedbackAttachments: [picture()],
+        });
+
+        expect(triggerStageMock).toHaveBeenCalledWith(
+            expect.objectContaining({
+                feedback: null,
+                feedbackAttachments: [
+                    expect.objectContaining({
+                        id: "3f0c9e1a-1b2c-4d5e-8f90-123456789abc",
+                        contentType: "image/png",
+                        size: 10,
+                    }),
+                ],
+            })
+        );
+    });
+
+    it.each([
+        ["another person's file", picture("p-owner"), "image/png"],
+        ["a PDF", picture(), "application/pdf"],
+    ])("refuses %s before queueing", async (_label, file, contentType) => {
+        Object.assign(storageState, { on: true, contentType });
+
+        const response = await trigger({
+            stageKey: "analyze",
+            feedbackAttachments: [file],
+        });
+
+        expect(response.status).toBe(HTTP_STATUS.UNPROCESSABLE_ENTITY);
+        expect(await errorCode(response)).toBe(
+            "CARD_COMMENT_ATTACHMENT_INVALID"
+        );
+        expect(triggerStageMock).not.toHaveBeenCalled();
+    });
+
+    it("answers STORAGE_NOT_CONFIGURED for pictures while storage is off", async () => {
+        const response = await trigger({
+            stageKey: "analyze",
+            feedbackAttachments: [picture()],
+        });
+
+        expect(response.status).toBe(HTTP_STATUS.SERVICE_UNAVAILABLE);
+        expect(await errorCode(response)).toBe("STORAGE_NOT_CONFIGURED");
+        expect(triggerStageMock).not.toHaveBeenCalled();
+    });
+
+    it("refuses four pictures with VALIDATION_FAILED", async () => {
+        const response = await trigger({
+            stageKey: "analyze",
+            feedbackAttachments: [picture(), picture(), picture(), picture()],
+        });
+
+        expect(response.status).toBe(HTTP_STATUS.BAD_REQUEST);
+        expect(await errorCode(response)).toBe("VALIDATION_FAILED");
     });
 
     it("answers CARD_STAGE_OUT_OF_ORDER with 409 and records no action when the orchestrator refuses the order", async () => {
