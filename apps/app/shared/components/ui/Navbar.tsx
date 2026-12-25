@@ -31,11 +31,13 @@ export default function Navbar() {
         >
             <BrowserNotificationsBridge />
             <Link
-                aria-label={dictionary.apps.app.pages.navbar.homeLinkLabel}
                 className="-mx-2 flex h-10 min-w-0 items-center rounded-md px-2 transition-colors hover:bg-accent"
                 href={withLocalePath(locale, "/boards")}
             >
                 <BrandMark />
+                <span className="sr-only">
+                    {dictionary.apps.app.pages.navbar.homeLinkLabel}
+                </span>
             </Link>
             <div className="hidden justify-self-center md:block">
                 {boardId ? <BoardSectionNav boardId={boardId} /> : null}
