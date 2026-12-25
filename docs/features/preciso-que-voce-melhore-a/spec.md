@@ -1,7 +1,7 @@
 ---
 id: preciso-que-voce-melhore-a
 title: Breadcrumb em todas as páginas, kanban preso à tela e volta aos boards pelo menu do celular
-status: in-progress
+status: done
 value: alto
 effort: M
 audience: time
@@ -18,8 +18,8 @@ updated: 2026-12-25
 > **Resumo**
 > - **O quê:** toda página do app mostra em que board e em que nível a pessoa está, com links para subir, também no celular e no detalhe aberto em modal ou painel. O kanban cabe na tela: a página não rola, as colunas têm a mesma altura e só se movem na horizontal. O menu lateral do celular ganha um item que leva à lista de boards.
 > - **Por quê:** no celular, o breadcrumb some em seis páginas do board, e subir um nível depende do voltar do navegador. O kanban fica um pouco mais alto que a tela, e o arraste do dedo mistura rolagem vertical e horizontal.
-> - **Status:** `in-progress` · valor alto · esforço M · time
-> - **Próximo passo:** `/develop preciso-que-voce-melhore-a`. O plano está em [`analyze/plan.md`](../../docs/features/preciso-que-voce-melhore-a/analyze/plan.md).
+> - **Status:** `done` · valor alto · esforço M · time
+> - **Próximo passo:** nenhum. Entregue na branch `feat/preciso-que-voce-melhore-a`; o relatório está em [`test/report.md`](test/report.md).
 
 ## Problema
 
@@ -39,7 +39,7 @@ Para trocar de board no celular, o único caminho fora do conteúdo é a marca n
 - `HelpClient.tsx:20`, `AccountClient.tsx:18` e `RunnerQueueClient.tsx:107`: Ajuda, Conta e Fila de runners usam o `Header` só com o título, sem link para subir.
 - `.../boards/(components)/DetailOverlay.tsx:61-106`: barra do detalhe em modal e painel, sem breadcrumb.
 - `.../boards/(components)/BoardColumn.tsx:18` e `:204`: cada coluna já ocupa a altura do contêiner e rola por dentro, no computador e no celular.
-- `.../boards/(components)/BoardColumns.tsx:370`: o contêiner tem altura calculada pela distância até o topo da página (`useFillViewport.ts`). A compensação do espaço no rodapé (`md:-mb-4`) só vale a partir de 768 px. O `/test` de [`melhorar-experiencia-no-mobile-gostaria`](../../docs/features/melhorar-experiencia-no-mobile-gostaria/test/report.md) mediu, a 390 px, um documento 16 px mais alto que a tela.
+- `.../boards/(components)/BoardColumns.tsx:370`: o contêiner tem altura calculada pela distância até o topo da página (`useFillViewport.ts`). A compensação do espaço no rodapé (`md:-mb-4`) só vale a partir de 768 px. O `/test` de [`melhorar-experiencia-no-mobile-gostaria`](../melhorar-experiencia-no-mobile-gostaria/test/report.md) mediu, a 390 px, um documento 16 px mais alto que a tela.
 - Na mesma linha, `max-md:min-h-96` garante 384 px de coluna no celular. Quando avisos ou filtros ocupam espaço acima do quadro, a página cresce e volta a rolar.
 - `apps/app/shared/components/ui/Navbar.tsx:33-39`: a marca é um link para `/boards`, e `BrandMark.tsx:18-28` põe o logo e o nome dentro dele. Pelo código, o nome já é clicável; o pedido diz que só o logo funciona, e isso ainda precisa ser testado num aparelho.
 - `apps/app/shared/components/ui/MobileNavMenu.tsx:57-100`: menu lateral do celular, com 72 px de largura e só ícones. Tem as seções do board e os itens da conta, sem link para a lista de boards.
@@ -47,10 +47,10 @@ Para trocar de board no celular, o único caminho fora do conteúdo é a marca n
 
 ## Referências
 
-- Decisão que esta spec reverte: em [`melhorias-na-ui-1-melhorias`](../../docs/features/melhorias-na-ui-1-melhorias/spec.md), item 1, o breadcrumb não aparecia no celular. O pedido de 2026-12-24 pede o contrário.
-- Menu lateral estreito, só com ícones: [`melhorar-experiencia-no-mobile-gostaria`](../../docs/features/melhorar-experiencia-no-mobile-gostaria/analyze/plan.md).
-- Modos de abertura do detalhe (página, modal, painel): [`preciso-que-voce-faca-melhorias`](../../docs/features/preciso-que-voce-faca-melhorias/spec.md).
-- Gate G3 do [`ROADMAP.md`](../../docs/board/ROADMAP.md): uma feature concluída com o notebook fechado, o que inclui acompanhar pelo celular.
+- Decisão que esta spec reverte: em [`melhorias-na-ui-1-melhorias`](../melhorias-na-ui-1-melhorias/spec.md), item 1, o breadcrumb não aparecia no celular. O pedido de 2026-12-24 pede o contrário.
+- Menu lateral estreito, só com ícones: [`melhorar-experiencia-no-mobile-gostaria`](../melhorar-experiencia-no-mobile-gostaria/analyze/plan.md).
+- Modos de abertura do detalhe (página, modal, painel): [`preciso-que-voce-faca-melhorias`](../preciso-que-voce-faca-melhorias/spec.md).
+- Gate G3 do [`ROADMAP.md`](../../board/ROADMAP.md): uma feature concluída com o notebook fechado, o que inclui acompanhar pelo celular.
 
 ## Proposta — corte de MVP
 

@@ -993,6 +993,20 @@ Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `doc
 
 ## Entregues
 
+### `preciso-que-voce-melhore-a` — 2026-12-25
+
+- **Como:** ciclo no board, com `analyze`, `develop`, `review` e `test` em
+  `docs/features/preciso-que-voce-melhore-a/`; branch `feat/preciso-que-voce-melhore-a`, ainda sem PR. Spec arquivada em
+  [`docs/features/preciso-que-voce-melhore-a/spec.md`](../../docs/features/preciso-que-voce-melhore-a/spec.md).
+- **Conferido:** trilha única (`apps/app/shared/components/ui/PageTrail.tsx:44`, usada em `apps/app/shared/components/ui/Header.tsx:31`,
+  `apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/BoardBreadcrumb.tsx:29` e `apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/DetailOverlayTrail.tsx:45`, esta montada em `apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/DetailOverlay.tsx:80`);
+  esteira e colunas (`apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/BoardColumns.tsx:368`, `apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/BoardColumn.tsx:204`); início no menu
+  (`apps/app/shared/components/ui/MobileNavMenu.tsx:93`) e nome do app (`apps/app/shared/components/ui/Navbar.tsx:36`). `/test`: 15 critérios aprovados, nenhum
+  reprovado.
+- **Sem verificação:** erro 500 e esqueletos, gesto diagonal e barra de endereço em aparelho real, leitor de tela e
+  arraste com mouse.
+- **Deriva:** nenhuma no corte. Ficaram dois achados nos avisos do celular, de severidade média e baixa.
+
 ### `run-permission-denials` — 2026-12-20
 
 - **Como:** pipeline em modo board na branch `feat/run-permission-denials`; arquivada com `git mv` em
