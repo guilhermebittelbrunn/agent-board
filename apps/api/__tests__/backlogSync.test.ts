@@ -10,11 +10,11 @@ const { readMock, planMock, listMock, applyMock, recordMock } = vi.hoisted(
     })
 );
 
-vi.mock("@/(shared)/lib/card-sync", () => ({
+vi.mock("@/(shared)/lib/backlog-read", () => ({
     BACKLOG_SYNC_MAX_FILES: 200,
     readBacklog: readMock,
-    planBacklogSync: planMock,
 }));
+vi.mock("@/(shared)/lib/card-sync", () => ({ planBacklogSync: planMock }));
 vi.mock("@repo/kanban-contract", () => ({
     backlogSuspects: () => ({ suspects: [], total: 0 }),
 }));
