@@ -121,6 +121,27 @@ describe("moveClocksAfterResponse", () => {
         }
     });
 
+    it("counts the minute from the end of the move, not from the call", async () => {
+        const moveMs = 5000;
+        vi.useFakeTimers({ toFake: ["Date"] });
+        try {
+            const userId = nextUser();
+            moveClocksAfterResponse(userId);
+            vi.advanceTimersByTime(moveMs);
+            await runAfterTasks();
+
+            vi.advanceTimersByTime(BOARD_CLOCK_INTERVAL_MS - moveMs);
+            moveClocksAfterResponse(userId);
+            expect(tasks).toHaveLength(0);
+
+            vi.advanceTimersByTime(moveMs);
+            moveClocksAfterResponse(userId);
+            expect(tasks).toHaveLength(1);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     it.each([
         ["a common error", new Error("boom")],
         ["a quota error", firestoreQuotaError()],

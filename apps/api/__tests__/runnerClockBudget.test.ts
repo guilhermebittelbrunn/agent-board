@@ -5,10 +5,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { SAMPLE_BOARD_CONFIGS } from "@/(shared)/lib/github/github-sample-repositories";
 import { hashRunSecretForTest, RUN_SECRET } from "./agentRunFixtures";
 
-const { fake, tasks } = await vi.hoisted(async () => {
+const { fake, tasks, github } = await vi.hoisted(async () => {
     const { createFakeFirestore } = await import("./fakeFirestore");
     return {
         fake: createFakeFirestore(),
+        github: { client: null as object | null },
         tasks: [] as (() => Promise<void>)[],
     };
 });
@@ -20,7 +21,7 @@ vi.mock("next/server", () => ({
 }));
 vi.mock("@/env", () => ({ env: { FIREBASE_STORAGE_BUCKET: "" } }));
 vi.mock("@/(shared)/lib/github/github-client", () => ({
-    getGithubClient: () => null,
+    getGithubClient: () => github.client,
 }));
 vi.mock("@/(shared)/lib/storage", () => ({
     isStorageConfigured: () => false,
@@ -107,6 +108,7 @@ async function poll() {
 beforeEach(() => {
     fake.reset();
     tasks.length = 0;
+    github.client = null;
 });
 
 describe("read budget of a runner poll", () => {
@@ -149,5 +151,28 @@ describe("read budget of a runner poll", () => {
 
         expect(fake.reads).toEqual(["runner/runnerA", "run?query"]);
         expect(fake.writes).toEqual([]);
+    });
+
+    it("adds the pull request lock and one card query on a board with that stage and no card on it", async () => {
+        github.client = {};
+        seedRunner("u-pr");
+        seedBusyBoard("u-pr");
+
+        await poll();
+
+        expect(fake.reads).toEqual([
+            "runner/runnerA",
+            "run?query",
+            "board?query",
+            "boardMember?query",
+            "board/b1",
+            "run?query",
+            "board/b1",
+            "card?query",
+        ]);
+        expect(fake.writes.map((write) => Object.keys(write.data))).toEqual([
+            ["clockMovedAt"],
+            ["pullRequestCheckedAt"],
+        ]);
     });
 });
