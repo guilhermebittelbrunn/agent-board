@@ -133,6 +133,7 @@ Os tipos estão em `packages/kanban-contract/src/agentResults.ts`.
 | `AGENT_CARD_MISMATCH` | 403 | `cardId` de outro `run` |
 | `AGENT_STAGE_MISMATCH` | 403 | `stage` diferente da etapa do `run` |
 | `AGENT_RUN_CLOSED` | 409 | Qualquer ferramenta menos `complete_stage` depois de o `run` fechar |
+| `AGENT_VERIFICATION_PENDING` | 409 | `complete_stage` com `success` numa etapa com `verify` sem o runner ter medido uma aprovação nem a segunda falha |
 | `AGENT_DISCARD_NOT_ALLOWED` | 403 | `complete_stage` com `discarded` sem `discard.byAgent`, na etapa `spec` ou numa execução de descoberta ou auditoria |
 | `AGENT_SPEC_DRAFT_MISSING` | 422 | `complete_stage` com `success` numa rodada de escrita sem o arquivo da spec na branch do card |
 | `AGENT_SPEC_DRAFT_INVALID` | 422 | `complete_stage` com `success` numa rodada de escrita cujo frontmatter não abre, não tem `id` ou `status`, ou tem outro `id`; o `detail` diz o motivo e a linha |
@@ -151,6 +152,32 @@ Os tipos estão em `packages/kanban-contract/src/agentResults.ts`.
 | `AGENT_ARTIFACT_LIMIT_REACHED` | 409 | O `run` já enviou 12 prints |
 | `UPLOAD_FILE_MISSING`, `UPLOAD_FAILED` | 400, 503 | `POST /agent/artifacts` sem o campo `file`, ou o bucket recusou a gravação |
 | `BOARD_NOT_FOUND`, `CARD_NOT_FOUND`, `DISCOVERY_NOT_FOUND` | 404 | O board, o card ou a descoberta do `run` sumiu |
+
+## Verificação da etapa
+
+Uma etapa com `verify` no `board.yml` só fecha com `success` depois de o runner rodar o comando. A sessão tem um hook
+`PreToolUse` em `complete_stage`, que pede a medição ao processo do runner (em `127.0.0.1`, com um token da
+execução). O runner roda `sh -c <command>` no worktree, fora da sessão, sem as credenciais dela no ambiente, e grava
+o resultado pelo `heartbeat` com o token do runner: `status` (`passed`, `failed` ou `timed_out`), `exitCode`,
+`durationMs`, `failures` e o final da saída (até 8.000 caracteres, sem cores, com o diretório pessoal e os segredos
+de formato conhecido mascarados; a API mascara de novo).
+
+- Na primeira falha, o hook nega a chamada e devolve a saída ao agente, que corrige e chama de novo.
+- Na segunda, a chamada passa e a API grava `needs_rework` numa etapa com `onRework`, ou `failed` numa sem.
+- Se o board não recebe a medição em três tentativas, o hook nega o fechamento sem contar falha.
+- A API recusa com `AGENT_VERIFICATION_PENDING` um `success` sem medição, o que cobre quem chama a API por HTTP e um
+  Claude Code em que o hook falha sem bloquear.
+
+O gate vale para o comando próprio da etapa. `onPrComment`, `onConflict`, `onChecksFailed`, o registro de descarte,
+a escrita de spec, a descoberta, a auditoria e a adaptação do repositório não passam por ele. O relatório mostra
+"Não medido" quando a etapa roda sem runner (nuvem), quando o board pede sandbox ou quando o runner é anterior ao
+`verify` (o `claim` dele não traz `verifies: true`).
+
+O que isso não garante: a branch do card não troca a linha de comando, mas controla o que ela chama (`package.json`,
+`turbo.json`, os próprios testes), e um teste apagado passa no gate. Sem sandbox, o Bash do agente alcança as
+credenciais do runner em disco, então a medição resiste a um agente descuidado, não a um processo hostil com o mesmo
+usuário. O comando mede o worktree, não o commit. Um segredo sem formato conhecido que apareça na saída chega ao
+card. Com vagas em paralelo, duas verificações disputam CPU e portas.
 
 ## Prints da etapa
 
@@ -215,8 +242,8 @@ fala com a API em HTTP; os tipos das respostas estão em `packages/kanban-contra
 | Rota | Autenticação | O que faz |
 |------|--------------|-----------|
 | `POST /runner/register` | o código de registro | `{ code, name }` → `{ runnerId, name, token }`. O código é gerado em "Minhas credenciais", vale 10 minutos e serve uma vez |
-| `POST /runner/claim` | `Bearer kbl_…` | `{ version?, kinds?, health?, slots? }` → `{ job }` com o próximo `run` local de quem registrou o runner, de um tipo que está em `kinds`, ou `{ job: null }`. Atualiza o último contato |
-| `POST /runner/runs/<runId>/heartbeat` | `Bearer kbl_…` | `{ turns, session? }` → `{ active, sessionSeq? }`. `active: false` quer dizer que o `run` foi parado no board e o runner encerra a sessão. `session` é o lote do registro da sessão (ver abaixo); `sessionSeq` é o último evento que o board guardou |
+| `POST /runner/claim` | `Bearer kbl_…` | `{ version?, kinds?, health?, slots?, verifies? }` → `{ job }` com o próximo `run` local de quem registrou o runner, de um tipo que está em `kinds`, ou `{ job: null }`. Atualiza o último contato |
+| `POST /runner/runs/<runId>/heartbeat` | `Bearer kbl_…` | `{ turns, session?, verification? }` → `{ active, sessionSeq? }`. `verification` é a medição do comando `verify` da etapa (ver "Verificação da etapa"). `active: false` quer dizer que o `run` foi parado no board e o runner encerra a sessão. `session` é o lote do registro da sessão (ver abaixo); `sessionSeq` é o último evento que o board guardou |
 | `POST /runner/runs/<runId>/finish` | `Bearer kbl_…` | `{ turns, durationMs, exit, sessionId?, worktreeKept?, session? }`. Libera a vaga do runner e grava na linha do tempo quanto a etapa levou. Grava `sessionId` no `run`. `worktreeKept: true` diz que o runner guardou o worktree depois de um `turn_limit`; só então o `run` ganha `worktreeId` e o `lastRun` do card ganha `continuation`. Repetido, não grava nada |
 
 O token do runner tem o formato `kbl_<runnerId>_<segredo>`, igual ao de execução com outro prefixo, para que um nunca
