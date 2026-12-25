@@ -63,6 +63,8 @@ import {
 import { DEFAULT_HEARTBEAT_MS } from "../src/supervisor.ts";
 import { USAGE_LIMIT_MAX_WAIT_MS } from "../src/usage-limit.ts";
 
+const KEYWORD_RUN = 1300;
+
 describe("copies of the board contract", () => {
     it("polls and backs off on the intervals the board expects", () => {
         expect(POLL_MS).toBe(RUNNER_POLL_MS);
@@ -187,6 +189,8 @@ describe("copies of the session log contract", () => {
             `Authorization: Bearer ${long}`,
             "API_KEY=abcdefgh1234 e url?token=abcdefgh1234&x=1",
             "password: hunter2hunter2",
+            `MY-APP_api-key_v2 = ${long}`,
+            "token-".repeat(KEYWORD_RUN),
             `-----BEGIN PRIVATE KEY-----\n${long}`,
             "texto comum sem segredo, token: curto",
         ];
