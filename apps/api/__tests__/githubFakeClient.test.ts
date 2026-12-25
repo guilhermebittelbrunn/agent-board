@@ -57,6 +57,19 @@ describe("githubFakeClient", () => {
         expect(file?.sha).toBe(blobSha);
     });
 
+    it("lists the tree with the same sha readFile answers", async () => {
+        const tree = await client.getTree(repo("sample-app"), "main");
+        const file = await client.readFile(
+            repo("sample-app"),
+            BOARD_CONFIG_PATH,
+            "main"
+        );
+
+        expect(
+            tree?.entries.find((entry) => entry.path === BOARD_CONFIG_PATH)?.sha
+        ).toBe(file?.sha);
+    });
+
     it("answers null for a repository without the kit, a missing path or another ref", async () => {
         expect(
             await client.readFile(repo("no-kanban"), BOARD_CONFIG_PATH, "main")
@@ -404,6 +417,23 @@ describe("githubFakeClient pull request state", () => {
         ).toMatchObject({
             state: "merged",
         });
+    });
+
+    it("delivers the spec of the branch it merged into the base", async () => {
+        const path = "specs/features/search-cards.md";
+        const created = await open("feat/search-cards");
+        await client.markReadyForReview(sample, created.nodeId ?? "");
+        const before = await client.readFile(sample, path, "main");
+
+        await client.mergePullRequest(sample, created.number, {
+            sha: created.headSha,
+            method: "merge",
+        });
+
+        const after = await client.readFile(sample, path, "main");
+        expect(before?.content).toContain("status: approved");
+        expect(after?.content).toContain("status: done");
+        expect(after?.sha).not.toBe(before?.sha);
     });
 
     it("refuses to merge a draft", async () => {

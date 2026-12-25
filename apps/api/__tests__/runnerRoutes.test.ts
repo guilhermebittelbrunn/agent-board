@@ -28,6 +28,7 @@ const {
     finishRunMock,
     findBoardMock,
     appendAgentEventMock,
+    listPendingCommentsMock,
     tickMock,
 } = vi.hoisted(() => ({
     findWithTokenMock: vi.fn(),
@@ -38,6 +39,7 @@ const {
     finishRunMock: vi.fn(),
     findBoardMock: vi.fn(),
     appendAgentEventMock: vi.fn(),
+    listPendingCommentsMock: vi.fn(),
     tickMock: vi.fn(),
 }));
 
@@ -81,6 +83,8 @@ vi.mock("@/(shared)/repositories/board.repository", () => ({
 vi.mock("@/(shared)/repositories/card-event.repository", () => ({
     cardEventRepository: {
         appendAgentEvent: (...args: unknown[]) => appendAgentEventMock(...args),
+        listPendingComments: (...args: unknown[]) =>
+            listPendingCommentsMock(...args),
     },
 }));
 
@@ -135,6 +139,7 @@ beforeEach(() => {
         finishRunMock,
         findBoardMock,
         appendAgentEventMock,
+        listPendingCommentsMock,
         tickMock,
     ]) {
         mock.mockReset();
@@ -314,12 +319,14 @@ describe("POST /runner/claim", () => {
             kinds: ["card", "discovery"],
             health: null,
             slots: 1,
+            liveMessages: false,
         });
         expect(claimNextMock.mock.calls[1]?.[3]).toEqual({
             version: null,
             kinds: ["card"],
             health: null,
             slots: 1,
+            liveMessages: false,
         });
     });
 
@@ -589,6 +596,59 @@ describe("POST /runner/runs/[runId]/heartbeat", () => {
         expect(
             recordTurnsMock.mock.calls[1][2].permissionDenials
         ).toBeUndefined();
+    });
+
+    it("offers the waiting comments of a live run and takes the confirmations", async () => {
+        recordTurnsMock.mockResolvedValue({
+            ok: true,
+            run: runFixture({ pendingMessages: ["ev1"] }),
+        });
+        listPendingCommentsMock.mockResolvedValue([
+            {
+                id: "ev1",
+                type: "comment",
+                author: { kind: "person", userId: "u1", login: "octo" },
+                createdAt: "2026-11-26T09:59:00.000Z",
+                markdown: "Rode só os testes do runner.",
+            },
+        ]);
+
+        const response = await HEARTBEAT(
+            request({ turns: HEARTBEAT_TURNS, delivered: ["ev0"] }),
+            runParams()
+        );
+
+        expect(await response.json()).toEqual({
+            data: {
+                active: true,
+                messages: [
+                    {
+                        eventId: "ev1",
+                        author: { login: "octo" },
+                        at: "2026-11-26T09:59:00.000Z",
+                        text: "Rode só os testes do runner.",
+                    },
+                ],
+            },
+        });
+        expect(listPendingCommentsMock).toHaveBeenCalledWith("run1", ["ev1"]);
+        expect(recordTurnsMock.mock.calls[0][2].delivered).toEqual(["ev0"]);
+    });
+
+    it("offers nothing on a closed run, and reads no comment", async () => {
+        recordTurnsMock.mockResolvedValue({
+            ok: true,
+            run: runFixture({ active: false, pendingMessages: ["ev1"] }),
+        });
+
+        const response = await HEARTBEAT(
+            request({ turns: HEARTBEAT_TURNS, delivered: "not a list" }),
+            runParams()
+        );
+
+        expect(await response.json()).toEqual({ data: { active: false } });
+        expect(listPendingCommentsMock).not.toHaveBeenCalled();
+        expect(recordTurnsMock.mock.calls[0][2].delivered).toBeUndefined();
     });
 
     it("refuses negative turns", async () => {

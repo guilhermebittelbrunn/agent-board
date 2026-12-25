@@ -24,6 +24,7 @@ import {
     type NotReadyGroup,
 } from "./notReadyGroups";
 import { SpecStatusBadge } from "./SpecStatusBadge";
+import { StartOnReleaseControl } from "./StartOnReleaseControl";
 
 type NotReadyCardsProps = {
     cards: CardDTO[];
@@ -36,6 +37,9 @@ type NotReadyCardsProps = {
     /** Absent for who cannot trigger; the status group then draws no discard action. */
     onDiscard?: (card: CardDTO, initialReason: string) => void;
     onDiscardAll?: (cards: CardDTO[], initialReason: string) => void;
+    startingSlug?: string | null;
+    /** Absent for who cannot trigger; the rows then only say who marked them. */
+    onToggleStart?: (card: CardDTO, enabled: boolean) => void;
 };
 
 export type NotReadyActions = Omit<
@@ -55,6 +59,8 @@ function NotReadyRow({
     onApprove,
     onDiscard,
     discardable,
+    startingSlug,
+    onToggleStart,
 }: RowProps & { card: CardDTO; discardable: boolean }) {
     const [blocker] = card.blockers;
     const reasonId = `not-ready-reason-${card.slug}`;
@@ -87,6 +93,12 @@ function NotReadyRow({
                         status={card.spec.status}
                     />
                 ) : null}
+                <StartOnReleaseControl
+                    boardsDictionary={boardsDictionary}
+                    card={card}
+                    isSaving={startingSlug === card.slug}
+                    onToggle={onToggleStart}
+                />
                 <BacklogApproveButton
                     backlog={backlog}
                     boardsDictionary={boardsDictionary}

@@ -25,9 +25,11 @@ import {
     statusEventSchema,
 } from "@/(shared)/validation/github-webhook.schema";
 import { applyToRepoSetup } from "../repo-setup/setup-webhook";
+import { applyDeliveryRevertEvent } from "./delivery-revert-state";
 import { recordBaseCheckSuite } from "./pull-request-base-checks";
 import { fixChecksAutomatically } from "./pull-request-checks";
 import { recordPullRequestClosed } from "./pull-request-closure";
+import { recordPullRequestReview } from "./pull-request-reviews";
 
 export const PULL_REQUEST_WEBHOOK_EVENTS = [
     "pull_request",
@@ -69,6 +71,8 @@ const PULL_REQUEST_ACTIONS = new Set([
     "ready_for_review",
     "converted_to_draft",
 ]);
+
+const BOT_LOGIN_SUFFIX = "[bot]";
 
 const asReviewState = (state: string): PullRequestReviewState | null => {
     const lowered = state.toLowerCase() as PullRequestReviewState;
@@ -146,7 +150,12 @@ function parseReview(
     if (action === "dismissed") {
         return {
             ...base,
-            event: { kind: "review_dismissed", login: review.user.login, at },
+            event: {
+                kind: "review_dismissed",
+                login: review.user.login,
+                reviewId: review.id,
+                at,
+            },
         };
     }
     const state = asReviewState(review.state);
@@ -160,7 +169,14 @@ function parseReview(
             login: review.user.login,
             state,
             hasBody: (review.body ?? "").trim().length > 0,
-            at,
+            reviewId: review.id,
+            authorId: review.user.id == null ? null : String(review.user.id),
+            byBot:
+                review.user.type === "Bot" ||
+                review.user.login.endsWith(BOT_LOGIN_SUFFIX),
+            at: review.submitted_at
+                ? new Date(review.submitted_at).toISOString()
+                : at,
         },
     };
 }
@@ -336,9 +352,13 @@ async function applyToCard(
     event: PullRequestEvent,
     now: Date
 ): Promise<boolean> {
-    const card = await cardRepository.findByPullRequest(board.id, number);
-    if (card === null) {
+    const match = await cardRepository.findByPullRequest(board.id, number);
+    if (match === null) {
         return false;
+    }
+    const { card } = match;
+    if (match.target === "revert") {
+        return await applyDeliveryRevertEvent(card, number, event);
     }
     let wasOpen = false;
     const updated = await cardRepository.updatePullRequest(
@@ -363,6 +383,9 @@ async function applyToCard(
     if (updated === null) {
         return false;
     }
+    if (event.kind === "review_submitted") {
+        await recordPullRequestReview(board, updated, event);
+    }
     if (event.kind === "closed") {
         await recordPullRequestClosed(board, updated, {
             number,
@@ -386,11 +409,16 @@ async function openPullRequestNumbersAt(
     headSha: string
 ): Promise<number[]> {
     const cards = await cardRepository.listByBoard(boardId);
-    return cards.flatMap(({ pullRequest }) =>
-        pullRequest?.state === "open" && pullRequest.headSha === headSha
-            ? [pullRequest.number]
-            : []
-    );
+    return cards
+        .flatMap(({ pullRequest, deliveryRevert }) => [
+            pullRequest,
+            deliveryRevert?.pullRequest,
+        ])
+        .flatMap((pullRequest) =>
+            pullRequest?.state === "open" && pullRequest.headSha === headSha
+                ? [pullRequest.number]
+                : []
+        );
 }
 
 /**

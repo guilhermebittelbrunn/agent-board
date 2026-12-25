@@ -2,6 +2,8 @@ import {
     discardCardSchema,
     isValidSlug,
     reopenCardSchema,
+    type StartOnReleaseInput,
+    startOnReleaseInputSchema,
 } from "@repo/kanban-contract";
 import type {
     DiscardCardRequest,
@@ -41,6 +43,15 @@ const validationFailed = (): { ok: false; response: Response } => ({
 
 export function parseMoveCard(body: unknown): Parsed<MoveCardRequest> {
     const parsed = moveCardSchema.safeParse(body);
+    return parsed.success
+        ? { ok: true, value: parsed.data }
+        : validationFailed();
+}
+
+export function parseStartOnRelease(
+    body: unknown
+): Parsed<StartOnReleaseInput> {
+    const parsed = startOnReleaseInputSchema.safeParse(body);
     return parsed.success
         ? { ok: true, value: parsed.data }
         : validationFailed();

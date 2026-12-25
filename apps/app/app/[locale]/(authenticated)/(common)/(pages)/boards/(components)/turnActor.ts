@@ -27,6 +27,7 @@ const OF_STATE: Record<CardState, TurnActor> = {
 const OF_DRAFT: Record<SpecDraftStatus, TurnActor> = {
     writing: "agent",
     waiting: "person",
+    split: "person",
     ready: "person",
     failed: "person",
     idle: null,

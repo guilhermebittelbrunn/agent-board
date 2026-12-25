@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
     cycleItemsDocument,
     cycleMapper,
+    cycleQueueChangesDocument,
     toCycleDTO,
 } from "@/(shared)/mappers/cycle.mapper";
 
@@ -105,6 +106,7 @@ describe("cycleMapper", () => {
                 startedAt: null,
                 endedAt: null,
                 contendsOn: [],
+                removedBy: null,
             },
         ]);
         expect(cycle.startedBy).toEqual({ userId: "", login: "" });
@@ -168,9 +170,49 @@ describe("cycleMapper", () => {
                     startedAt: AT,
                     endedAt: null,
                     contendsOn: [],
+                    removedBy: null,
                 },
             ])[0]?.startedAt
         ).toEqual(new Date(AT));
+    });
+
+    it("reads a cycle written before queue edits", () => {
+        const cycle = cycleMapper.toDTO({
+            id: "c1",
+            boardId: "b1",
+            items: [{ slug: "alpha" }],
+        });
+
+        expect(cycle.queueChanges).toEqual([]);
+        expect(cycle.items[0]?.removedBy).toBeNull();
+    });
+
+    it("keeps who removed an item and the queue changes through a write", () => {
+        const by = { userId: "u2", login: "hubot" };
+        const changes = [
+            { kind: "move" as const, slug: "a", from: 2, to: 1, by, at: AT },
+            { kind: "remove" as const, slug: "b", by, at: AT },
+        ];
+        const cycle = cycleMapper.toDTO({
+            id: "c1",
+            boardId: "b1",
+            items: [{ slug: "b", status: "removed", removedBy: by }],
+            queueChanges: [
+                ...cycleQueueChangesDocument(changes),
+                { kind: "swap", slug: "a", by, at: AT },
+                { kind: "move", slug: "a", by, at: AT },
+            ],
+        });
+
+        expect(cycle.queueChanges).toEqual(changes);
+        expect(cycle.items[0]).toMatchObject({
+            status: "removed",
+            removedBy: by,
+        });
+        const dto = toCycleDTO(cycle);
+        expect(dto.items[0]).toMatchObject({ removedByLogin: "hubot" });
+        expect(dto.items[0]).not.toHaveProperty("removedBy");
+        expect(JSON.stringify(dto)).not.toContain("u2");
     });
 
     it("shows who started the cycle by login only, without card ids", () => {

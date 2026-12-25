@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { AgentFeedbackItem } from "./agentResults";
 import type { StageConfig } from "./boardConfig";
 import { RUN_KINDS, type RunEndReason, type RunKind } from "./run";
 import { RUNNER_RESUME_FAILURES, type RunResumeReason } from "./runResume";
@@ -78,6 +79,11 @@ export type RunnerExit = (typeof RUNNER_EXITS)[number];
 
 export const MAX_RUNNER_VERSION_LENGTH = 100;
 const MAX_REPORTED_KINDS = 10;
+
+/** Comments a run may hold waiting for its session to take them. */
+export const RUN_PENDING_MESSAGES_MAX = 5;
+const MAX_DELIVERED_IDS = 50;
+const MAX_EVENT_ID_LENGTH = 128;
 
 export const RUNNER_LOGIN_STATUSES = ["valid", "invalid", "unknown"] as const;
 export type RunnerLoginStatus = (typeof RUNNER_LOGIN_STATUSES)[number];
@@ -195,12 +201,15 @@ export const runnerClaimSchema = z
             .optional(),
         health: runnerHealthSchema.optional().catch(undefined),
         slots: z.number().int().min(1).max(RUNNER_MAX_SLOTS).optional(),
+        /** The runner can write a card comment into the running session. */
+        liveMessages: z.boolean().optional(),
     })
     .transform((input) => ({
         version: input.version ?? null,
         kinds: [...new Set(input.kinds ?? LEGACY_RUNNER_KINDS)],
         health: input.health ?? null,
         slots: input.slots ?? RUNNER_DEFAULT_SLOTS,
+        liveMessages: input.liveMessages ?? false,
     }));
 export type RunnerClaimRequest = z.input<typeof runnerClaimSchema>;
 export type RunnerClaimInput = z.infer<typeof runnerClaimSchema>;
@@ -223,11 +232,18 @@ export function endReasonOfRunnerExit(
 }
 
 const deniedCount = z.number().int().min(0).optional().catch(undefined);
+/** Comment event ids the session took. */
+const deliveredIds = z
+    .array(z.string().min(1).max(MAX_EVENT_ID_LENGTH))
+    .max(MAX_DELIVERED_IDS)
+    .optional()
+    .catch(undefined);
 
 export const runnerHeartbeatSchema = z.object({
     turns: z.number().int().min(0),
     permissionDenials: deniedCount,
     session: runnerSessionBatchSchema.optional().catch(undefined),
+    delivered: deliveredIds,
 });
 export type RunnerHeartbeatInput = z.infer<typeof runnerHeartbeatSchema>;
 
@@ -244,6 +260,7 @@ export const runnerFinishSchema = z.object({
     resumeFailed: z.enum(RUNNER_RESUME_FAILURES).optional(),
     permissionDenials: deniedCount,
     session: runnerSessionBatchSchema.optional().catch(undefined),
+    delivered: deliveredIds,
 });
 export type RunnerFinishInput = z.infer<typeof runnerFinishSchema>;
 
@@ -291,10 +308,19 @@ export type RunnerRegisterResult = {
     token: string;
 };
 export type RunnerClaimResult = { job: RunnerJob | null };
+/** A card comment to write into the running session, repeated until the runner confirms it. */
+export type RunnerLiveMessage = Pick<
+    AgentFeedbackItem,
+    "eventId" | "author" | "at" | "text"
+> & {
+    /** Pictures the session opens with `get_attachment`; absent when there is none. */
+    attachments?: AgentFeedbackItem["attachments"];
+};
 /** `sessionSeq`: the last session event the board kept; an API without it ignored the batch. */
 export type RunnerHeartbeatResult = {
     active: boolean;
     sessionSeq?: number;
     endReason?: RunEndReason;
+    messages?: RunnerLiveMessage[];
 };
 export type RunnerFinishResult = { recorded: boolean };

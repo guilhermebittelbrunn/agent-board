@@ -1,11 +1,38 @@
-import type { RunnerHeartbeatResult } from "@repo/kanban-contract";
+import type {
+    RunnerHeartbeatResult,
+    RunnerLiveMessage,
+} from "@repo/kanban-contract";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
+import { feedbackItemOf } from "@/(shared)/lib/agent-contract/agent-card-view";
 import { parseRequestJson } from "@/(shared)/lib/parse-request-json";
 import { requireRunnerApi } from "@/(shared)/lib/runner/runner-guard";
+import type { RunRecord } from "@/(shared)/mappers/run.mapper";
+import { cardEventRepository } from "@/(shared)/repositories/card-event.repository";
 import { runnerRepository } from "@/(shared)/repositories/runner.repository";
 import { parseRunnerHeartbeat } from "@/(shared)/validation/runner.schema";
 
 type RunRouteParams = { runId: string };
+
+async function liveMessagesOf(run: RunRecord): Promise<RunnerLiveMessage[]> {
+    if (!(run.active && run.pendingMessages.length > 0)) {
+        return [];
+    }
+    const comments = await cardEventRepository.listPendingComments(
+        run.id,
+        run.pendingMessages
+    );
+    return comments.map((comment) => {
+        const { eventId, author, at, text, attachments } =
+            feedbackItemOf(comment);
+        return {
+            eventId,
+            author,
+            at,
+            text,
+            ...(attachments.length > 0 ? { attachments } : {}),
+        };
+    });
+}
 
 /**
  * The board never opens a connection to a runner: `active: false` here is how a stop on the
@@ -27,6 +54,7 @@ export const POST = requireRunnerApi<RunRouteParams>(async (req, ctx) => {
             turns: parsed.value.turns,
             permissionDenials: parsed.value.permissionDenials,
             session: parsed.value.session,
+            delivered: parsed.value.delivered,
         },
         ctx.now
     );
@@ -36,11 +64,13 @@ export const POST = requireRunnerApi<RunRouteParams>(async (req, ctx) => {
             { status: HTTP_STATUS.FORBIDDEN }
         );
     }
+    const messages = await liveMessagesOf(checked.run);
     const data: RunnerHeartbeatResult = {
         active: checked.run.active,
         ...(checked.run.active || checked.run.endReason === null
             ? {}
             : { endReason: checked.run.endReason }),
+        ...(messages.length > 0 ? { messages } : {}),
         ...(typeof checked.sessionSeq === "number"
             ? { sessionSeq: checked.sessionSeq }
             : {}),

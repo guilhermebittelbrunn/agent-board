@@ -207,7 +207,7 @@ describe("cardRunReason on a usage limit", () => {
         });
 
         expect(cardRunReason(card, RUN_CONFIG, boardsDictionary)).toBe(
-            "Esta máquina não roda o sandbox que o board pede. Veja o motivo na linha do tempo e rode de novo."
+            "Esta máquina não roda o sandbox que o board pede. O motivo está na linha do tempo do card."
         );
     });
 });
@@ -227,9 +227,7 @@ describe("cardRunReason", () => {
                     lastRun: lastRun({ endReason: "no_credential" }),
                 })
             )
-        ).toBe(
-            `Você não tem credencial que sirva a ${column}. Veja Minhas credenciais.`
-        );
+        ).toBe(`Você não tem credencial que sirva a ${column}.`);
     });
 
     it("names the column whose scheduled task refused or hit the hourly limit", () => {
@@ -247,7 +245,7 @@ describe("cardRunReason", () => {
             );
 
         expect(reason("cloud_unauthorized")).toBe(
-            `A tarefa agendada de ${column} recusou o disparo. Troque o token em Minhas credenciais.`
+            `A tarefa agendada de ${column} recusou o disparo. Troque o token dela.`
         );
         expect(reason("cloud_rate_limited")).toBe(
             `A tarefa agendada de ${column} passou do limite de disparos por hora. Rode de novo mais tarde.`
@@ -424,5 +422,108 @@ describe("Continuar", () => {
             )
         ).toContain("depois de 72 h");
         expect(reasonOf(turnLimitCard(null))).not.toContain("Continuar");
+    });
+});
+
+describe("the failure notice", () => {
+    const failed = (overrides: Partial<CardLastRun>, id = "x") =>
+        runCard(id, {
+            state: "failed",
+            lastRun: lastRun({
+                executor: "local",
+                finishedAt: new Date().toISOString(),
+                triggeredBy: { userId: "u1", login: "ana" },
+                ...overrides,
+            }),
+        });
+    const notice = (
+        card: ReturnType<typeof runCard>,
+        props: { currentUserId?: string; canTrigger?: boolean } = {}
+    ) => {
+        cleanup();
+        render(
+            <CardRunControls
+                board={runBoard()}
+                boardsDictionary={boardsDictionary}
+                canTrigger={props.canTrigger ?? true}
+                card={card}
+                currentUserId={props.currentUserId ?? "u1"}
+                onCommand={vi.fn()}
+            />
+        );
+    };
+    const controls = () =>
+        Array.from(
+            document.querySelector("[data-run-controls]")?.children ?? []
+        ).map((control) => control.textContent);
+    const hrefOf = (name: string) =>
+        screen.getByRole("link", { name }).getAttribute("href");
+
+    it("leads to the screen that fixes the failure, ahead of Rodar de novo", () => {
+        notice(failed({ endReason: "runner_outdated" }));
+
+        expect(screen.getByText("Runner desatualizado")).toBeTruthy();
+        expect(controls()).toEqual(["Ver meus runners", "Rodar de novo"]);
+        expect(hrefOf("Ver meus runners: Título x")).toBe(
+            "/pt-br/boards/b/settings?section=runners"
+        );
+
+        notice(failed({ endReason: "no_credential" }));
+        expect(hrefOf("Ver tarefas agendadas: Título x")).toBe(
+            "/pt-br/boards/b/settings?section=scheduled"
+        );
+
+        notice(failed({ endReason: "sandbox_unavailable" }));
+        expect(hrefOf("Ver configuração do board: Título x")).toBe(
+            "/pt-br/boards/b/settings?section=stages"
+        );
+    });
+
+    it("links a failure of the agent to the log of that run", () => {
+        notice(failed({ cliError: "surprise_code" }));
+
+        expect(screen.getByText("Erro do Claude Code")).toBeTruthy();
+        expect(
+            screen.getByText(
+                "O Claude Code encerrou a sessão com o erro surprise_code. Veja o registro antes de rodar de novo."
+            )
+        ).toBeTruthy();
+        expect(hrefOf("Ver registro da sessão: Título x")).toBe(
+            "/pt-br/boards/b/cards/x?run=r1"
+        );
+    });
+
+    it("puts a suggested command first", () => {
+        notice(
+            failed({
+                endReason: "turn_limit",
+                continuation: {
+                    runnerName: "mac-mini",
+                    ownerLogin: "ana",
+                    keptAt: new Date().toISOString(),
+                    continuations: 0,
+                },
+            })
+        );
+        expect(controls()).toEqual(["Continuar", "Rodar de novo"]);
+    });
+
+    it("names who triggered instead of offering their runner to someone else", () => {
+        notice(failed({ endReason: "no_runner" }), { currentUserId: "u2" });
+
+        expect(
+            screen.getByText(
+                "Quem disparou foi ana. O ajuste é no runner ou na credencial dessa pessoa."
+            )
+        ).toBeTruthy();
+        expect(screen.queryByRole("link")).toBeNull();
+        expect(controls()).toEqual(["Rodar de novo"]);
+    });
+
+    it("shows a reader the cause and the log, without run buttons", () => {
+        notice(failed({}), { canTrigger: false });
+
+        expect(screen.getByText("Etapa terminou em falha")).toBeTruthy();
+        expect(controls()).toEqual(["Ver registro da sessão"]);
     });
 });

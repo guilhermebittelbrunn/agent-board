@@ -66,6 +66,7 @@ export type SpecDraftStatus =
     | "writing"
     | "waiting"
     | "ready"
+    | "split"
     | "failed"
     | "idle";
 
@@ -75,7 +76,16 @@ export type SpecDraftInput = {
     pendingAsk: CardPendingAsk | null;
     activeRunId: string | null;
     lastRun: CardLastRun | null;
+    split?: { decidedAt: string | null } | null;
 };
+
+type SplitState = Pick<SpecDraftInput, "split">;
+
+export const hasPendingSplit = (card: SplitState): boolean =>
+    card.split != null && card.split.decidedAt === null;
+
+export const isSplitDecided = (card: SplitState): boolean =>
+    card.split != null && card.split.decidedAt !== null;
 
 function lastSpecRunSucceeded(card: SpecDraftInput): boolean {
     return (
@@ -101,7 +111,10 @@ export function draftStatus(card: SpecDraftInput): SpecDraftStatus {
     if (card.state === "failed" || card.state === "waiting_input") {
         return "failed";
     }
-    return lastSpecRunSucceeded(card) ? "ready" : "idle";
+    if (!lastSpecRunSucceeded(card)) {
+        return "idle";
+    }
+    return hasPendingSplit(card) ? "split" : "ready";
 }
 
 /** A draft is approved only after a successful writing round with nothing left to answer. */
@@ -111,6 +124,7 @@ export function canApproveSpec(card: SpecDraftInput): boolean {
         card.activeRunId === null &&
         card.pendingAsk === null &&
         card.state === "idle" &&
-        lastSpecRunSucceeded(card)
+        lastSpecRunSucceeded(card) &&
+        !hasPendingSplit(card)
     );
 }

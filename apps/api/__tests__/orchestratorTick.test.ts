@@ -610,6 +610,7 @@ describe("tick with the board counters", () => {
             revision: 3,
             activeRunCount: 0,
             pullRequestCheckedAt: null,
+            releaseQueue: null,
         });
 
         expect(listActiveMock).not.toHaveBeenCalled();
@@ -623,6 +624,7 @@ describe("tick with the board counters", () => {
             revision: 3,
             activeRunCount: 1,
             pullRequestCheckedAt: null,
+            releaseQueue: null,
         });
 
         expect(listActiveMock).toHaveBeenCalledTimes(1);
@@ -636,6 +638,7 @@ describe("tick with the board counters", () => {
             revision: null,
             activeRunCount: null,
             pullRequestCheckedAt: null,
+            releaseQueue: null,
         });
 
         expect(listActiveMock).toHaveBeenCalledTimes(1);
@@ -649,6 +652,7 @@ describe("tick with the board counters", () => {
             revision: 7,
             activeRunCount: 1,
             pullRequestCheckedAt: null,
+            releaseQueue: null,
         });
 
         expect(reconcileMock).toHaveBeenCalledWith(board.id);

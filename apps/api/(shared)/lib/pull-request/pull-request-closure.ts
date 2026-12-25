@@ -1,6 +1,8 @@
 import type { BoardDTO } from "@repo/sdk/src/types";
 import { notifyPullRequest } from "@/(shared)/lib/board-notifications";
 import { settlePullRequest } from "@/(shared)/lib/orchestrator/orchestrator";
+import { processReleaseQueue } from "@/(shared)/lib/orchestrator/release";
+import { runAfterResponse } from "@/(shared)/lib/run-after-response";
 import type { CardRecord } from "@/(shared)/mappers/card.mapper";
 import { appendBoardUpdate, pullRequestEventText } from "./pull-request-events";
 
@@ -43,4 +45,8 @@ export async function recordPullRequestClosed(
         await notifyPullRequest("pr_merged", board, card, closure);
     }
     await settlePullRequest(board, card.id);
+    // The backlog read does not fit in the time GitHub waits for a webhook.
+    if (closure.merged) {
+        runAfterResponse(() => processReleaseQueue(board.id));
+    }
 }

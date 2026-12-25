@@ -103,6 +103,7 @@ const run = (overrides: Partial<RunRecord> = {}): RunRecord => ({
     outcome: null,
     endReason: null,
     stoppedBy: null,
+    cliError: null,
     queuedAt: "2026-11-26T09:00:00.000Z",
     startedAt: null,
     deadlineAt: null,
@@ -116,6 +117,8 @@ const run = (overrides: Partial<RunRecord> = {}): RunRecord => ({
     runnerName: null,
     claimedAt: null,
     runnerFinishedAt: null,
+    acceptsMessages: false,
+    pendingMessages: [],
     sandboxed: null,
     sessionId: null,
     worktreeId: null,
@@ -214,6 +217,44 @@ describe("decideTrigger", () => {
 
 describe("planTrigger", () => {
     const input = { stageKey: "analyze", config, by: OCTO, now: NOW };
+
+    const mark = { ...OCTO, githubId: "1", at: NOW.toISOString() };
+
+    it.each([
+        ["without a mark", card()],
+        [
+            "marked by someone else",
+            card({ startOnRelease: { ...mark, userId: "p-other" } }),
+        ],
+        [
+            "already in the stage",
+            card({
+                lane: "stage",
+                stageKey: "analyze",
+                startOnRelease: mark,
+            }),
+        ],
+    ])("refuses a dependency start %s", (_label, current) => {
+        expect(
+            planTrigger(current, { ...input, trigger: "dependency" })
+        ).toMatchObject({ ok: false, code: "CARD_NOT_READY" });
+    });
+
+    it.each(["dependency", "drag"] as const)(
+        "consumes the mark on a %s start",
+        (trigger) => {
+            const plan = planTrigger(card({ startOnRelease: mark }), {
+                ...input,
+                trigger,
+            });
+
+            expect(plan).toMatchObject({
+                ok: true,
+                run: { trigger },
+                card: { startOnRelease: null },
+            });
+        }
+    );
 
     it("refuses a missing card and one with a live run", () => {
         expect(planTrigger(null, input)).toEqual({
@@ -731,6 +772,81 @@ describe("the spec stage of a draft", () => {
         });
     });
 
+    const specRun: NonNullable<CardRecord["lastRun"]> = {
+        id: "r1",
+        stageKey: "spec",
+        status: "finished",
+        outcome: "success",
+        endReason: "agent",
+        stoppedByLogin: null,
+        finishedAt: NOW.toISOString(),
+    };
+    const finishedDraft = (overrides: Partial<CardRecord> = {}) =>
+        draft({ lastRun: specRun, ...overrides });
+
+    const startSpec = (
+        target: CardRecord,
+        input: Partial<Parameters<typeof planTrigger>[1]> = {}
+    ) =>
+        planTrigger(target, {
+            stageKey: "spec",
+            config,
+            by: OCTO,
+            now: NOW,
+            ...input,
+        });
+
+    it("runs a finished draft again only with a request", () => {
+        for (const feedback of [undefined, null, ""]) {
+            expect(startSpec(finishedDraft(), { feedback })).toEqual({
+                ok: false,
+                code: "CARD_DRAFT_FEEDBACK_REQUIRED",
+                status: 422,
+            });
+        }
+        expect(
+            startSpec(finishedDraft(), { feedback: "drop item 3" })
+        ).toMatchObject({ ok: true, run: { trigger: "rerun" } });
+        expect(
+            startSpec(finishedDraft(), { feedback: null, withPictures: true })
+        ).toMatchObject({ ok: true, run: { trigger: "rerun" } });
+    });
+
+    it("runs an unfinished draft again without a request", () => {
+        for (const overrides of [
+            { state: "failed" },
+            { state: "waiting_input" },
+            { lastRun: { ...specRun, status: "stopped" } },
+        ] as const) {
+            expect(startSpec(finishedDraft(overrides))).toMatchObject({
+                ok: true,
+            });
+        }
+    });
+
+    it("asks no request from the board's own starts, nor for a common stage", () => {
+        expect(startSpec(draft(), { trigger: "drag" })).toMatchObject({
+            ok: true,
+        });
+        expect(startSpec(finishedDraft(), { trigger: "answer" })).toMatchObject(
+            { ok: true }
+        );
+        expect(
+            planTrigger(card({ lane: "stage", stageKey: "analyze" }), {
+                stageKey: "analyze",
+                config,
+                by: OCTO,
+                now: NOW,
+            })
+        ).toMatchObject({ ok: true });
+    });
+
+    it("answers the active run before asking for a request", () => {
+        expect(startSpec(finishedDraft({ activeRunId: "r1" }))).toMatchObject({
+            code: "CARD_RUN_ACTIVE",
+        });
+    });
+
     it("never moves the draft on its own after a round", () => {
         const completeWith = (
             outcome: "success" | "needs_input" | "needs_rework" | "failed"
@@ -1002,6 +1118,34 @@ describe("lastRunOf", () => {
 
         expect(kept.summary?.length).toBe(LAST_RUN_SUMMARY_MAX);
         expect(lastRunOf(run(), close, NOW).summary).toBeNull();
+    });
+
+    it("keeps who triggered, who ran and the CLI error, never undefined", () => {
+        const close = {
+            status: "finished" as const,
+            outcome: "failed" as const,
+            endReason: "agent" as const,
+            stoppedBy: null,
+        };
+
+        expect(
+            lastRunOf(
+                run({ executor: "local", triggeredBy: OCTO }),
+                { ...close, cliError: "server_error" },
+                NOW
+            )
+        ).toMatchObject({
+            cliError: "server_error",
+            executor: "local",
+            triggeredBy: OCTO,
+        });
+        expect(
+            lastRunOf({ id: "r1", stageKey: "analyze" }, close, NOW)
+        ).toMatchObject({
+            cliError: null,
+            executor: null,
+            triggeredBy: null,
+        });
     });
 });
 

@@ -247,6 +247,24 @@ describe("BoardActivityItem", () => {
         ).toBeTruthy();
     });
 
+    it.each([
+        ["created", "joao-pm configurou o webhook do Discord"],
+        ["replaced", "joao-pm trocou o webhook do Discord"],
+        ["events", "joao-pm mudou os avisos do webhook do Discord"],
+    ] as const)("reads a chat webhook saved as %s", (change, text) => {
+        renderItem({ kind: "chat_webhook_save", change });
+
+        expect(screen.getByText(text)).toBeTruthy();
+    });
+
+    it("reads the removal of the chat webhook", () => {
+        renderItem({ kind: "chat_webhook_remove" });
+
+        expect(
+            screen.getByText("joao-pm removeu o webhook do Discord")
+        ).toBeTruthy();
+    });
+
     it("reads a detail the contract no longer matches as generic text", () => {
         renderItem(null);
 

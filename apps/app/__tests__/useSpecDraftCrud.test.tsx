@@ -1,3 +1,4 @@
+import { globalTranslations } from "@repo/internationalization/translations/global";
 import type { CardDTO, CreateSpecDraftResultDTO } from "@repo/sdk/src/types";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook } from "@testing-library/react";
@@ -12,6 +13,7 @@ const {
     uploadMock,
     approveSpecMock,
     discardDraftMock,
+    createSplitDraftsMock,
     successAlertMock,
     errorAlertMock,
 } = vi.hoisted(() => ({
@@ -19,6 +21,7 @@ const {
     uploadMock: vi.fn(),
     approveSpecMock: vi.fn(),
     discardDraftMock: vi.fn(),
+    createSplitDraftsMock: vi.fn(),
     successAlertMock: vi.fn(),
     errorAlertMock: vi.fn(),
 }));
@@ -32,6 +35,8 @@ vi.mock("@/shared/lib/client", () => ({
         boardCard: {
             approveSpec: (...args: unknown[]) => approveSpecMock(...args),
             discardDraft: (...args: unknown[]) => discardDraftMock(...args),
+            createSplitDrafts: (...args: unknown[]) =>
+                createSplitDraftsMock(...args),
         },
     },
 }));
@@ -43,6 +48,8 @@ vi.mock("@repo/design-system/hooks/useAlert", () => ({
 }));
 
 const BOARD_ID = "b";
+const draftsCopy =
+    globalTranslations["pt-br"].apps.app.pages.common.boards.drafts.detail;
 const apiError = (code: string) =>
     Object.assign(new Error(code), {
         isAxiosError: true,
@@ -76,6 +83,7 @@ beforeEach(() => {
         uploadMock,
         approveSpecMock,
         discardDraftMock,
+        createSplitDraftsMock,
         successAlertMock,
         errorAlertMock,
     ]) {
@@ -123,6 +131,26 @@ describe("useSpecDraftCrud", () => {
         );
     });
 
+    it.each([
+        ["stage", draftsCopy.approvedStarted],
+        ["tasks", draftsCopy.approved],
+    ] as const)(
+        "says where the card went after approval (%s)",
+        async (lane, message) => {
+            approveSpecMock.mockResolvedValue(draft({ lane }));
+            const { result: hook } = renderHook(
+                () => useSpecDraftCrud(BOARD_ID),
+                { wrapper }
+            );
+
+            await act(async () => {
+                await hook.current.approveSpecMutation.mutateAsync(draft());
+            });
+
+            expect(successAlertMock).toHaveBeenCalledWith(message);
+        }
+    );
+
     it("shows the translated error when approval is refused", async () => {
         approveSpecMock.mockRejectedValue(apiError("CARD_SPEC_NOT_READY"));
         const { result: hook } = renderHook(() => useSpecDraftCrud(BOARD_ID), {
@@ -155,5 +183,42 @@ describe("useSpecDraftCrud", () => {
 
         expect(queryClient.getQueryData(key)).toBeUndefined();
         expect(cardsInvalidated()).toBe(true);
+    });
+});
+
+describe("createSplitDraftsMutation", () => {
+    it.each([
+        [0, successAlertMock, "2 rascunhos criados"],
+        [1, errorAlertMock, "a escrita não começou em 1"],
+    ])("reports %i drafts not queued", async (notQueued, alert, text) => {
+        createSplitDraftsMock.mockResolvedValue({
+            card: draft({ lane: "discarded" }),
+            drafts: [draft(), draft()],
+            notQueued,
+        });
+        const { result: hook } = renderHook(() => useSpecDraftCrud(BOARD_ID), {
+            wrapper,
+        });
+
+        await act(async () => {
+            await hook.current.createSplitDraftsMutation.mutateAsync({
+                card: draft({
+                    split: {
+                        runId: "r1",
+                        parts: [],
+                        decidedAt: null,
+                        decidedBy: null,
+                    },
+                }),
+                slugs: ["a", "b"],
+            });
+        });
+
+        expect(createSplitDraftsMock).toHaveBeenCalledWith(
+            BOARD_ID,
+            "slack-alerts",
+            { runId: "r1", slugs: ["a", "b"] }
+        );
+        expect(alert).toHaveBeenCalledWith(expect.stringContaining(text));
     });
 });

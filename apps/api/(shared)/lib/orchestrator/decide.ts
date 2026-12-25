@@ -10,6 +10,7 @@ import {
     type CardState,
     type CycleExecutorPlanEntry,
     type CycleItemResult,
+    canApproveSpec,
     canRetryStage,
     canRunPrComment,
     cardContinueRefusal,
@@ -218,6 +219,18 @@ function discardTriggerRefusal(
         : null;
 }
 
+/** A card someone already dragged into the stage would otherwise run it a second time. */
+function dependencyTriggerRefusal(
+    card: CardRecord,
+    input: { trigger?: RunTrigger; by: RunPerson }
+): OrchestratorRefusal | null {
+    const stale =
+        input.trigger === "dependency" &&
+        (card.lane !== "tasks" ||
+            card.startOnRelease?.userId !== input.by.userId);
+    return stale ? refuse("CARD_NOT_READY", HTTP_STATUS.CONFLICT) : null;
+}
+
 const CONTINUE_REFUSAL_CODE: Record<CardContinueRefusal, string> = {
     not_continuable: "CARD_CONTINUE_UNAVAILABLE",
     limit_reached: "CARD_CONTINUE_LIMIT_REACHED",
@@ -309,6 +322,27 @@ export function planContinue(
 const isPersonMove = (trigger: RunTrigger | undefined): boolean =>
     trigger === undefined || trigger === "drag";
 
+function draftFeedbackRefusal(
+    card: CardRecord,
+    input: {
+        trigger?: RunTrigger;
+        feedback?: string | null;
+        withPictures?: boolean;
+    }
+): OrchestratorRefusal | null {
+    if (
+        isPersonMove(input.trigger) &&
+        canApproveSpec(card) &&
+        !(input.feedback || input.withPictures)
+    ) {
+        return refuse(
+            "CARD_DRAFT_FEEDBACK_REQUIRED",
+            HTTP_STATUS.UNPROCESSABLE_ENTITY
+        );
+    }
+    return null;
+}
+
 /**
  * What the trigger transaction writes, decided on the card it read. Questions still open
  * from an earlier run are dropped: the new run supersedes them, the way a new `ask` does,
@@ -325,6 +359,10 @@ export function planTrigger(
         cycleId?: string;
         requestedExecutor?: RequestedExecutor;
         modelChoice?: Partial<RunModelChoice> | null;
+        /** What the person asked to change; a finished spec draft only runs again with it. */
+        feedback?: string | null;
+        /** The request also came as pictures, which count without a text. */
+        withPictures?: boolean;
         /** Set with the `discard` trigger: what the card records while its record stage runs. */
         discard?: CardDiscard;
     }
@@ -333,9 +371,11 @@ export function planTrigger(
         return refuse("CARD_NOT_FOUND", HTTP_STATUS.NOT_FOUND);
     }
     const discarding = input.trigger === "discard";
-    const discardRefusal = discardTriggerRefusal(card, input);
-    if (discardRefusal !== null) {
-        return discardRefusal;
+    const refusedUpFront =
+        discardTriggerRefusal(card, input) ??
+        dependencyTriggerRefusal(card, input);
+    if (refusedUpFront !== null) {
+        return refusedUpFront;
     }
     if (card.activeRunId !== null) {
         return refuse("CARD_RUN_ACTIVE", HTTP_STATUS.CONFLICT);
@@ -346,6 +386,10 @@ export function planTrigger(
     });
     if (!decision.ok) {
         return decision;
+    }
+    const feedbackRefusal = draftFeedbackRefusal(card, input);
+    if (feedbackRefusal !== null) {
+        return feedbackRefusal;
     }
     const prRun = planPullRequestRun(
         card,
@@ -385,6 +429,7 @@ export function planTrigger(
             movedByUserId: input.by.userId,
             updatedAt: input.now,
             retries: 0,
+            startOnRelease: null,
             ...(decision.resetReworkLoops ? { reworkLoops: 0 } : {}),
             ...(prRun?.pullRequest === undefined
                 ? {}
@@ -1031,10 +1076,13 @@ export type RunClose = {
     stoppedBy: RunPerson | null;
     /** The reset time the CLI reported with a usage limit; kept on the run document. */
     usageResetAt?: Date | null;
+    /** The error Claude Code reported; kept on the run document. */
+    cliError?: string | null;
 };
 
 export function lastRunOf(
-    run: Pick<RunRecord, "id" | "stageKey">,
+    run: Pick<RunRecord, "id" | "stageKey"> &
+        Partial<Pick<RunRecord, "executor" | "triggeredBy">>,
     close: RunClose,
     finishedAt: Date,
     summary: string | null = null
@@ -1048,6 +1096,9 @@ export function lastRunOf(
         stoppedByLogin: close.stoppedBy?.login ?? null,
         finishedAt,
         summary: summary === null ? null : truncateRunSummary(summary),
+        cliError: close.cliError ?? null,
+        executor: run.executor ?? null,
+        triggeredBy: run.triggeredBy ?? null,
     };
 }
 

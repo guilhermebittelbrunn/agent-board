@@ -35,7 +35,14 @@ type CardRunsProps = {
     board: BoardViewDTO;
     card: CardDTO;
     boardsDictionary: BoardsDictionary;
+    /** The expanded run; empty for none. */
+    openRunId: string;
+    onOpenRun: (runId: string) => void;
+    /** The run a link asked for, which also takes the focus. */
+    focusRunId?: string | null;
 };
+
+const focusOnAttach = (node: HTMLButtonElement | null) => node?.focus();
 
 function RunSummary({
     run,
@@ -111,7 +118,14 @@ function RunsSkeleton() {
 }
 
 /** One row per run of the card, newest first; opening a row reads that run's session only. */
-export function CardRuns({ board, card, boardsDictionary }: CardRunsProps) {
+export function CardRuns({
+    board,
+    card,
+    boardsDictionary,
+    openRunId,
+    onOpenRun,
+    focusRunId,
+}: CardRunsProps) {
     const { locale } = getDictionary();
     const runsCopy = boardsDictionary.cardDetail.runs;
     const {
@@ -140,10 +154,17 @@ export function CardRuns({ board, card, boardsDictionary }: CardRunsProps) {
         );
     }
     return (
-        <Accordion collapsible type="single">
+        <Accordion
+            collapsible
+            onValueChange={onOpenRun}
+            type="single"
+            value={openRunId}
+        >
             {runs.map((run) => (
                 <AccordionItem key={run.id} value={run.id}>
-                    <AccordionTrigger>
+                    <AccordionTrigger
+                        ref={run.id === focusRunId ? focusOnAttach : undefined}
+                    >
                         <RunSummary
                             board={board}
                             boardsDictionary={boardsDictionary}

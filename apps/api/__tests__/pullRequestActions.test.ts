@@ -33,6 +33,9 @@ const { cardStore, clientRef, appendMock, triggerMock, chooseMock, github } =
         },
     }));
 
+vi.mock("@/(shared)/lib/orchestrator/release", () => ({
+    processReleaseQueue: vi.fn(() => Promise.resolve()),
+}));
 vi.mock("@/(shared)/lib/board-notifications", () => ({
     notifyStageResult: vi.fn(),
     notifyDiscoveryFinished: vi.fn(),

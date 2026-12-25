@@ -86,6 +86,8 @@ export type RunRecord = {
     outcome: StageOutcome | null;
     endReason: RunEndReason | null;
     stoppedBy: RunPerson | null;
+    /** The error Claude Code reported when the session broke; `null` otherwise. */
+    cliError: string | null;
     queuedAt: string;
     startedAt: string | null;
     deadlineAt: string | null;
@@ -105,6 +107,10 @@ export type RunRecord = {
     claimedAt: string | null;
     /** Set by the runner's finish, once, so a repeated finish writes nothing. */
     runnerFinishedAt: string | null;
+    /** The runner that claimed the run can write card comments into its session. */
+    acceptsMessages: boolean;
+    /** Ids of the comments waiting for the session to take them; kept after the run closes. */
+    pendingMessages: string[];
     /** Reported by the runner's finish; `null` when no runner said (older runner, fake or cloud). */
     sandboxed: boolean | null;
     /** The Claude session id the runner reported at finish; `null` when no session opened. */
@@ -181,6 +187,8 @@ export function newRunDocument(
         runnerName: null,
         claimedAt: null,
         runnerFinishedAt: null,
+        acceptsMessages: false,
+        pendingMessages: [],
         sandboxed: null,
         sessionId: null,
         worktreeId: null,
@@ -320,6 +328,7 @@ class RunMapper extends Mapper<RunFirestoreRow, RunRecord> {
             outcome: oneOf(STAGE_OUTCOMES, record.outcome, null),
             endReason: oneOf(RUN_END_REASONS, record.endReason, null),
             stoppedBy: toRunPerson(record.stoppedBy),
+            cliError: textOrNull(record.cliError),
             queuedAt: normalizeFirestoreInstant(record.queuedAt),
             startedAt: instantOrNull(record.startedAt),
             deadlineAt: instantOrNull(record.deadlineAt),
@@ -336,6 +345,13 @@ class RunMapper extends Mapper<RunFirestoreRow, RunRecord> {
             runnerName: textOrNull(record.runnerName),
             claimedAt: instantOrNull(record.claimedAt),
             runnerFinishedAt: instantOrNull(record.runnerFinishedAt),
+            acceptsMessages: record.acceptsMessages === true,
+            pendingMessages: Array.isArray(record.pendingMessages)
+                ? record.pendingMessages.filter(
+                      (item): item is string =>
+                          typeof item === "string" && item !== ""
+                  )
+                : [],
             sandboxed:
                 typeof record.sandboxed === "boolean" ? record.sandboxed : null,
             sessionId: textOrNull(record.sessionId),
@@ -440,6 +456,7 @@ export function toCardRunDTO(run: RunRecord, attempt: number): CardRunDTO {
         status: run.status,
         outcome: run.outcome,
         endReason: run.endReason,
+        cliError: run.cliError,
         runnerName: run.runnerName,
         runnerShortId:
             run.runnerId === null ? null : shortRunnerId(run.runnerId),

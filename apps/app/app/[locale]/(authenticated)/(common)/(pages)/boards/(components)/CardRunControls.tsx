@@ -12,12 +12,15 @@ import {
 } from "@repo/kanban-contract";
 import type { BoardViewDTO, CardDTO } from "@repo/sdk/src/types";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
+import { CardFailureNotice } from "./CardFailureNotice";
 import { CardTurnBadge } from "./CardTurnBadge";
+import { cardFailureOf } from "./cardFailure";
 import { cardRunReason } from "./cardRunReason";
 
 export type CardRunCommand =
     | "rerun"
     | "approve"
+    | "revise"
     | "stop"
     | "run_now"
     | "continue";
@@ -28,6 +31,8 @@ type CardRunControlsProps = {
         Partial<Pick<BoardViewDTO, "flowSettings">>;
     /** The person can trigger stages on this board. */
     canTrigger: boolean;
+    /** Tells a failure of the person's own runner or credential from someone else's. */
+    currentUserId?: string;
     boardsDictionary: BoardsDictionary;
     onCommand: (card: CardDTO, command: CardRunCommand) => void;
     /** The card detail already shows the orphan badge next to the column. */
@@ -96,37 +101,18 @@ function runButtons(
     ].filter((button) => button !== null);
 }
 
-/** State, rework loop, why the card stopped and the run buttons, on the board and the card. */
-export function CardRunControls({
+function RunBadges({
     card,
     board,
-    canTrigger,
     boardsDictionary,
-    onCommand,
-    showOrphan = true,
-    showState = true,
-    inline = false,
-}: CardRunControlsProps) {
+    showOrphan,
+    showState,
+}: Pick<CardRunControlsProps, "card" | "board" | "boardsDictionary"> & {
+    showOrphan: boolean;
+    showState: boolean;
+}) {
     const cardCopy = boardsDictionary.board.card;
-    const actionsCopy = cardCopy.runActions;
-    const actions = cardRunActions(card, {
-        canTrigger,
-        executorAvailable: board.executor !== null,
-    });
-    const reason = cardRunReason(card, board.config, boardsDictionary);
-    const now = new Date();
-    const waitsForUsageLimit =
-        card.activeRun?.waitsForUsageLimit === true &&
-        card.activeRun.notBefore !== null &&
-        Date.parse(card.activeRun.notBefore) > now.getTime();
-    const buttons = runButtons(
-        actions,
-        actionsCopy,
-        waitsForUsageLimit,
-        cardContinueRefusal(card, now)
-    );
-
-    const badges = (
+    return (
         <>
             {showState ? (
                 <CardTurnBadge
@@ -156,8 +142,66 @@ export function CardRunControls({
             ) : null}
         </>
     );
+}
+
+/** State, rework loop, why the card stopped and the run buttons, on the board and the card. */
+export function CardRunControls({
+    card,
+    board,
+    canTrigger,
+    currentUserId,
+    boardsDictionary,
+    onCommand,
+    showOrphan = true,
+    showState = true,
+    inline = false,
+}: CardRunControlsProps) {
+    const cardCopy = boardsDictionary.board.card;
+    const actionsCopy = cardCopy.runActions;
+    const actions = cardRunActions(card, {
+        canTrigger,
+        executorAvailable: board.executor !== null,
+    });
+    const failure = cardFailureOf(card, board.config, boardsDictionary, {
+        canRerun: actions.rerun,
+        currentUserId,
+    });
+    const reason = failure
+        ? null
+        : cardRunReason(card, board.config, boardsDictionary);
+    const now = new Date();
+    const waitsForUsageLimit =
+        card.activeRun?.waitsForUsageLimit === true &&
+        card.activeRun.notBefore !== null &&
+        Date.parse(card.activeRun.notBefore) > now.getTime();
+    const buttons = runButtons(
+        actions,
+        actionsCopy,
+        waitsForUsageLimit,
+        cardContinueRefusal(card, now)
+    );
+
+    const badges = (
+        <RunBadges
+            board={board}
+            boardsDictionary={boardsDictionary}
+            card={card}
+            showOrphan={showOrphan}
+            showState={showState}
+        />
+    );
+    const notice = failure ? (
+        <CardFailureNotice
+            boardsDictionary={boardsDictionary}
+            buttons={buttons}
+            card={card}
+            className={inline ? "w-full md:max-w-md" : undefined}
+            failure={failure}
+            onCommand={(command) => onCommand(card, command)}
+        />
+    ) : null;
     const buttonRow =
-        buttons.length > 0 ? (
+        buttons.length > 0 && !failure ? (
             <div
                 className={cn(
                     "flex flex-wrap gap-1.5",
@@ -200,6 +244,7 @@ export function CardRunControls({
                     {badges}
                     {buttonRow}
                 </div>
+                {notice}
                 {reasonText}
             </div>
         );
@@ -208,6 +253,7 @@ export function CardRunControls({
     return (
         <div className="flex flex-col gap-2">
             <div className="flex flex-wrap items-center gap-1">{badges}</div>
+            {notice}
             {reasonText}
             {buttonRow}
         </div>

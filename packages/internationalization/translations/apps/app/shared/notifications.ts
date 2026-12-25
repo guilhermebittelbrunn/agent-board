@@ -65,6 +65,12 @@ export const notificationsTranslations = {
                 title: "PR em conflito",
                 body: "A PR #{prNumber} de {cardTitle} tem conflito com a base, no board {boardName}.",
             },
+            pr_reviewed: {
+                title: "Review na PR",
+                body: "@{reviewerLogin} aprovou a PR #{prNumber} de {cardTitle}, no board {boardName}.",
+                changesRequestedBody:
+                    "@{reviewerLogin} pediu mudanças na PR #{prNumber} de {cardTitle}, no board {boardName}.",
+            },
             pr_merged: {
                 title: "PR mergeada",
                 body: "A PR #{prNumber} de {cardTitle} foi mergeada, no board {boardName}.",
@@ -91,10 +97,32 @@ export const notificationsTranslations = {
                 ownerLostBody:
                     "A agenda de ciclos do board {boardName} foi desligada: @{ownerLogin} perdeu o papel no board.",
             },
+            card_released: {
+                title: "Tarefa liberada",
+                body: "{cardTitle} não depende de mais nada, no board {boardName}.",
+                outcomes: {
+                    approval:
+                        "{cardTitle} não depende de mais nada e espera a aprovação, no board {boardName}.",
+                    approvalMarked:
+                        "{cardTitle} não depende de mais nada e começa quando for aprovada, no board {boardName}.",
+                    started:
+                        "{cardTitle} foi liberada e entrou na primeira etapa, no board {boardName}.",
+                    role_lost:
+                        "{cardTitle} foi liberada, mas não começou: @{ownerLogin} não pode mais disparar etapas no board {boardName}.",
+                    no_executor:
+                        "{cardTitle} foi liberada, mas não começou: @{ownerLogin} não tem executor disponível, no board {boardName}.",
+                    refused:
+                        "{cardTitle} foi liberada, mas o board não conseguiu começar a primeira etapa, no board {boardName}.",
+                },
+            },
         },
         fallback: {
             title: "Nova notificação",
             body: "Há uma atualização em um dos seus boards.",
+        },
+        chatTest: {
+            title: "Teste do board",
+            body: "Os avisos marcados na Configuração do board {boardName} chegam neste canal.",
         },
         reply: {
             body: "{cardTitle} pergunta: {question} Recomendação: {optionLabel}.",

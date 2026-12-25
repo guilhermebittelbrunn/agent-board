@@ -66,7 +66,7 @@ function resolveAvatar(
 
 /**
  * Firestore merges maps shallowly on update, so the whole object is rebuilt here to keep
- * the half the request did not send, and the notification switches it did not send.
+ * the half the request did not send, and the notification and push switches it did not send.
  */
 function mergePreferences(
     patch: UpdateAccountInput["preferences"],
@@ -79,7 +79,13 @@ function mergePreferences(
     const storedNotifications = (stored as UserPreferences | null | undefined)
         ?.notifications;
     const mergedNotifications = notifications
-        ? { ...storedNotifications, ...notifications }
+        ? {
+              ...storedNotifications,
+              ...notifications,
+              ...(notifications.push && {
+                  push: { ...storedNotifications?.push, ...notifications.push },
+              }),
+          }
         : storedNotifications;
     return {
         ...resolvePreferences(stored),
@@ -148,16 +154,22 @@ export const PUT = requireSessionApi(async (req, ctx) => {
     }
     const avatar = resolvedAvatar.value;
 
+    // The guard's profile can be a minute old when another instance took the last save, and
+    // merging a partial patch into it would undo that save.
+    const current = input.preferences
+        ? await userRepository.findByReferenceId(ctx.profile.reference_id)
+        : ctx.profile;
+    if (!current) {
+        return notFound();
+    }
+
     // Built from scratch on purpose: spreading the merged user here would persist the
     // Firebase Auth fields into the document, where they would shadow Auth forever.
     const patch = omitUndefined({
         phone:
             input.phone === undefined ? undefined : input.phone?.trim() || null,
         avatar,
-        preferences: mergePreferences(
-            input.preferences,
-            ctx.profile.preferences
-        ),
+        preferences: mergePreferences(input.preferences, current.preferences),
     });
 
     const written = await writeAccount({

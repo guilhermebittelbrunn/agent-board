@@ -54,6 +54,7 @@ export const POST = requireRunnerApi<RunRouteParams>(async (req, ctx) => {
             resumeFailed: parsed.value.resumeFailed,
             permissionDenials: parsed.value.permissionDenials,
             session: parsed.value.session,
+            delivered: parsed.value.delivered,
         },
         ctx.now
     );

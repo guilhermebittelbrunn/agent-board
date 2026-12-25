@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { restoreRunDialogFocus } from "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/runDialogFocus";
 import { TriggerStageDialog } from "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/TriggerStageDialog";
 import { runBoard, runCard } from "./runCardFixtures";
+import { withQueryClient } from "./withQueryClient";
 
 const drawCard = ({
     menu = true,
@@ -115,7 +116,8 @@ describe("restoreRunDialogFocus", () => {
                     stageKey: "analyze",
                     kind: "rerun",
                 }}
-            />
+            />,
+            { wrapper: withQueryClient }
         );
         rerender(<TriggerStageDialog {...props} request={null} />);
 

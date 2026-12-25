@@ -6,7 +6,7 @@ export function acceptsStageFeedback(
     request: Pick<TriggerRequest, "card" | "stageKey" | "kind">,
     config: Pick<BoardConfig, "stages">
 ): boolean {
-    if (request.kind === "rerun") {
+    if (request.kind === "rerun" || request.kind === "revise") {
         return true;
     }
     if (

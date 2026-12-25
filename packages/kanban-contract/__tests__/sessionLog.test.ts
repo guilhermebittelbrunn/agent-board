@@ -13,6 +13,7 @@ import {
     type RunSessionEvent,
     runAttempts,
     runnerSessionBatchSchema,
+    runSessionEventSchema,
     runSessionExpiresAt,
     type StoredSession,
 } from "../src/sessionLog";
@@ -310,5 +311,27 @@ describe("denial event", () => {
         const stored = appendSessionEvents(empty, [event as RunSessionEvent]);
         expect(stored.events).toHaveLength(1);
         expect(stored.appended).toBe(1);
+    });
+});
+
+describe("message event of a session", () => {
+    const message = {
+        seq: 1,
+        at: "2026-12-03T13:20:05.120Z",
+        kind: "message",
+        eventId: "e1",
+        author: { login: "octo" },
+        text: "troque a ordem",
+    };
+
+    it("keeps who sent it and the text", () => {
+        expect(runSessionEventSchema.parse(message)).toEqual(message);
+    });
+
+    it.each(["eventId", "author", "text"])("needs %s", (field) => {
+        expect(
+            runSessionEventSchema.safeParse({ ...message, [field]: undefined })
+                .success
+        ).toBe(false);
     });
 });

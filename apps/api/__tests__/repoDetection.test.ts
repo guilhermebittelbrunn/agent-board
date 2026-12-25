@@ -27,6 +27,7 @@ function clientFor(
                   path,
                   type: "blob",
                   mode: "100644",
+                  sha: "x",
               })),
         truncated: options.truncated ?? false,
     };

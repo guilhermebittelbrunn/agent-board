@@ -2,6 +2,7 @@ import {
     applyBaseCheckFailure,
     type BaseCheckSuite,
     baseChecksWatching,
+    isDeliveryReverted,
     isFixableConclusion,
 } from "@repo/kanban-contract";
 import { notifyBaseChecksFailed } from "@/(shared)/lib/board-notifications";
@@ -40,7 +41,10 @@ export async function recordBaseCheckSuite(
     const url = baseCheckUrl(parsed.repositoryFullName, suite);
     let handled = false;
     for (const card of cards) {
-        if (!baseChecksWatching(card.pullRequest, suite.headSha, now)) {
+        if (
+            isDeliveryReverted(card) ||
+            !baseChecksWatching(card.pullRequest, suite.headSha, now)
+        ) {
             continue;
         }
         let recorded = false;
