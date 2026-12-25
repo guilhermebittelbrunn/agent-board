@@ -717,6 +717,11 @@ export const commonBoardsPageTranslations = {
                         success: "checks passando",
                         failure: "checks falhando",
                     },
+                    review: {
+                        prefix: "Review da PR:",
+                        approved: "Aprovada",
+                        changes_requested: "Mudanças pedidas",
+                    },
                     preview: {
                         label: "Preview",
                         more: "+{count}",
@@ -1488,6 +1493,7 @@ export const commonBoardsPageTranslations = {
                 usageLimitOffline:
                     "O limite de uso do Claude acabou. {column} roda de novo em {when}, mas nenhum runner seu está online. Inicie um no terminal:",
                 answer: "Sua vez: o agente fez perguntas. Responda abaixo para a etapa continuar.",
+                review: "Sua vez: há mudanças pedidas na PR. Leia a review no GitHub, corrija e dê push. Se já corrigiu, peça uma nova review a quem pediu.",
                 failed: "Sua vez: {column} falhou. A causa e o próximo passo estão no topo do card.",
                 rerun: "Sua vez: a etapa parou esperando você. Rode de novo para continuar.",
                 checks: "Sua vez: os checks da PR continuam falhando depois das correções automáticas. Veja na linha do tempo quais falharam, corrija e dê push; o push zera a contagem.",
@@ -1670,6 +1676,11 @@ export const commonBoardsPageTranslations = {
                     openInfraPending: "Pendências abertas ({count})",
                     openInfraPendingNote:
                         "O merge segue liberado. Confira se cada uma já foi feita no ambiente de destino.",
+                    changesRequestedOne: "{logins} pediu mudanças nesta PR.",
+                    changesRequestedOther:
+                        "{logins} pediram mudanças nesta PR.",
+                    changesRequestedNote:
+                        "O merge segue liberado, a menos que o GitHub recuse.",
                     confirm: "Fazer merge",
                     cancel: "Cancelar",
                     method: {

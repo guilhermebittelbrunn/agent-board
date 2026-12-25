@@ -40,6 +40,8 @@ type NotifiedCard = Pick<CardRecord, "id" | "slug" | "title" | "stageKey">;
 export type NotifiedBoard = Pick<BoardDTO, "id" | "config"> &
     Partial<Pick<BoardDTO, "name">>;
 
+type GithubUser = { login: string; githubId: string | null };
+
 export type BoardNotificationDraft = {
     type: NotificationType;
     /** Unique per occurrence (a run, a pull request head, a discovery), so a replay notifies nobody twice. */
@@ -48,6 +50,8 @@ export type BoardNotificationDraft = {
     params?: Record<string, NotificationParamValue>;
     /** Only these members, when present; the board's audience and each one's preferences still apply. */
     recipientIds?: readonly string[];
+    /** Left out of the audience: the GitHub account the notice is about. */
+    exceptGithubUser?: GithubUser;
     /** Goes out with the push only; the stored notification never carries it. */
     reply?: PushReplyOffer;
 };
@@ -55,6 +59,8 @@ export type BoardNotificationDraft = {
 type Audience = {
     board: Pick<BoardDTO, "id" | "name" | "config">;
     recipients: UserDTO[];
+    /** The memberships behind `recipients`. */
+    members: BoardMemberRecord[];
     /** Who may answer a question, by user id, as of the last role check. */
     answerers: ReadonlySet<string>;
 };
@@ -89,8 +95,14 @@ async function resolveAudience(named: Audience["board"]): Promise<Audience> {
             )
             .map((member) => member.userId as string)
     );
-    return { board: named, recipients, answerers };
+    return { board: named, recipients, members: reached, answerers };
 }
+
+/** The GitHub login can change, so it only decides when one side has no account id. */
+const isGithubUser = (member: BoardMemberRecord, user: GithubUser): boolean =>
+    member.githubId !== null && user.githubId !== null
+        ? member.githubId === user.githubId
+        : member.loginLower === user.login.toLowerCase();
 
 function stageTitleOf(
     board: Pick<BoardDTO, "config">,
@@ -158,10 +170,18 @@ export async function emitBoardNotifications(
     );
     const writes = drafts.flatMap((draft) => {
         const params = paramsFor(audience.board, draft);
+        const { exceptGithubUser } = draft;
+        const excluded = new Set(
+            exceptGithubUser &&
+                audience.members
+                    .filter((member) => isGithubUser(member, exceptGithubUser))
+                    .map((member) => member.userId)
+        );
         return audience.recipients
             .filter(
                 (profile) =>
                     (draft.recipientIds?.includes(profile.id) ?? true) &&
+                    !excluded.has(profile.id) &&
                     preferences.get(profile.id)?.[draft.type]
             )
             .map((profile) => ({
@@ -435,6 +455,30 @@ export function notifyPullRequest(
                 : `${card.id}_${pullRequest.number}`,
         card,
         params: { prNumber: pullRequest.number },
+    });
+}
+
+/** Everyone but the reviewer hears an approval or a change request. */
+export function notifyPullRequestReviewed(
+    board: NotifiedBoard,
+    card: NotifiedCard,
+    review: {
+        dedupeKey: string;
+        number: number;
+        state: "approved" | "changes_requested";
+        reviewer: GithubUser;
+    }
+): Promise<void> {
+    return notifyBoardQuietly(board, {
+        type: "pr_reviewed",
+        dedupeKey: review.dedupeKey,
+        card,
+        exceptGithubUser: review.reviewer,
+        params: {
+            prNumber: review.number,
+            reviewerLogin: review.reviewer.login,
+            reviewState: review.state,
+        },
     });
 }
 

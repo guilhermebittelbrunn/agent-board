@@ -5,6 +5,7 @@ export const CHAT_WEBHOOK_EVENTS = [
     "waiting_input",
     "stage_failed",
     "pr_conflict",
+    "pr_reviewed",
     "pr_opened",
     "pr_merged",
     "stage_finished",

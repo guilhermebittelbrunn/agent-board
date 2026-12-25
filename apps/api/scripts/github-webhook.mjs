@@ -2,11 +2,12 @@
  * Sends a signed GitHub webhook about a card's pull request to the local API, so the pull
  * request flow can be walked on the emulator without a GitHub App:
  *
- *   node scripts/github-webhook.mjs <boardId> <slug> <event> [--login <login>] [--app <slug>] [--delivery <id>] [--target revert]
+ *   node scripts/github-webhook.mjs <boardId> <slug> <event> [--login <login>] [--app <slug>] [--delivery <id>] [--review-id <n>] [--bot] [--target revert]
  *
  * `--target revert` sends the event about the card's revert pull request instead of its own.
  * `--delivery` resends a fixed delivery id, which is how a redelivery from GitHub looks;
- * without it every call is a new delivery.
+ * without it every call is a new delivery. `--review-id` repeats a review under a new delivery
+ * and `--bot` signs the review with a bot account.
  *
  * The API and this script must share GITHUB_WEBHOOK_SECRET; generate one for the session
  * (`export GITHUB_WEBHOOK_SECRET=$(openssl rand -hex 32)`) before starting the API. Only
@@ -22,7 +23,7 @@ import {
 } from "./githubWebhookPayload.mjs";
 
 const USAGE = [
-    "Usage: node scripts/github-webhook.mjs <boardId> <slug> <event> [--login <login>] [--app <slug>] [--delivery <id>] [--target revert]",
+    "Usage: node scripts/github-webhook.mjs <boardId> <slug> <event> [--login <login>] [--app <slug>] [--delivery <id>] [--review-id <n>] [--bot] [--target revert]",
     `Events: ${WEBHOOK_EVENTS.join(", ")}`,
 ].join("\n");
 
@@ -57,6 +58,12 @@ const login = option("--login", "qa-pr-flow");
 const app = option("--app", "github-actions");
 const delivery = option("--delivery", crypto.randomUUID());
 const about = option("--target", "delivery");
+const reviewId = Number(option("--review-id", "")) || undefined;
+const botIndex = args.indexOf("--bot");
+const bot = botIndex !== -1;
+if (bot) {
+    args.splice(botIndex, 1);
+}
 const [boardId, slug, kind] = args;
 if (!(boardId && slug && WEBHOOK_EVENTS.includes(kind))) {
     process.stderr.write(`${USAGE}\n`);
@@ -85,6 +92,8 @@ const { event, body } = buildWebhook(kind, {
     pullRequest,
     login,
     app,
+    reviewId,
+    bot,
 });
 const payload = JSON.stringify(body);
 const apiUrl = (process.env.API_URL || "http://localhost:3002").replace(

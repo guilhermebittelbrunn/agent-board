@@ -462,6 +462,10 @@ function PullRequestActions({
         mergePullRequestMutation,
         resolvePullRequestConflictsMutation,
     } = useBoardCardCrud(board.id);
+    const { locale } = getDictionary();
+    const askers = pullRequest.reviews
+        .filter((review) => review.state === "changes_requested")
+        .map((review) => `@${review.login}`);
     const [confirmingMerge, setConfirmingMerge] = useState(false);
     const stage = findPullRequestStage(board.config);
     const conflictCommand = stage?.onConflict;
@@ -553,6 +557,27 @@ function PullRequestActions({
                                 }
                             )}
                         </AlertDialogDescription>
+                        {askers.length > 0 ? (
+                            <div className="flex flex-col gap-1 text-sm">
+                                <p className="break-words font-medium text-warning">
+                                    {fillMessage(
+                                        askers.length === 1
+                                            ? copy.mergeConfirm
+                                                  .changesRequestedOne
+                                            : copy.mergeConfirm
+                                                  .changesRequestedOther,
+                                        {
+                                            logins: new Intl.ListFormat(
+                                                locale
+                                            ).format(askers),
+                                        }
+                                    )}
+                                </p>
+                                <p className="text-muted-foreground text-xs">
+                                    {copy.mergeConfirm.changesRequestedNote}
+                                </p>
+                            </div>
+                        ) : null}
                         {openInfra.length > 0 ? (
                             <div className="flex flex-col gap-2 text-sm">
                                 <p className="font-medium">

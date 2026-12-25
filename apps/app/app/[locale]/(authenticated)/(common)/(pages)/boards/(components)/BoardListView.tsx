@@ -44,6 +44,7 @@ import {
     reorderedSlugs,
 } from "./groupCardsByColumn";
 import { type NotReadyActions, NotReadyCards } from "./NotReadyCards";
+import { PullRequestReviewBadge } from "./PullRequestReviewBadge";
 import { SpecStatusBadge } from "./SpecStatusBadge";
 import { StageResultBadge } from "./StageResultBadge";
 import { latestStageResult, sortByStageResult } from "./stageResults";
@@ -146,6 +147,10 @@ function RowBadges({
                     requireChecks={requireChecks}
                 />
             )}
+            <PullRequestReviewBadge
+                boardsDictionary={boardsDictionary}
+                card={card}
+            />
             <CycleBadge boardsDictionary={boardsDictionary} link={cycleLink} />
             {card.orphan ? (
                 <Badge variant="outline">{cardCopy.orphan}</Badge>

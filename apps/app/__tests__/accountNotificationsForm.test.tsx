@@ -1,6 +1,7 @@
 import {
     type AccountDTO,
     DEFAULT_NOTIFICATION_PREFERENCES,
+    NOTIFICATION_TYPES,
 } from "@repo/sdk/src/types";
 import {
     cleanup,
@@ -131,6 +132,27 @@ describe("AccountNotificationsForm", () => {
             rows.findIndex((row) => row.contains(failed)) + 1
         );
         expect(runnerOffline.getAttribute("aria-checked")).toBe("true");
+    });
+
+    it("oferece o aviso de review na PR, ligado por padrão", () => {
+        render(<AccountNotificationsForm account={account} />);
+
+        const review = screen.getByRole("switch", {
+            name: switchName(notificationsCopy.types.pr_reviewed, "app"),
+        });
+        expect(review.getAttribute("aria-checked")).toBe("true");
+    });
+
+    it("tem uma linha para cada tipo de aviso", () => {
+        render(<AccountNotificationsForm account={account} />);
+
+        for (const type of NOTIFICATION_TYPES) {
+            expect(
+                screen.getByRole("switch", {
+                    name: switchName(notificationsCopy.types[type], "app"),
+                })
+            ).toBeTruthy();
+        }
     });
 
     it("salva os interruptores da conta com o que a pessoa mudou", async () => {

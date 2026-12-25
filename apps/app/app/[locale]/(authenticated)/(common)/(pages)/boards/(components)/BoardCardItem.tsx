@@ -19,6 +19,7 @@ import { CardLiveActivity } from "./CardLiveActivity";
 import { CardTurnBadge } from "./CardTurnBadge";
 import { CycleBadge } from "./CycleBadge";
 import type { CardCycleLink } from "./cardCycleMark";
+import { PullRequestReviewBadge } from "./PullRequestReviewBadge";
 import { StageResultBadge } from "./StageResultBadge";
 import { latestStageResult } from "./stageResults";
 import { useOpenDetail } from "./useOpenDetail";
@@ -245,6 +246,10 @@ function CardMeta({
     return (
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-muted-foreground text-xs">
             <PullRequestLine boardsDictionary={boardsDictionary} card={card} />
+            <PullRequestReviewBadge
+                boardsDictionary={boardsDictionary}
+                card={card}
+            />
             <PreviewLinks boardsDictionary={boardsDictionary} card={card} />
             {branch ? (
                 <span

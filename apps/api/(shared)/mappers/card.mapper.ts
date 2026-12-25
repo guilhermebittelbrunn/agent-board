@@ -546,7 +546,14 @@ function toReview(value: unknown): PullRequestReview | null {
     if (login === null || !PULL_REQUEST_REVIEW_STATES.includes(state)) {
         return null;
     }
-    return { login, state, at: normalizeFirestoreInstant(review.at) };
+    return {
+        login,
+        state,
+        at: normalizeFirestoreInstant(review.at),
+        ...(typeof review.reviewId === "number"
+            ? { reviewId: review.reviewId }
+            : {}),
+    };
 }
 
 const listOf = <T>(value: unknown, map: (item: unknown) => T | null): T[] =>

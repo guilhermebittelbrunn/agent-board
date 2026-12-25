@@ -11,6 +11,7 @@ type NotificationTypeCopy = {
     body: string;
     failedBody?: string;
     ownerLostBody?: string;
+    changesRequestedBody?: string;
 };
 
 /** The words of the reader's dictionary; this package does not depend on it. */
@@ -104,6 +105,8 @@ export function describeNotification(
     const body =
         (params.failed === true && typeCopy.failedBody) ||
         (params.reason === "owner_lost" && typeCopy.ownerLostBody) ||
+        (params.reviewState === "changes_requested" &&
+            typeCopy.changesRequestedBody) ||
         typeCopy.body;
     return {
         title: interpolate(typeCopy.title, params),

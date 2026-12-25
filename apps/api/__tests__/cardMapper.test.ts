@@ -605,6 +605,33 @@ describe("cardMapper pull request", () => {
         });
     });
 
+    it("keeps the review id both ways and reads a review stored without one", () => {
+        const review = { login: "qa", state: "approved" };
+        const readReviews = (reviews: unknown[]) => {
+            const { pullRequest } = cardMapper.toDTO({
+                id: "b__x",
+                boardId: "b",
+                slug: "x",
+                pullRequest: { ...stored, reviews },
+            });
+            if (!pullRequest) {
+                throw new Error("pull request expected");
+            }
+            return pullRequest;
+        };
+        const at = Timestamp.fromDate(new Date(AT));
+
+        const saved = readReviews([{ ...review, at, reviewId: 9 }]);
+
+        expect(saved.reviews).toEqual([{ ...review, at: AT, reviewId: 9 }]);
+        expect(pullRequestDocument(saved)).toMatchObject({
+            reviews: [{ reviewId: 9 }],
+        });
+        expect(readReviews([{ ...review, at }]).reviews[0]).not.toHaveProperty(
+            "reviewId"
+        );
+    });
+
     it("keeps an https check link, keeps null and drops anything else", () => {
         const at = Timestamp.fromDate(new Date(AT));
         const check = (url: unknown) => ({

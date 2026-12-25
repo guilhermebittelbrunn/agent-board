@@ -29,6 +29,7 @@ import { applyDeliveryRevertEvent } from "./delivery-revert-state";
 import { recordBaseCheckSuite } from "./pull-request-base-checks";
 import { fixChecksAutomatically } from "./pull-request-checks";
 import { recordPullRequestClosed } from "./pull-request-closure";
+import { recordPullRequestReview } from "./pull-request-reviews";
 
 export const PULL_REQUEST_WEBHOOK_EVENTS = [
     "pull_request",
@@ -70,6 +71,8 @@ const PULL_REQUEST_ACTIONS = new Set([
     "ready_for_review",
     "converted_to_draft",
 ]);
+
+const BOT_LOGIN_SUFFIX = "[bot]";
 
 const asReviewState = (state: string): PullRequestReviewState | null => {
     const lowered = state.toLowerCase() as PullRequestReviewState;
@@ -147,7 +150,12 @@ function parseReview(
     if (action === "dismissed") {
         return {
             ...base,
-            event: { kind: "review_dismissed", login: review.user.login, at },
+            event: {
+                kind: "review_dismissed",
+                login: review.user.login,
+                reviewId: review.id,
+                at,
+            },
         };
     }
     const state = asReviewState(review.state);
@@ -161,7 +169,14 @@ function parseReview(
             login: review.user.login,
             state,
             hasBody: (review.body ?? "").trim().length > 0,
-            at,
+            reviewId: review.id,
+            authorId: review.user.id == null ? null : String(review.user.id),
+            byBot:
+                review.user.type === "Bot" ||
+                review.user.login.endsWith(BOT_LOGIN_SUFFIX),
+            at: review.submitted_at
+                ? new Date(review.submitted_at).toISOString()
+                : at,
         },
     };
 }
@@ -367,6 +382,9 @@ async function applyToCard(
     );
     if (updated === null) {
         return false;
+    }
+    if (event.kind === "review_submitted") {
+        await recordPullRequestReview(board, updated, event);
     }
     if (event.kind === "closed") {
         await recordPullRequestClosed(board, updated, {

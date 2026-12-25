@@ -119,6 +119,11 @@ export const commonAccountPageTranslations = {
                     description:
                         "A PR de um card passou a ter conflito com a base.",
                 },
+                pr_reviewed: {
+                    label: "Review na PR",
+                    description:
+                        "Alguém aprovou ou pediu mudanças na PR de um card.",
+                },
                 discovery_finished: {
                     label: "Descoberta concluída",
                     description: "Uma descoberta de tarefas terminou.",

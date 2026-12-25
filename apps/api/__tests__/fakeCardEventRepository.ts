@@ -83,7 +83,8 @@ export function createFakeCardEventRepository(cards: FakeCardRepository) {
         repository: {
             appendAgentEvent(
                 _card: Pick<CardRecord, "id">,
-                write: CardEventWrite
+                write: CardEventWrite,
+                { eventId }: { eventId?: string } = {}
             ): Promise<AppendAgentEventResult> {
                 const opensAsk =
                     write.type === "question" && write.stageKey !== null;
@@ -100,7 +101,8 @@ export function createFakeCardEventRepository(cards: FakeCardRepository) {
                         code: "AGENT_RUN_CLOSED",
                     });
                 }
-                const event = read(seed(write));
+                const stored = eventId !== undefined && documents.has(eventId);
+                const event = read(stored ? eventId : seed(write, eventId));
                 if (event === null) {
                     throw new Error("seeded event was not stored");
                 }
