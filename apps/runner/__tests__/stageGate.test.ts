@@ -113,6 +113,18 @@ describe("createStageGate", () => {
         expect(await gate.close("success")).toBeNull();
     });
 
+    it("does not time out a command that already exited while its output is still open", async () => {
+        const leaveChild =
+            'require("node:child_process").spawn("sleep", ["5"], { detached: true, stdio: "inherit" }).unref()';
+        const { gate, reports } = gateFor(
+            `'${process.execPath}' -e '${leaveChild}'`,
+            { deadlineAt: new Date(Date.now() + 63_000), killGraceMs: 3500 }
+        );
+
+        expect(await gate.close("success")).toBeNull();
+        expect(reports).toMatchObject([{ status: "passed", exitCode: 0 }]);
+    }, 10_000);
+
     it("refuses without running when the deadline leaves no time", async () => {
         const { gate, reports } = gateFor("printf x >> runs", {
             deadlineAt: new Date(Date.now() + 30_000),

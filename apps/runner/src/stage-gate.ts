@@ -11,7 +11,7 @@ export const VERIFICATION_MAX_FAILURES = 2;
 
 const DEADLINE_RESERVE_MS = 60_000;
 const KILL_GRACE_MS = 5000;
-const OUTPUT_BUFFER_MAX = 262_144;
+const OUTPUT_BUFFER_MAX = 65_536;
 const REPORT_ATTEMPTS = 3;
 const REPORT_TIMEOUT_MS = 10_000;
 const MS_PER_MINUTE = 60_000;
@@ -114,6 +114,7 @@ function startCommand(
         };
         // A test server the command left behind would outlive it and hold the output open.
         child.on("exit", () => {
+            clearTimeout(timeoutTimer);
             signalGroup("SIGKILL");
             drainTimer = setTimeout(() => {
                 child.stdout.destroy();
