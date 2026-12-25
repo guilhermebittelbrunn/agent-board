@@ -139,7 +139,7 @@ const { GET: SPEC } = await import(
 
 const BOARD_ID = "agent-board-demo--sample-app";
 /** Specs of the sample backlog that become a card, ready or not. */
-const SAMPLE_SPEC_COUNT = 12;
+const SAMPLE_SPEC_COUNT = 13;
 const VALID_CONFIG = parseBoardConfig(SAMPLE_BOARD_CONFIGS.valid).data;
 const boardWith = (config: unknown = VALID_CONFIG) => ({
     id: BOARD_ID,
@@ -751,7 +751,7 @@ describe("POST /boards/[id]/cards/[slug]/move", () => {
         expect(await dataOf<CardDTO>(response)).toMatchObject({
             lane: "tasks",
             stageKey: null,
-            order: 11,
+            order: 12,
         });
     });
 
