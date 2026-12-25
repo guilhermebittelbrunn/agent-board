@@ -53,6 +53,27 @@ export const sharedUtilsTranslations = {
                 "O evento do GitHub chegou num formato inesperado.",
             GITHUB_REPOSITORY_NOT_ACCESSIBLE:
                 "O GitHub App do board não tem acesso a este repositório.",
+            REPO_SETUP_PRESET_NOT_CONFIGURED:
+                "O preparo de repositórios não está configurado neste ambiente. Aplique o kit no repositório e continue pelo passo seguinte.",
+            REPO_SETUP_PRESET_UNAVAILABLE:
+                "Não foi possível ler o preset do pipeline agora. Tente de novo em instantes.",
+            REPO_SETUP_ROLE_TOO_LOW:
+                "Você precisa ser admin ou maintain no repositório.",
+            REPO_SETUP_ALREADY_CONFIGURED:
+                "Este repositório já tem um .kanban/board.yml. Volte e crie o board.",
+            REPO_SETUP_IN_PROGRESS:
+                "Já existe um preparo em andamento para este repositório.",
+            REPO_SETUP_NOT_FOUND: "Não encontramos este preparo.",
+            REPO_SETUP_CONFIG_INVALID:
+                "As opções escolhidas geram um board.yml inválido. Revise o formulário.",
+            REPO_SETUP_NOT_READY:
+                "O preparo não está num estado que permita esta ação.",
+            REPO_SETUP_BRANCH_EXISTS:
+                "A branch chore/agent-board-setup já existe no repositório. Apague-a ou use a PR que ela já tem.",
+            REPO_SETUP_SKILL_UNAVAILABLE:
+                "Não foi possível baixar uma das skills do pipeline. Tente de novo em instantes.",
+            REPO_SETUP_ADAPTATION_FAILED:
+                "A adaptação do pipeline terminou sem sucesso.",
             GITHUB_RATE_LIMITED:
                 "O GitHub limitou as chamadas do board por alguns minutos. Tente de novo em instantes.",
             GITHUB_UNAVAILABLE:
@@ -108,6 +129,10 @@ export const sharedUtilsTranslations = {
             CARD_NOT_FOUND: "Card não encontrado neste board.",
             CARD_INFRA_PENDING_NOT_FOUND:
                 "Essa pendência não está mais no relatório da etapa.",
+            CARD_SUGGESTION_NOT_FOUND:
+                "Essa sugestão não está mais no relatório da etapa.",
+            CARD_SUGGESTION_ALREADY_DECIDED:
+                "Alguém já decidiu essa sugestão. A lista foi atualizada.",
             CARD_NOT_READY:
                 "Este card ainda não está pronto para sair de Tarefas.",
             AGENT_DISCARD_NOT_ALLOWED:
@@ -226,6 +251,8 @@ export const sharedUtilsTranslations = {
             RUNNER_CODE_INVALID:
                 "Código inválido ou vencido. Gere outro no board.",
             RUNNER_NOT_FOUND: "Runner não encontrado.",
+            RUNNER_QUEUE_STALE:
+                "A fila mudou enquanto você reordenava. Ela foi recarregada; tente de novo.",
             CRON_NOT_CONFIGURED:
                 "O relógio da agenda de ciclos está desligado neste ambiente.",
             CRON_UNAUTHORIZED: "Chamada do relógio sem o segredo correto.",
@@ -295,6 +322,8 @@ export const sharedUtilsTranslations = {
                 "A listagem está indisponível no momento. Tente de novo em instantes.",
             FLOW_METRICS_INDEX_MISSING:
                 "Os números estão indisponíveis no momento. Tente de novo em instantes.",
+            STAGE_ESTIMATES_INDEX_MISSING:
+                "A duração típica das etapas está indisponível no momento. Tente de novo em instantes.",
             NOTIFICATION_NOT_FOUND: "Notificação não encontrada.",
             NOTIFICATIONS_INDEX_MISSING:
                 "As notificações estão indisponíveis no momento. Tente de novo em instantes.",

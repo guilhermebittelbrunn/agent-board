@@ -1,11 +1,12 @@
 "use client";
 
-import type { RequestedExecutor } from "@repo/kanban-contract";
+import { type RequestedExecutor, stageEstimateOf } from "@repo/kanban-contract";
 import type { BoardViewDTO, CardDTO } from "@repo/sdk/src/types";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { apiErrorCodeOf } from "@/shared/lib/apiErrorCode";
 import { useBoardCardCrud } from "../(hooks)/useBoardCardCrud";
 import { useFindBoardExecutorOptions } from "../(hooks)/useFindBoardExecutorOptions";
+import { useFindBoardStageEstimates } from "../(hooks)/useFindBoardStageEstimates";
 import { useListBoardCycles } from "../(hooks)/useListBoardCycles";
 import { useBoardAnnouncerStore } from "../(stores)/boardAnnouncerStore";
 import { useStageRunDialogStore } from "../(stores)/stageRunDialogStore";
@@ -87,6 +88,9 @@ export function StageRunDialogs({
         isLoading: isLoadingExecutorOptions,
         refetch: refetchExecutorOptions,
     } = useFindBoardExecutorOptions(boardId, { enabled: trigger !== null });
+    const { data: stageEstimates } = useFindBoardStageEstimates(boardId, {
+        enabled: trigger !== null,
+    });
     const close = () => {
         setRequestedExecutor("auto");
         storeClose();
@@ -175,6 +179,11 @@ export function StageRunDialogs({
                 boardsDictionary={boardsDictionary}
                 cards={cards}
                 cycles={cycles}
+                estimate={
+                    trigger === null
+                        ? null
+                        : stageEstimateOf(stageEstimates, trigger.stageKey)
+                }
                 executorOptions={
                     trigger === null
                         ? undefined

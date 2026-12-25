@@ -22,6 +22,11 @@ export const queryKeys = {
         repositories: () => [...queryKeys.boards.all, "repositories"] as const,
         preview: (repository: string) =>
             [...queryKeys.boards.all, "preview", repository] as const,
+        setupVerify: (repository: string) =>
+            [...queryKeys.boards.all, "setup-verify", repository] as const,
+        setupDetection: (repository: string) =>
+            [...queryKeys.boards.all, "setup-detection", repository] as const,
+        setup: (id: string) => [...queryKeys.boards.all, "setup", id] as const,
         members: (id: string) =>
             [...queryKeys.boards.all, "members", id] as const,
         activity: (id: string) =>
@@ -30,6 +35,8 @@ export const queryKeys = {
             [...queryKeys.boards.all, "credentials", id] as const,
         executorOptions: (id: string) =>
             [...queryKeys.boards.all, "executor-options", id] as const,
+        stageEstimates: (id: string) =>
+            [...queryKeys.boards.all, "stage-estimates", id] as const,
         cards: (id: string) => [...queryKeys.boards.all, "cards", id] as const,
         card: (id: string, slug: string) =>
             [...queryKeys.boards.cards(id), "detail", slug] as const,
@@ -92,6 +99,7 @@ export const queryKeys = {
     runners: {
         all: ["runners"] as const,
         list: () => [...queryKeys.runners.all, "list"] as const,
+        queue: () => [...queryKeys.runners.all, "queue"] as const,
     },
     health: () => ["health"] as const,
 } as const;

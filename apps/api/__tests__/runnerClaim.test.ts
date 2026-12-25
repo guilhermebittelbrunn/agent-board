@@ -121,7 +121,7 @@ describe("pickClaimable", () => {
         ).toBe("resume");
     });
 
-    it("ignores runs of another person, of the fake executor, already claimed or past the deadline", () => {
+    it("ignores runs of another person, of the fake executor, already claimed or not started", () => {
         const runs = [
             runFixture({
                 id: "other",
@@ -129,7 +129,6 @@ describe("pickClaimable", () => {
             }),
             runFixture({ id: "fake", executor: "fake" }),
             runFixture({ id: "claimed", runnerId: "runnerB" }),
-            runFixture({ id: "late", deadlineAt: isoBefore(1) }),
             runFixture({ id: "queued", status: "queued" }),
         ];
         expect(pickClaimable(runs, runner, NOW)).toBeNull();
@@ -141,6 +140,44 @@ describe("pickClaimable", () => {
             runFixture({ id: "older", startedAt: isoBefore(RECENT_MS * 2) }),
         ];
         expect(pickClaimable(runs, runner, NOW)?.id).toBe("older");
+    });
+
+    it("still takes a run whose deadline passed while it waited for a runner", () => {
+        const runs = [runFixture({ id: "late", deadlineAt: isoBefore(1) })];
+        expect(pickClaimable(runs, runner, NOW)?.id).toBe("late");
+    });
+
+    it("follows the stored queue position over the release order", () => {
+        const runs = [
+            runFixture({ id: "older", startedAt: isoBefore(RECENT_MS * 2) }),
+            runFixture({
+                id: "moved",
+                startedAt: isoBefore(SECOND_MS),
+                queueRank: Date.parse(isoBefore(TEN_MINUTES_MS)),
+            }),
+        ];
+        expect(pickClaimable(runs, runner, NOW)?.id).toBe("moved");
+    });
+
+    it("breaks a tie by id", () => {
+        const startedAt = isoBefore(RECENT_MS);
+        const runs = [
+            runFixture({ id: "b", startedAt }),
+            runFixture({ id: "a", startedAt }),
+        ];
+        expect(pickClaimable(runs, runner, NOW)?.id).toBe("a");
+    });
+
+    it("keeps a retry in its position and skips it until its time", () => {
+        const runs = [
+            runFixture({
+                id: "retry",
+                startedAt: isoBefore(RECENT_MS * 2),
+                notBefore: isoAfter(SECOND_MS),
+            }),
+            runFixture({ id: "next", startedAt: isoBefore(SECOND_MS) }),
+        ];
+        expect(pickClaimable(runs, runner, NOW)?.id).toBe("next");
     });
 
     it("leaves a discovery to a runner that said it knows discoveries", () => {

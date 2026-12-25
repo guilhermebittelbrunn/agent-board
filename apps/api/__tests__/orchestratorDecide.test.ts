@@ -81,6 +81,7 @@ const run = (overrides: Partial<RunRecord> = {}): RunRecord => ({
     kind: "card",
     discoveryId: null,
     auditId: null,
+    setupId: null,
     boardId: "b1",
     cardId: "b1__search-cards",
     slug: "search-cards",
@@ -108,7 +109,9 @@ const run = (overrides: Partial<RunRecord> = {}): RunRecord => ({
     finishedAt: null,
     sessionUrl: null,
     turns: null,
+    permissionDenials: 0,
     lastHeartbeatAt: null,
+    lastAction: null,
     runnerId: null,
     runnerName: null,
     claimedAt: null,
@@ -118,6 +121,7 @@ const run = (overrides: Partial<RunRecord> = {}): RunRecord => ({
     worktreeId: null,
     continuation: null,
     notBefore: null,
+    queueRank: null,
     createdAt: "2026-11-26T09:00:00.000Z",
     updatedAt: "2026-11-26T09:00:00.000Z",
     deletedAt: null,
@@ -1133,6 +1137,20 @@ describe("findExpired and deadlineFor", () => {
         expect(
             findExpired([running, run()], deadline).map((expired) => expired.id)
         ).toEqual(["late"]);
+    });
+
+    it("never expires a local run nobody claimed yet", () => {
+        const unclaimed = run({
+            id: "waiting",
+            status: "running",
+            executor: "local",
+            runnerId: null,
+            deadlineAt: NOW.toISOString(),
+        });
+        const claimed = { ...unclaimed, id: "claimed", runnerId: "runnerA" };
+        expect(
+            findExpired([unclaimed, claimed], NOW).map((item) => item.id)
+        ).toEqual(["claimed"]);
     });
 });
 

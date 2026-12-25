@@ -15,6 +15,7 @@ import { backlogAuditRepository } from "@/(shared)/repositories/backlog-audit.re
 import { boardRepository } from "@/(shared)/repositories/board.repository";
 import { cardRepository } from "@/(shared)/repositories/card.repository";
 import { discoveryRepository } from "@/(shared)/repositories/discovery.repository";
+import { repoSetupRepository } from "@/(shared)/repositories/repo-setup.repository";
 import { runRepository } from "@/(shared)/repositories/run.repository";
 
 type TokenRefusal = "AGENT_TOKEN_INVALID" | "AGENT_TOKEN_EXPIRED";
@@ -34,6 +35,7 @@ const notFound = (
         | "CARD_NOT_FOUND"
         | "DISCOVERY_NOT_FOUND"
         | "BACKLOG_AUDIT_NOT_FOUND"
+        | "REPO_SETUP_NOT_FOUND"
 ): Response =>
     Response.json({ error: { code } }, { status: HTTP_STATUS.NOT_FOUND });
 
@@ -75,6 +77,19 @@ async function loadAuditContext(
     return { kind: "audit", run, board, audit, now };
 }
 
+async function loadSetupContext(
+    run: RunRecord,
+    now: Date
+): Promise<AgentCallContext | Response> {
+    const setup =
+        run.setupId === null
+            ? null
+            : await repoSetupRepository.findById(run.setupId);
+    return setup === null
+        ? notFound("REPO_SETUP_NOT_FOUND")
+        : { kind: "setup", run, setup, now };
+}
+
 async function loadCardContext(
     run: RunRecord,
     now: Date
@@ -102,6 +117,8 @@ const loadRunContext = (
             return loadDiscoveryContext(run, now);
         case "audit":
             return loadAuditContext(run, now);
+        case "setup":
+            return loadSetupContext(run, now);
         default:
             return loadCardContext(run, now);
     }

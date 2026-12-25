@@ -8,7 +8,7 @@ import {
     type DetailTarget,
 } from "./detailOverlayContext";
 
-const isModifiedClick = (event: MouseEvent) =>
+export const isModifiedClick = (event: MouseEvent) =>
     event.button !== 0 ||
     event.metaKey ||
     event.ctrlKey ||

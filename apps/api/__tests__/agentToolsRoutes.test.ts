@@ -50,6 +50,12 @@ const {
     eventStore: { current: null as FakeCardEventRepository | null },
 }));
 
+vi.mock("@/(shared)/lib/repo-setup/setup-adaptation", () => ({
+    completeRepoSetupRun: vi.fn(),
+}));
+vi.mock("@/(shared)/repositories/repo-setup.repository", () => ({
+    repoSetupRepository: {},
+}));
 vi.mock("@/(shared)/lib/backlog-audit/backlog-audit-pull-request", () => ({
     openAuditPullRequest: vi.fn(),
 }));
@@ -792,6 +798,35 @@ describe("agent tools", () => {
         expect(refused.status).toBe(HTTP_STATUS.BAD_REQUEST);
     });
 
+    it("stores suggestions on the report and refuses more than 5", async () => {
+        findWithTokenMock.mockResolvedValue({
+            run: runRecord({ cycleId: "cycle1" }),
+            token: storedToken(),
+        });
+        const suggestions = [
+            { title: "Fix the toast", body: "Called twice in members." },
+            { title: "Add a test", body: "No test covers the guard." },
+        ];
+        const input = {
+            ...ref,
+            outcome: "success",
+            summary: "### Análise — plano pronto",
+        };
+
+        await dataOf(await call("complete_stage", { ...input, suggestions }));
+        expect(agentEvents()).toMatchObject([{ type: "report", suggestions }]);
+
+        const refused = await call("complete_stage", {
+            ...input,
+            suggestions: Array.from({ length: 6 }, () => suggestions[0]),
+        });
+        expect(refused.status).toBe(HTTP_STATUS.BAD_REQUEST);
+        expect(await errorOf(refused)).toEqual({
+            status: HTTP_STATUS.BAD_REQUEST,
+            code: "VALIDATION_FAILED",
+        });
+    });
+
     it("ignores complete_stage once the run is closed, without a second report", async () => {
         findWithTokenMock.mockResolvedValue({
             run: runRecord({ active: false, status: "finished" }),
@@ -825,7 +860,7 @@ describe("agent tools", () => {
         ).toEqual({ status: 409, code: "AGENT_RUN_CLOSED" });
     });
 
-    it("answers 501 to create_card on its own board", async () => {
+    it("answers 404 to create_card, which is not in the contract", async () => {
         expect(
             await errorOf(
                 await call("create_card", {
@@ -834,19 +869,7 @@ describe("agent tools", () => {
                     specMarkdown: "# Spec",
                 })
             )
-        ).toEqual({ status: 501, code: "AGENT_TOOL_NOT_AVAILABLE" });
-    });
-
-    it("refuses create_card on another board", async () => {
-        expect(
-            await errorOf(
-                await call("create_card", {
-                    boardId: "someone-else--repo",
-                    title: "x",
-                    specMarkdown: "x",
-                })
-            )
-        ).toEqual({ status: 403, code: "AGENT_CARD_MISMATCH" });
+        ).toEqual({ status: 404, code: "AGENT_TOOL_NOT_FOUND" });
     });
 });
 
@@ -1420,6 +1443,11 @@ describe("get_attachment", () => {
                 ],
                 requestedBy: { userId: "u1", login: "octo" },
                 requestedAt: new Date("2026-11-27T09:00:00.000Z"),
+                followup: {
+                    cardSlug: "origin-card",
+                    cardTitle: "Origin card",
+                    eventId: "ev-origin",
+                },
             },
         });
         cards.seed(BOARD_ID, "other-card", {
@@ -1497,7 +1525,10 @@ describe("get_attachment", () => {
         const data = await dataOf<{
             card: { origin: string };
             spec: { ref: string };
-            request: { attachments: Record<string, unknown>[] };
+            request: {
+                attachments: Record<string, unknown>[];
+                followup: Record<string, unknown> | null;
+            };
         }>(await call("get_card", { cardId: CARD_ID }));
 
         expect(data.card.origin).toBe("board");
@@ -1510,6 +1541,10 @@ describe("get_attachment", () => {
                 size: 3,
             },
         ]);
+        expect(data.request.followup).toEqual({
+            cardSlug: "origin-card",
+            cardTitle: "Origin card",
+        });
     });
 });
 

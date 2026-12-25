@@ -70,6 +70,10 @@ function RunLink({
             path: boardPath(run.boardId),
             label: runnersCopy.runningAudit,
         },
+        setup: {
+            path: "/boards/new",
+            label: runnersCopy.runningSetup,
+        },
         card: {
             path: `${boardPath(run.boardId)}/cards/${encodeURIComponent(run.slug)}`,
             label: fill(runnersCopy.running, {
@@ -205,8 +209,63 @@ function CommandHint({ hint, command }: { hint: string; command: string }) {
     );
 }
 
+function TriggerContent({
+    compact,
+    counts,
+    isOffline,
+    online,
+    runnersCopy,
+    tone,
+}: {
+    compact: boolean;
+    counts: { online: number; busy: number };
+    isOffline: boolean;
+    online: number;
+    runnersCopy: ReturnType<
+        typeof getDictionary
+    >["dictionary"]["apps"]["app"]["shared"]["runners"];
+    tone: keyof typeof DOT_TONE;
+}) {
+    return (
+        <>
+            <span aria-hidden className="relative flex items-center">
+                <CpuIcon className={cn("size-4", !compact && "sm:hidden")} />
+                <span
+                    className={cn(
+                        "size-2 shrink-0 rounded-full",
+                        DOT_TONE[tone],
+                        compact
+                            ? "-top-0.5 -right-0.5 absolute ring-2 ring-background"
+                            : "max-sm:-top-0.5 max-sm:-right-0.5 max-sm:absolute max-sm:ring-2 max-sm:ring-background"
+                    )}
+                />
+            </span>
+            <span
+                aria-hidden
+                className={cn("text-xs", !compact && "sm:hidden")}
+            >
+                {online}
+            </span>
+            {compact ? null : (
+                <span
+                    aria-hidden
+                    className="hidden font-normal text-muted-foreground text-xs sm:inline"
+                >
+                    {isOffline
+                        ? runnersCopy.summaryNone
+                        : fill(runnersCopy.summary, counts)}
+                </span>
+            )}
+        </>
+    );
+}
+
 /** How many of the person's runners are online and busy, next to the notifications bell. */
-export default function RunnersStatus() {
+export default function RunnersStatus({
+    compact = false,
+}: {
+    compact?: boolean;
+}) {
     const { dictionary, locale } = getDictionary();
     const runnersCopy = dictionary.apps.app.shared.runners;
     const params = useParams<{ id?: string }>();
@@ -245,27 +304,14 @@ export default function RunnersStatus() {
                     size="sm"
                     variant="ghost"
                 >
-                    <span aria-hidden className="relative flex items-center">
-                        <CpuIcon className="size-4 sm:hidden" />
-                        <span
-                            className={cn(
-                                "size-2 shrink-0 rounded-full",
-                                DOT_TONE[availability.tone],
-                                "max-sm:-top-0.5 max-sm:-right-0.5 max-sm:absolute max-sm:ring-2 max-sm:ring-background"
-                            )}
-                        />
-                    </span>
-                    <span aria-hidden className="text-xs sm:hidden">
-                        {availability.online}
-                    </span>
-                    <span
-                        aria-hidden
-                        className="hidden font-normal text-muted-foreground text-xs sm:inline"
-                    >
-                        {isOffline
-                            ? runnersCopy.summaryNone
-                            : fill(runnersCopy.summary, counts)}
-                    </span>
+                    <TriggerContent
+                        compact={compact}
+                        counts={counts}
+                        isOffline={isOffline}
+                        online={availability.online}
+                        runnersCopy={runnersCopy}
+                        tone={availability.tone}
+                    />
                 </Button>
             </PopoverTrigger>
             <PopoverContent
@@ -312,20 +358,27 @@ export default function RunnersStatus() {
                         hint={runnersCopy.updateHint}
                     />
                 ) : null}
-                {boardId && showIntro ? (
-                    <div className="border-t px-4 py-2.5">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t px-4 py-2.5">
+                    <Link
+                        className="text-signal text-sm underline-offset-2 hover:underline"
+                        href={withLocalePath(locale, "/runners/queue")}
+                        onClick={close}
+                    >
+                        {runnersCopy.queueLink}
+                    </Link>
+                    {boardId ? (
                         <Link
                             className="text-signal text-sm underline-offset-2 hover:underline"
                             href={withLocalePath(
                                 locale,
-                                `${boardPath(boardId)}/credentials`
+                                `${boardPath(boardId)}/settings?section=runners`
                             )}
                             onClick={close}
                         >
-                            {runnersCopy.credentialsLink}
+                            {runnersCopy.settingsLink}
                         </Link>
-                    </div>
-                ) : null}
+                    ) : null}
+                </div>
             </PopoverContent>
         </Popover>
     );

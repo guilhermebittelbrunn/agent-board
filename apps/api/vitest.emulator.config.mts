@@ -48,6 +48,10 @@ export default defineConfig({
     resolve: {
         alias: {
             // Same as vitest.config.mts: a package `exports` subpath that is not a folder.
+            "@repo/kanban-contract/board-config-yaml": path.resolve(
+                __dirname,
+                "../../packages/kanban-contract/src/boardConfigYaml.ts"
+            ),
             "@repo/kanban-contract/spec-frontmatter": path.resolve(
                 __dirname,
                 "../../packages/kanban-contract/src/specFrontmatter.ts"

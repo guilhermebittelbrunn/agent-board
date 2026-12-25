@@ -151,6 +151,14 @@ describe("RunnersStatus", () => {
         expect(screen.getByText("2 online · 1 em uso")).toBeTruthy();
     });
 
+    it("with compact, drops the text summary and keeps the count", () => {
+        givenRunners([runner("a"), runner("b")]);
+        render(<RunnersStatus compact />);
+
+        expect(screen.queryByText("2 online · 0 em uso")).toBeNull();
+        expect(trigger().textContent).toBe("2");
+    });
+
     it("turns amber when every online runner is busy", () => {
         givenRunners([runner("a", { currentRuns: [BUSY_RUN] })]);
         render(<RunnersStatus />);
@@ -286,7 +294,7 @@ describe("RunnersStatus", () => {
         expect(screen.queryByTitle("acme/app")).toBeNull();
     });
 
-    it("with none online, shows the start command and the board credentials link", () => {
+    it("with none online, shows the start command and the board runners link", () => {
         paramsMock.mockReturnValue({ locale: "pt-br", id: "b9" });
         givenRunners([runner("a", { online: false })]);
         render(<RunnersStatus />);
@@ -299,12 +307,12 @@ describe("RunnersStatus", () => {
         expect(screen.getByText("agent-board-runner start")).toBeTruthy();
         expect(
             screen
-                .getByRole("link", { name: "Abrir Minhas credenciais" })
+                .getByRole("link", { name: "Runners deste board" })
                 .getAttribute("href")
-        ).toBe("/pt-br/boards/b9/credentials");
+        ).toBe("/pt-br/boards/b9/settings?section=runners");
     });
 
-    it("leaves the credentials link out outside a board", () => {
+    it("always links the queue, and leaves the board runners link out outside a board", () => {
         givenRunners([]);
         render(<RunnersStatus />);
         fireEvent.click(trigger());
@@ -313,7 +321,10 @@ describe("RunnersStatus", () => {
             screen.getByText("Você ainda não registrou nenhum runner.")
         ).toBeTruthy();
         expect(
-            screen.queryByRole("link", { name: "Abrir Minhas credenciais" })
+            screen.queryByRole("link", { name: "Runners deste board" })
         ).toBeNull();
+        expect(
+            screen.getByRole("link", { name: "Ver fila" }).getAttribute("href")
+        ).toBe("/pt-br/runners/queue");
     });
 });

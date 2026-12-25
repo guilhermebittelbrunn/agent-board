@@ -18,6 +18,14 @@ const { recordCardActionMock, recordBoardActivityMock } = vi.hoisted(() => ({
     recordBoardActivityMock: vi.fn(),
 }));
 
+vi.mock("@/(shared)/repositories/repo-setup.repository", () => ({
+    repoSetupRepository: {
+        findById: vi.fn(() => Promise.resolve(null)),
+        deleteForRepository: vi.fn(() => Promise.resolve()),
+        save: vi.fn(() => Promise.resolve()),
+    },
+}));
+
 vi.mock("@/(shared)/lib/activity-log", () => ({
     recordCardAction: (...args: unknown[]) => recordCardActionMock(...args),
     recordBoardActivity: (...args: unknown[]) =>

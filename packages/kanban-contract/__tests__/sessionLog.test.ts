@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { RUN_END_REASONS } from "../src/run";
 import {
     appendSessionEvents,
+    lastToolAction,
     maskSessionSecrets,
     RUN_SESSION_BATCH_MAX,
     RUN_SESSION_MAX_BYTES,
@@ -237,5 +238,77 @@ describe("runSessionExpiresAt", () => {
 describe("run end reasons", () => {
     it("is a non-empty list the app labels", () => {
         expect(RUN_END_REASONS.length).toBeGreaterThan(0);
+    });
+});
+
+describe("lastToolAction", () => {
+    const toolEvent = (
+        seq: number,
+        name: string,
+        subagent = false
+    ): RunSessionEvent => ({
+        seq,
+        at: AT,
+        kind: "tool",
+        name,
+        detail: `${name} detail`,
+        subagent,
+    });
+
+    it("returns the last tool event of a mixed list", () => {
+        const events = [
+            toolEvent(1, "Read"),
+            textEvent(2),
+            toolEvent(3, "Bash", true),
+            textEvent(4),
+        ];
+        expect(lastToolAction(events)).toEqual({
+            name: "Bash",
+            detail: "Bash detail",
+            subagent: true,
+            at: AT,
+        });
+    });
+
+    it("returns null without tool events", () => {
+        expect(lastToolAction([textEvent(1)])).toBeNull();
+        expect(lastToolAction([])).toBeNull();
+    });
+});
+
+describe("denial event", () => {
+    const denial = (overrides: Record<string, unknown> = {}) => ({
+        seq: 1,
+        at: AT,
+        kind: "denial",
+        name: "Bash",
+        detail: "pnpm e2e",
+        subagent: false,
+        blockedBy: null,
+        rules: ["Bash(pnpm e2e)"],
+        ...overrides,
+    });
+    const parse = (event: unknown) =>
+        runnerSessionBatchSchema.safeParse({ events: [event] }).success;
+
+    it("accepts a valid denial", () => {
+        expect(parse(denial())).toBe(true);
+        expect(parse(denial({ blockedBy: "runner", rules: [] }))).toBe(true);
+    });
+
+    it("refuses an unknown blocker, a long rule, too many rules and a rule on a blocked call", () => {
+        expect(parse(denial({ blockedBy: "someone" }))).toBe(false);
+        expect(parse(denial({ rules: ["x".repeat(501)] }))).toBe(false);
+        expect(parse(denial({ rules: new Array(6).fill("Bash(a)") }))).toBe(
+            false
+        );
+        expect(parse(denial({ blockedBy: "repository" }))).toBe(false);
+    });
+
+    it("counts the bytes of a denial like any other event", () => {
+        const event = denial({ rules: [`Bash(${"a".repeat(400)})`] });
+        const stored = appendSessionEvents(empty, [event as RunSessionEvent]);
+        expect(stored.events).toHaveLength(1);
+        expect(stored.appended).toBe(1);
     });
 });

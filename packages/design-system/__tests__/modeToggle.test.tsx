@@ -32,6 +32,61 @@ describe("ModeToggle", () => {
         expect(setThemeMock).toHaveBeenCalledWith(expected);
     });
 
+    describe("View Transition", () => {
+        const matchMedia = (reduce: boolean) =>
+            vi.fn().mockReturnValue({ matches: reduce });
+
+        afterEach(() => {
+            Reflect.deleteProperty(document, "startViewTransition");
+            Reflect.deleteProperty(window, "matchMedia");
+        });
+
+        it("troca dentro da transição quando a API existe e o movimento não é reduzido", () => {
+            Object.assign(themeState, {
+                theme: "light",
+                resolvedTheme: "light",
+            });
+            window.matchMedia = matchMedia(false) as never;
+            const start = vi.fn((update: () => void) => update());
+            Object.assign(document, { startViewTransition: start });
+            render(<ModeToggle />);
+
+            fireEvent.click(screen.getByRole("button"));
+
+            expect(start).toHaveBeenCalledTimes(1);
+            expect(setThemeMock).toHaveBeenCalledWith("dark");
+        });
+
+        it("troca direto com movimento reduzido", () => {
+            Object.assign(themeState, {
+                theme: "light",
+                resolvedTheme: "light",
+            });
+            window.matchMedia = matchMedia(true) as never;
+            const start = vi.fn();
+            Object.assign(document, { startViewTransition: start });
+            render(<ModeToggle />);
+
+            fireEvent.click(screen.getByRole("button"));
+
+            expect(start).not.toHaveBeenCalled();
+            expect(setThemeMock).toHaveBeenCalledWith("dark");
+        });
+
+        it("troca direto sem a API", () => {
+            Object.assign(themeState, {
+                theme: "light",
+                resolvedTheme: "light",
+            });
+            window.matchMedia = matchMedia(false) as never;
+            render(<ModeToggle />);
+
+            fireEvent.click(screen.getByRole("button"));
+
+            expect(setThemeMock).toHaveBeenCalledWith("dark");
+        });
+    });
+
     it("alterna sem abrir menu", () => {
         render(<ModeToggle />);
 

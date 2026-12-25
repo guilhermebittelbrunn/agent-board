@@ -5,6 +5,7 @@ export const appSharedTranslations = {
     "pt-br": {
         profileDropdown: {
             triggerLabel: "Abrir menu do perfil",
+            settings: "Configuração",
             help: "Ajuda",
             signOut: "Sair",
         },

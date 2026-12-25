@@ -9,6 +9,7 @@ import { BrowserNotificationsBridge } from "@/shared/components/notifications/Br
 import NotificationsBell from "@/shared/components/notifications/NotificationsBell";
 import RunnersStatus from "@/shared/components/runners/RunnersStatus";
 import { BoardSectionNav } from "@/shared/components/ui/BoardSectionNav";
+import { BoardSettingsLink } from "@/shared/components/ui/BoardSettingsLink";
 import { BrandMark } from "@/shared/components/ui/BrandMark";
 import { MobileNavMenu } from "@/shared/components/ui/MobileNavMenu";
 import { PAGE_GUTTER_CLASS } from "@/shared/components/ui/pageLayout";
@@ -42,6 +43,7 @@ export default function Navbar() {
             <div className="hidden shrink-0 items-center justify-end gap-1 md:flex">
                 <RunnersStatus />
                 <NotificationsBell />
+                {boardId ? <BoardSettingsLink boardId={boardId} /> : null}
                 <ModeToggle triggerProps={{ size: "icon" }} />
                 <ProfileDropdown />
             </div>

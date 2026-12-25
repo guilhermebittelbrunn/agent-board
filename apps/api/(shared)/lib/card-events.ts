@@ -116,6 +116,7 @@ export function agentEventFromTool(
                     outcome: event.input.outcome,
                     decisions: event.input.decisions ?? [],
                     infraPending: event.input.infraPending ?? [],
+                    suggestions: event.input.suggestions ?? [],
                 },
             };
     }

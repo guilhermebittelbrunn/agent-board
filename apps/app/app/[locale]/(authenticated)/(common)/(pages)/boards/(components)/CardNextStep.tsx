@@ -141,7 +141,7 @@ export function CardNextStep({
                             className="text-signal text-sm underline-offset-2 hover:underline"
                             href={credentialsHref}
                         >
-                            {runnersCopy.credentialsLink}
+                            {runnersCopy.settingsLink}
                         </Link>
                     </div>
                 ) : null}

@@ -1,4 +1,8 @@
-import type { RunKind, RunnerHealth } from "@repo/kanban-contract";
+import type {
+    RunKind,
+    RunnerHealth,
+    RunnerQueueStatus,
+} from "@repo/kanban-contract";
 
 export type RunnerCurrentRunDTO = {
     kind: RunKind;
@@ -30,3 +34,30 @@ export type RunnerDTO = {
 };
 
 export type RunnerRegistrationDTO = { code: string; expiresAt: string };
+
+export type RunnerQueueItemDTO = {
+    runId: string;
+    kind: RunKind;
+    boardId: string;
+    /** `null` when the board is gone or could not be read. */
+    boardName: string | null;
+    cardId: string;
+    slug: string;
+    discoveryId: string | null;
+    auditId: string | null;
+    stageKey: string;
+    status: RunnerQueueStatus;
+    /** Instant the run may be claimed again: retry time or end of the Claude usage hold. */
+    resumesAt: string | null;
+    /** Name of the only runner that may take it (a continuation), else `null`. */
+    pinnedRunnerName: string | null;
+};
+
+export type RunnerQueueDTO = {
+    /** Waiting for a runner, in claim order; position = index + 1. */
+    waiting: RunnerQueueItemDTO[];
+    /** Held by a column WIP limit; read only, no position. */
+    held: RunnerQueueItemDTO[];
+};
+
+export type ReorderRunnerQueueRequest = { runIds: string[] };

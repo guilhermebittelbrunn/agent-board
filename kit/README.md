@@ -14,6 +14,11 @@ O script tem três modos:
   grava e sai com 1;
 - `--check`: compara, não grava e sai com 1 se algo diverge ou falta.
 
+Sem terminal, o wizard "Criar board" faz o equivalente por uma PR de preparo (`chore/agent-board-setup`) a partir
+do preset do ai-tooling e, se a pessoa quiser, adapta o pipeline à stack com `/adapt-pipeline` no runner local
+(detalhes em [`docs/board/IMPORT.md`](../docs/board/IMPORT.md#pelo-wizard-repositório-sem-pipeline)). O kit deste
+diretório segue sendo o caminho de quem tem o checkout.
+
 Revise o diff no repositório alvo antes de commitar (numa branch de feature, nunca em `main`).
 
 | Arquivo no repositório alvo | Origem | O que faz |
@@ -96,6 +101,9 @@ num runner local, numa branch própria, e abre a PR do que foi arquivado. O coma
 sem ela o board recusa a auditoria com `BACKLOG_AUDIT_KIT_OUTDATED`. Quem importou antes da versão 4 do kit roda
 `node kit/apply.mjs ../caminho/do/repositorio --update` para receber a subseção. Atualize também o
 runner: um runner anterior à auditoria não relata o tipo e a execução termina como `runner_outdated`.
+
+A partir da versão 10, só essa auditoria escreve `specs/BACKLOG.md` e `specs/reference/AUDIT.md`. O fechamento
+de uma spec no `/test` mexe só na spec, e o board a acha pela pasta.
 
 ## Etapa de PR
 

@@ -102,6 +102,22 @@ describe("cardMapper", () => {
         });
     });
 
+    it("reads the spec reader version, keeping it out of the DTO", () => {
+        const old = cardMapper.toDTO({ id: "b__x", boardId: "b" });
+        const card = cardMapper.toDTO({
+            id: "b__x",
+            boardId: "b",
+            specReadVersion: 1,
+        });
+
+        expect(old.specReadVersion).toBeNull();
+        expect(card.specReadVersion).toBe(1);
+        expect(toCardDTO(card)).not.toHaveProperty("specReadVersion");
+        expect(cardMapper.toPersistence({ specReadVersion: 1 })).toEqual({
+            specReadVersion: 1,
+        });
+    });
+
     it("reads doneBySync and persists it", () => {
         expect(
             cardMapper.toDTO({ id: "b__x", boardId: "b", doneBySync: true })
@@ -275,7 +291,31 @@ describe("cardMapper", () => {
             requestedBy: { userId: "u1", login: "octo" },
             requestedAt: AT,
             proposal: null,
+            followup: null,
         });
+    });
+
+    it("reads where a draft was suggested from and drops an incomplete origin", () => {
+        const request = (followup: unknown) =>
+            cardMapper.toDTO({
+                id: "b__x",
+                lane: "drafts",
+                request: {
+                    text: "x",
+                    requestedBy: { userId: "u1", login: "octo" },
+                    requestedAt: Timestamp.fromDate(new Date(AT)),
+                    followup,
+                },
+            }).request;
+
+        expect(
+            request({ cardSlug: "a", cardTitle: "Card A", eventId: "ev1" })
+                ?.followup
+        ).toEqual({ cardSlug: "a", cardTitle: "Card A", eventId: "ev1" });
+        expect(
+            request({ cardSlug: "a", cardTitle: "Card A" })?.followup
+        ).toBeNull();
+        expect(request(undefined)?.followup).toBeNull();
     });
 
     it("reads the live run and the last run, dropping an incomplete one", () => {

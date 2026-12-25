@@ -24,6 +24,7 @@ import {
     pullRequestReviewEventSchema,
     statusEventSchema,
 } from "@/(shared)/validation/github-webhook.schema";
+import { applyToRepoSetup } from "../repo-setup/setup-webhook";
 import { recordBaseCheckSuite } from "./pull-request-base-checks";
 import { fixChecksAutomatically } from "./pull-request-checks";
 import { recordPullRequestClosed } from "./pull-request-closure";
@@ -418,8 +419,13 @@ export async function handlePullRequestWebhook(
         const board = await boardRepository.findById(
             boardIdForRepository(parsed.repositoryFullName)
         );
+        if (board === null) {
+            return {
+                ok: true,
+                handled: await applyToRepoSetup(parsed, now),
+            };
+        }
         if (
-            board === null ||
             parsed.installationId === null ||
             board.repository.installationId !== parsed.installationId
         ) {

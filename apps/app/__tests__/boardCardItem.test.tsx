@@ -1,9 +1,14 @@
 import { globalTranslations } from "@repo/internationalization/translations/global";
 import type { CardDTO } from "@repo/sdk/src/types";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BoardCardItem } from "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/BoardCardItem";
 import { RUN_CONFIG, runCard } from "./runCardFixtures";
+
+vi.mock(
+    "@/app/[locale]/(authenticated)/(common)/(pages)/boards/(hooks)/useBoardDispatchPause",
+    () => ({ useBoardDispatchPause: () => null })
+);
 
 const boardsDictionary =
     globalTranslations["pt-br"].apps.app.pages.common.boards;
@@ -106,7 +111,7 @@ describe("BoardCardItem cover", () => {
     it("shows the cover as a picture that cannot be dragged away from the card", () => {
         draw(withCover());
 
-        const cover = screen.getByRole("img");
+        const cover = screen.getByRole("img", { hidden: true });
         expect(cover.getAttribute("alt")).toBe("Capa de Título x");
         expect(cover.getAttribute("src")).toBe(
             "https://storage.example/cover.png"
@@ -123,10 +128,24 @@ describe("BoardCardItem cover", () => {
     it("drops a cover whose link stopped working and keeps the title", () => {
         draw(withCover());
 
-        fireEvent.error(screen.getByRole("img"));
+        fireEvent.error(screen.getByRole("img", { hidden: true }));
 
-        expect(screen.queryByRole("img")).toBeNull();
+        expect(screen.queryByRole("img", { hidden: true })).toBeNull();
         expect(screen.getByText("Título x")).toBeTruthy();
+    });
+
+    it("links the cover to the card like the title, outside the tab order", () => {
+        draw(withCover());
+
+        const coverLink = screen
+            .getByRole("img", { hidden: true })
+            .closest("a");
+        const titleLink = screen.getByRole("link", { name: "Título x" });
+        expect(coverLink?.getAttribute("href")).toBe(
+            titleLink.getAttribute("href")
+        );
+        expect(coverLink?.getAttribute("tabindex")).toBe("-1");
+        expect(coverLink?.getAttribute("draggable")).toBe("false");
     });
 });
 
@@ -160,5 +179,59 @@ describe("BoardCardItem base checks", () => {
         expect(
             screen.queryByText(boardsDictionary.board.card.baseChecksFailed)
         ).toBeNull();
+    });
+});
+
+describe("BoardCardItem live activity", () => {
+    const AT = "2026-12-19T14:00:00.000Z";
+    const NOW = "2026-12-19T14:02:10.000Z";
+    const running = (liveActivity: Partial<CardDTO["liveActivity"]> = {}) =>
+        runCard("x", {
+            state: "running",
+            activeRunId: "r1",
+            liveActivity: {
+                cardId: "b__x",
+                runId: "r1",
+                name: "Bash",
+                detail: "pnpm --filter api test",
+                subagent: false,
+                at: AT,
+                ...liveActivity,
+            },
+        });
+
+    beforeEach(() => {
+        vi.useFakeTimers({ toFake: ["Date"] });
+        vi.setSystemTime(new Date(NOW));
+    });
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    it("shows the tool, its snippet and the time since, named for a screen reader", () => {
+        const { container } = draw(running());
+
+        expect(screen.getByText("Última ação:")).toBeTruthy();
+        expect(screen.getByText("Bash")).toBeTruthy();
+        expect(container.textContent).toContain("pnpm --filter api test");
+        expect(screen.getByText("há 2 min")).toBeTruthy();
+        expect(
+            container.querySelector("[title='Bash pnpm --filter api test']")
+        ).not.toBeNull();
+    });
+
+    it("marks an action of a subagent", () => {
+        const { container } = draw(running({ subagent: true }));
+
+        expect(container.textContent).toContain("subagente · Bash");
+    });
+
+    it("shows nothing without an action or when it belongs to another run", () => {
+        draw(runCard("x", { state: "running", activeRunId: "r1" }));
+        expect(screen.queryByText("Última ação:")).toBeNull();
+        cleanup();
+
+        draw(running({ runId: "other" }));
+        expect(screen.queryByText("Última ação:")).toBeNull();
     });
 });

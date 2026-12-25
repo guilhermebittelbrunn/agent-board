@@ -340,6 +340,22 @@ export function createGithubFakeClient(
 ): GithubClient {
     // One process answers in dev and in the e2e run; a second one would keep its own copy.
     const pullRequests = new Map<string, FakePullRequestState>();
+    // Git objects written through the Git Database API, keyed by their fake shas.
+    const blobs = new Map<string, string>();
+    const trees = new Map<string, Record<string, string>>();
+    const commitTrees = new Map<string, string>();
+    const branchCommits = new Map<string, string>();
+    const branchKey = (repo: GithubRepositoryRef, branch: string) =>
+        `${repo.owner}/${repo.name}#${branch}`.toLowerCase();
+
+    function writtenFiles(
+        repo: GithubRepositoryRef,
+        ref: string
+    ): Record<string, string> | null {
+        const commit = branchCommits.get(branchKey(repo, ref)) ?? ref;
+        const tree = commitTrees.get(commit);
+        return tree === undefined ? null : (trees.get(tree) ?? null);
+    }
 
     function remember(
         repo: GithubRepositoryRef,
@@ -404,13 +420,141 @@ export function createGithubFakeClient(
             );
         },
 
+        getBranchHead(repo, branch) {
+            return settle(() => {
+                const sample = findSample(repo);
+                const commit = branchCommits.get(branchKey(repo, branch));
+                if (commit !== undefined) {
+                    return {
+                        sha: commit,
+                        treeSha: commitTrees.get(commit) ?? "",
+                    };
+                }
+                if (branch !== sample.defaultBranch) {
+                    throw new GithubApiError(
+                        "not_found",
+                        HTTP_STATUS.NOT_FOUND
+                    );
+                }
+                const treeSha = blobSha(`tree:${repo.name}`);
+                trees.set(treeSha, { ...sample.files });
+                return { sha: blobSha(`head:${repo.name}`), treeSha };
+            });
+        },
+
+        createBlob(_repo, base64) {
+            return settle(() => {
+                const text = Buffer.from(base64, "base64").toString("utf8");
+                const sha = blobSha(`blob:${base64}`);
+                blobs.set(sha, text);
+                return sha;
+            });
+        },
+
+        createTree(repo, baseTree, entries) {
+            return settle(() => {
+                findSample(repo);
+                const files = { ...(trees.get(baseTree) ?? {}) };
+                for (const entry of entries) {
+                    files[entry.path] =
+                        entry.sha === undefined
+                            ? (entry.content ?? "")
+                            : (blobs.get(entry.sha) ?? "");
+                }
+                const sha = blobSha(`tree:${JSON.stringify(files)}`);
+                trees.set(sha, files);
+                return sha;
+            });
+        },
+
+        createCommit(repo, input) {
+            return settle(() => {
+                findSample(repo);
+                const sha = blobSha(
+                    `commit:${input.tree}:${input.parents.join(",")}:${input.message}`
+                );
+                commitTrees.set(sha, input.tree);
+                return sha;
+            });
+        },
+
+        createBranchRef(repo, branch, sha) {
+            return settle(() => {
+                const sample = findSample(repo);
+                const key = branchKey(repo, branch);
+                if (branchCommits.has(key) || branch === sample.defaultBranch) {
+                    return "exists" as const;
+                }
+                branchCommits.set(key, sha);
+                return "created" as const;
+            });
+        },
+
+        getTree(repo, branch) {
+            return settle(() => {
+                const sample = findSample(repo);
+                const written = writtenFiles(repo, branch);
+                const files =
+                    written ??
+                    (branch === sample.defaultBranch ? sample.files : null);
+                if (files === null) {
+                    return null;
+                }
+                return {
+                    entries: Object.entries(files).map(([path, content]) => ({
+                        path,
+                        type: "blob" as const,
+                        mode: "100644",
+                        sha: blobSha(content),
+                    })),
+                    truncated: false,
+                };
+            });
+        },
+
+        getRepositoryInstallation(owner, name) {
+            return settle(() =>
+                owner.toLowerCase() === SAMPLE_OWNER &&
+                SAMPLE_REPOSITORIES.some(
+                    (sample) => sample.name === name.toLowerCase()
+                )
+                    ? { installationId: SAMPLE_INSTALLATION_ID }
+                    : null
+            );
+        },
+
+        getRepository(repo) {
+            return settle(() => {
+                const sample = findSample(repo);
+                return {
+                    id: SAMPLE_REPOSITORIES.indexOf(sample) + 1,
+                    ownerId: SAMPLE_INSTALLATION_ID,
+                    defaultBranch: sample.defaultBranch,
+                    private: sample.private,
+                };
+            });
+        },
+
+        getPublicRepositoryIds(owner, name) {
+            return settle(() => {
+                const index = SAMPLE_REPOSITORIES.findIndex(
+                    (sample) => sample.name === name.toLowerCase()
+                );
+                return owner.toLowerCase() === SAMPLE_OWNER && index >= 0
+                    ? { id: index + 1, ownerId: SAMPLE_INSTALLATION_ID }
+                    : null;
+            });
+        },
+
         readFile(repo, path, ref) {
             return settle(() => {
                 const sample = findSample(repo);
+                const written = writtenFiles(repo, ref);
                 const content =
-                    ref === sample.defaultBranch
+                    written?.[path] ??
+                    (ref === sample.defaultBranch
                         ? sample.files[path]
-                        : syntheticDraft(path);
+                        : syntheticDraft(path));
                 if (content === undefined || content === null) {
                     return null;
                 }

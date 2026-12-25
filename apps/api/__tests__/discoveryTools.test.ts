@@ -11,6 +11,12 @@ const { fake, completeMock } = await vi.hoisted(async () => {
     return { fake: createFakeFirestore(), completeMock: vi.fn() };
 });
 
+vi.mock("@/(shared)/lib/repo-setup/setup-adaptation", () => ({
+    completeRepoSetupRun: vi.fn(),
+}));
+vi.mock("@/(shared)/repositories/repo-setup.repository", () => ({
+    repoSetupRepository: {},
+}));
 vi.mock("@/(shared)/infra/database", () => ({ default: fake.db }));
 vi.mock("server-only", () => ({}));
 vi.mock("@/(shared)/lib/orchestrator/orchestrator", () => ({

@@ -331,6 +331,23 @@
     }
 }
 
+/* A troca de tema dissolve em vez de piscar; a View Transition só roda sem movimento reduzido. */
+/* biome-ignore lint/correctness/noUnknownTypeSelector: o Biome lê ::view-transition-*(root) como seletor de tipo. */
+::view-transition-old(root),
+/* biome-ignore lint/correctness/noUnknownTypeSelector: o Biome lê ::view-transition-*(root) como seletor de tipo. */
+    ::view-transition-new(root) {
+    animation-duration: 180ms;
+    animation-timing-function: var(--ease-out);
+}
+@media (prefers-reduced-motion: reduce) {
+    /* biome-ignore lint/correctness/noUnknownTypeSelector: o Biome lê ::view-transition-*(root) como seletor de tipo. */
+    ::view-transition-old(root),
+    /* biome-ignore lint/correctness/noUnknownTypeSelector: o Biome lê ::view-transition-*(root) como seletor de tipo. */
+        ::view-transition-new(root) {
+        animation: none;
+    }
+}
+
 /* Typography plugin */
 @utility prose {
     --tw-prose-body: var(--color-foreground);

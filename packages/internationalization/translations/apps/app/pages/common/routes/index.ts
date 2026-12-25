@@ -17,6 +17,9 @@ export const commonRoutesTranslations = {
                 discovery: "Descoberta",
                 metrics: "Números",
             },
+            runners: {
+                queue: "Fila",
+            },
         },
         help: "Ajuda",
         serviceUnavailable: "Serviço indisponível",

@@ -14,6 +14,7 @@ import Link from "next/link";
 import type { DragEvent, ReactNode } from "react";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 import { CardCover } from "./CardCover";
+import { CardLiveActivity } from "./CardLiveActivity";
 import { CardTurnBadge } from "./CardTurnBadge";
 import { CycleBadge } from "./CycleBadge";
 import type { CardCycleLink } from "./cardCycleMark";
@@ -318,10 +319,21 @@ export function BoardCardItem({
             onDrop={onDrop}
         >
             {card.coverImage ? (
-                <CardCover
-                    alt={fillMessage(cardCopy.cover, { title: card.title })}
-                    cover={card.coverImage}
-                />
+                <Link
+                    aria-hidden
+                    draggable={false}
+                    href={href}
+                    onClick={onDetailClick(
+                        { kind: "card", slug: card.slug },
+                        href
+                    )}
+                    tabIndex={-1}
+                >
+                    <CardCover
+                        alt={fillMessage(cardCopy.cover, { title: card.title })}
+                        cover={card.coverImage}
+                    />
+                </Link>
             ) : null}
             <div className="flex items-start gap-2">
                 {position === null ? null : (
@@ -360,6 +372,12 @@ export function BoardCardItem({
                 />
             ) : null}
             {position === null ? runControls : null}
+            {position === null ? (
+                <CardLiveActivity
+                    boardsDictionary={boardsDictionary}
+                    card={card}
+                />
+            ) : null}
             {card.lane === "discarded" && card.discard ? (
                 <p
                     className="line-clamp-2 break-words text-muted-foreground text-xs"

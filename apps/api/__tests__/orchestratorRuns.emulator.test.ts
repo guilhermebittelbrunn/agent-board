@@ -291,6 +291,68 @@ describe("orchestrator against the Firestore emulator", () => {
         });
     });
 
+    describe("the last tool action of a run", () => {
+        const lastAction = (at: Date) => ({
+            name: "Bash",
+            detail: "pnpm test",
+            subagent: false,
+            at,
+        });
+
+        async function startWithAction(slug: string, now: Date) {
+            const board = await createBoard();
+            const cardId = await createCard(board.id, slug);
+            const triggered = await triggerStage({
+                board,
+                slug,
+                stageKey: "analyze",
+                by: OCTO,
+                now,
+            });
+            if (!triggered.ok) {
+                throw new Error(triggered.code);
+            }
+            const runRef = db().collection("run").doc(triggered.run.id);
+            await runRef.update({ lastAction: lastAction(now) });
+            return { board, cardId, runRef, runId: triggered.run.id };
+        }
+
+        it("clears it on the run that finished and starts the next run without one", async () => {
+            const now = new Date("2026-11-26T10:00:00.000Z");
+            const { board, cardId, runRef, runId } = await startWithAction(
+                "action-finished",
+                now
+            );
+            expect((await runRef.get()).data()?.lastAction).toMatchObject({
+                name: "Bash",
+            });
+
+            await completeRun({
+                board,
+                runId,
+                outcome: "success",
+                endReason: "agent",
+                now,
+            });
+
+            expect((await runRef.get()).data()?.lastAction).toBeNull();
+            const next = (await runsOf(cardId)).find((run) => run.active);
+            expect(next?.lastAction ?? null).toBeNull();
+        });
+
+        it("clears it on the run a person stopped", async () => {
+            const now = new Date("2026-11-26T10:00:00.000Z");
+            const { board, runRef } = await startWithAction(
+                "action-stopped",
+                now
+            );
+
+            await stopRun({ board, slug: "action-stopped", by: OCTO, now });
+
+            expect((await runRef.get()).data()?.lastAction).toBeNull();
+        });
+    });
+
     it("keeps the last result of each stage on the card, and a stage without one erases nothing", async () => {
         const board = await createBoard();
         const cardId = await createCard(board.id, "stage-results");

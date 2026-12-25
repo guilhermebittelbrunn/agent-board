@@ -62,6 +62,8 @@ export const commonBoardsPageTranslations = {
                 label: "Etapas da importação",
                 repository: "Repositório",
                 readConfig: "Ler o board.yml",
+                prepare: "Preparar repositório",
+                create: "Criar board",
                 progress: "Passo {current} de {total}",
             },
             kitHint:
@@ -76,6 +78,40 @@ export const commonBoardsPageTranslations = {
                 private: "Privado",
                 empty: "Nenhum repositório em que você é admin tem o GitHub App instalado.",
                 loadError: "Não foi possível listar os repositórios.",
+                tabs: {
+                    withApp: "Com o App ({count})",
+                    withAppNoCount: "Com o App",
+                    link: "Colar link",
+                },
+            },
+            link: {
+                label: "Link do repositório",
+                placeholder: "github.com/dono/repositorio ou dono/repositorio",
+                verify: "Verificar",
+                invalid:
+                    "Cole o link do repositório no GitHub ou escreva dono/repositorio.",
+                ready: "GitHub App instalado · acesso confirmado",
+                choose: "Escolher",
+                appMissing: {
+                    title: "O GitHub App ainda não está neste repositório",
+                    description:
+                        "Instale o App para o board ler o repositório. Ao terminar, o GitHub traz você de volta aqui. Se o repositório não existir ou for privado e você não tiver acesso, ele também aparece como sem o App.",
+                    install: "Instalar o App",
+                    installUnavailable:
+                        "Instale o GitHub App do board neste repositório pelo GitHub e verifique de novo.",
+                },
+            },
+            adminRequired: {
+                title: "Criar o board",
+                subtitle:
+                    "O repositório está pronto. Quem cria o board precisa ser admin no GitHub.",
+                alertTitle: "Um admin precisa criar o board",
+                alertDescription:
+                    "Você é maintain neste repositório, e só um admin cria o board. Envie este link para um admin do repositório.",
+                copy: "Copiar link",
+                copied: "Link copiado",
+                copyFailed: "Não foi possível copiar",
+                copyAria: "Copiar o link do wizard para um admin",
             },
             readConfig: {
                 title: "Ler o board.yml",
@@ -138,6 +174,138 @@ export const commonBoardsPageTranslations = {
                 addFileToContinue: "Aplique o kit para continuar",
                 create: "Criar board",
             },
+            prepare: {
+                title: "Preparar o repositório",
+                subtitle:
+                    "Falta o que o board precisa para disparar as etapas. Ajuste as opções e confira o resultado ao lado.",
+                unavailable:
+                    "Não foi possível ler o preset de preparo agora. Siga com o fluxo de importação: aplique o kit no repositório e leia o board.yml.",
+                preset: "Preset agent-board {ref}",
+                detection: {
+                    title: "O que o board encontrou",
+                    readFrom: "lido de {branch}",
+                    found: "Encontrado",
+                    partial: "Parcial",
+                    missing: "Não encontrado",
+                    items: {
+                        boardYml:
+                            "Contrato com o board: colunas, modelos, branch base.",
+                        setupScript: "Preparo do ambiente de nuvem.",
+                        boardModeRule:
+                            "Como os comandos rodam sem ninguém no teclado.",
+                        commands: "Os comandos que cada coluna dispara.",
+                        commandsWithSection: "Todos com a seção “Modo board”.",
+                        commandsWithoutSection:
+                            "Existem, mas sem a seção “Modo board”.",
+                        agents: "{found} de {total} subagents do pipeline.",
+                        skills: "{found} de {total} skills do pipeline.",
+                        docs: "O que a revisão cobra e o roteiro do plano.",
+                        backlog:
+                            "Opcional: fonte dos cards. Sem ele, o backlog é manual.",
+                    },
+                },
+                form: {
+                    boardCard: "Board",
+                    name: "Nome",
+                    baseBranch: "Branch base",
+                    baseBranchHelp: "Padrão do repositório.",
+                    branchPattern: "Branch de cada card",
+                    branchPatternHelp: "Precisa conter {slug}.",
+                    backlogSource: "De onde vêm os cards",
+                    backlogManual: "Manual: você cria os cards no board",
+                    backlogSpecs:
+                        "Specs: arquivos em specs/, com specs/BACKLOG.md",
+                    specAuthoring:
+                        "Escrever specs pelo board (coluna Rascunhos, comando /spec)",
+                    adapt: "Adaptar à stack lendo o código",
+                    adaptHelp:
+                        "Um runner roda /adapt-pipeline na branch da PR antes de você revisar. Desligado, as skills de stack vão como estão no agent-board.",
+                    install: "Comando de instalação",
+                    installPlaceholder: "ex.: npm ci",
+                    installDetected: "Detectado pelo lockfile.",
+                    installMissing: "Nenhum lockfile encontrado.",
+                    stagesCard: "Etapas",
+                    stageEnabled: "Ligar a etapa {column}",
+                    model: "Modelo",
+                    effort: "Esforço",
+                    planApproval: "Aprovação do plano",
+                    approvalNone: "Nunca",
+                    approvalOptional: "Opcional (você liga no board)",
+                    approvalRequired: "Sempre",
+                    reworkLoops: "Voltas de retrabalho",
+                },
+                preview: {
+                    label: "Prévia do preparo",
+                    tabs: {
+                        yaml: "board.yml",
+                        skills: "Skills",
+                        files: "Arquivos ({count})",
+                        columns: "Colunas",
+                    },
+                    valid: "Válido",
+                    errorCountOne: "1 erro",
+                    errorCountOther: "{count} erros",
+                    skillGroups: {
+                        base: "Base",
+                        design: "Design",
+                        stack: "Stack",
+                        own: "Do pipeline",
+                    },
+                    skillsEmpty: "Nenhuma skill neste preset.",
+                    skillExisting: "{name} (já existe, fica como está)",
+                    filesNote:
+                        "Arquivo que já existe não é sobrescrito sem você escolher. Comando que já existe só ganha a seção “Modo board”.",
+                    choiceLabel: "O que fazer com {path}",
+                },
+                files: {
+                    new: "novo",
+                    section: "+ seção",
+                    adapted: "adaptado",
+                    existing: "existe",
+                    replaced: "do preset",
+                    divergent: "divergente",
+                    keepMine: "Manter o meu",
+                    usePreset: "Usar o do preset",
+                },
+                issues: {
+                    nameRequired: "Informe o nome do board.",
+                    baseBranchRequired: "Informe a branch base.",
+                    slugRequired: "Inclua {slug} no padrão da branch.",
+                    stageRequired: "Deixe pelo menos uma etapa ligada.",
+                },
+                footer: {
+                    back: "Voltar",
+                    open: "Abrir PR de preparo",
+                    opening: "Abrindo…",
+                    summary:
+                        "{created} novos · {sections} com seção adicionada · {kept} mantidos",
+                },
+                progress: {
+                    title: "Preparando o repositório",
+                    status: {
+                        writing: "Escrevendo os arquivos na branch de preparo",
+                        adapting: "Adaptando o pipeline ao repositório",
+                        checking: "Conferindo as referências de skills",
+                        ready: "A PR está pronta para o merge",
+                        merged: "PR mergeada",
+                        checkFailed: "A checagem de referências reprovou",
+                        failed: "O preparo falhou",
+                        closed: "A PR foi fechada sem merge",
+                    },
+                    skills: "{done} de {total} skills",
+                    viewPr: "Ver PR no GitHub",
+                    merge: "Fazer merge",
+                    merging: "Fazendo merge…",
+                    retry: "Tentar de novo",
+                    continue: "Continuar para criar o board",
+                    backToPrepare: "Voltar ao formulário",
+                    failureDetail: "Detalhe: {detail}",
+                    noRunner:
+                        "Nenhum runner seu pegou a adaptação. Ligue o runner nesta máquina ou siga sem adaptar: o pipeline fica como veio do preset.",
+                    skipAdaptation: "Seguir sem adaptar",
+                    skipping: "Seguindo…",
+                },
+            },
         },
         roles: {
             owner: "Dono",
@@ -167,7 +335,6 @@ export const commonBoardsPageTranslations = {
             page: "Página inteira",
             modal: "Janela",
             panel: "Painel lateral",
-            openFullPage: "Abrir em página inteira",
             close: "Fechar detalhes",
             history: {
                 collapse: "Recolher histórico",
@@ -312,7 +479,10 @@ export const commonBoardsPageTranslations = {
                 discardedCollapse: "Recolher descartados",
                 countOne: "1 card",
                 countOther: "{count} cards",
+                countFiltered: "{count} de {total}",
+                countFilteredLabel: "{count} de {total} cards",
                 empty: {
+                    filtered: "Nenhum card neste filtro.",
                     drafts: "Nenhum rascunho. Use Nova tarefa para descrever o que você quer construir.",
                     tasks: "As tarefas aprovadas aparecem aqui, na ordem do backlog.",
                     firstStage: "Arraste um card de Tarefas para cá.",
@@ -415,6 +585,32 @@ export const commonBoardsPageTranslations = {
                 rejected: "Rejeitada",
                 superseded: "Substituída",
             },
+            filters: {
+                label: "Filtros do quadro",
+                selected: "{field}, {count} selecionados",
+                selectedOne: "{field}, 1 selecionado",
+                showing: "{count} de {total} cards",
+                none: "Nenhum card corresponde aos filtros.",
+                clear: "Limpar filtros",
+                turn: {
+                    label: "Vez",
+                    you: "Sua vez",
+                    runner: "Vez do runner",
+                },
+                status: {
+                    label: "Estado",
+                    running: "Rodando",
+                    waiting: "Aguardando você",
+                    failed: "Falhou",
+                    pullRequestOpen: "PR aberta",
+                },
+                cycle: {
+                    label: "Ciclo",
+                    startedAt: "Ciclo de {date}",
+                    queuedAt: "Ciclo na fila desde {date}",
+                    ended: "Ciclo encerrado",
+                },
+            },
             view: {
                 label: "Modo de exibição do quadro",
                 kanban: "Kanban",
@@ -426,6 +622,12 @@ export const commonBoardsPageTranslations = {
                 },
             },
             card: {
+                liveActivity: {
+                    label: "Última ação:",
+                    now: "agora",
+                    minutes: "há {minutes} min",
+                    hours: "há {hours} h",
+                },
                 result: {
                     stagePrefix: "Resultado de {stage}:",
                     title: "{stage}: {label}",
@@ -603,6 +805,7 @@ export const commonBoardsPageTranslations = {
                 inDrafts: "em Rascunhos",
                 round: "{round}ª rodada de perguntas",
                 requestedBy: "pedida por {login} em {date}",
+                followupFrom: "Sugerida no card {title}",
                 draftTitle: "Rascunho da tarefa",
                 draftMissing:
                     "O agente ainda não gravou o rascunho na branch {branch}.",
@@ -651,6 +854,18 @@ export const commonBoardsPageTranslations = {
             branch: "Branch do card",
             limit: "Limite",
             turns: "{count} turnos",
+            estimate: {
+                label: "Duração típica",
+                rangeMinutes: "costuma levar {from}–{to} min",
+                range: "costuma levar {from} a {to}",
+                about: "costuma levar cerca de {value}",
+                note: "Mediana e p80 das últimas {count} execuções com sucesso.",
+                units: {
+                    minutes: "{m} min",
+                    hours: "{h} h",
+                    hoursMinutes: "{h} h {m} min",
+                },
+            },
             cyclePending:
                 "Esta tarefa está na fila de um ciclo. Rodar agora tira ela do fluxo do ciclo: quando chegar a vez dela, o ciclo dispara a primeira etapa de novo ou conta a tarefa como falha.",
             wipFull:
@@ -836,6 +1051,11 @@ export const commonBoardsPageTranslations = {
                     pullRequestDraft: "#{number} rascunho",
                     reworkLoop: "volta {loop}",
                     queuedHint: "O andamento aparece quando o ciclo começar.",
+                    forecast: {
+                        range: "Previsão de término: entre {from} e {to}",
+                        about: "Previsão de término: por volta de {time}",
+                        hint: "Soma o tempo típico das etapas que faltam, uma tarefa depois da outra. Com dois runners termina antes, e uma volta de retrabalho atrasa.",
+                    },
                     contention: "Espera por {list}: mexem nos mesmos arquivos.",
                 },
                 decisions: {
@@ -1161,6 +1381,18 @@ export const commonBoardsPageTranslations = {
                 markedToast: "Pendência marcada como feita.",
                 reopenedToast: "Pendência reaberta.",
             },
+            suggestions: {
+                title: "Tarefas sugeridas",
+                draft: "Criar rascunho",
+                dismiss: "Dispensar",
+                draftedBy: "Rascunho criado por {login} em {when}",
+                dismissedBy: "Dispensada por {login} em {when}",
+                openDraft: "Abrir rascunho",
+                draftedToast: "Rascunho criado em Rascunhos.",
+                draftedNotQueuedToast:
+                    "Rascunho criado, mas a escrita não começou. Abra o rascunho e rode de novo.",
+                dismissedToast: "Sugestão dispensada.",
+            },
             stageResults: {
                 title: "Resultados",
             },
@@ -1390,6 +1622,8 @@ export const commonBoardsPageTranslations = {
                 notStarted: "Não começou",
                 turns: "{count} turnos",
                 turnsOne: "1 turno",
+                permissionDenials: "{count} permissões negadas",
+                permissionDenialsOne: "1 permissão negada",
                 durationUnits: {
                     seconds: "{s} s",
                     minutes: "{m} min {s} s",
@@ -1424,6 +1658,28 @@ export const commonBoardsPageTranslations = {
                 session: {
                     title: "Registro da sessão",
                     subagent: "subagente",
+                    deniedEvent: "Permissão negada",
+                    denials: {
+                        title: "Permissões negadas",
+                        intro: "Chamadas que a política de permissões recusou nesta execução. Para liberar uma delas, copie a regra para permissions.allow no .claude/settings.json do repositório.",
+                        blockedBy: {
+                            runner: "Bloqueio do runner.",
+                            repository: "Bloqueio do repositório.",
+                        },
+                        blockedByHint: {
+                            runner: "O runner nunca libera este acesso: credenciais, chaves SSH e os tokens das execuções ficam fora do alcance da sessão.",
+                            repository:
+                                "O permissions.deny do repositório recusa esta chamada, e uma regra de allow não passa por cima dele.",
+                        },
+                        noRule: "Sem regra sugerida: o comando é complexo demais para uma regra exata ou continha um segredo.",
+                        copy: "Copiar regra",
+                        copied: "Copiada",
+                        copyFailed:
+                            "Não foi possível copiar. Selecione a regra e copie à mão.",
+                        copyAria: "Copiar a regra {rule}",
+                        missing:
+                            "{count} negações mais antigas saíram do registro para caber no limite.",
+                    },
                     truncated:
                         "Os {count} eventos mais antigos saíram do registro para caber no limite.",
                     live: "Atualiza a cada 15 s enquanto a etapa roda.",
@@ -1536,6 +1792,9 @@ export const commonBoardsPageTranslations = {
                         "{login} marcou uma pendência de infraestrutura como feita",
                     infra_pending_reopened:
                         "{login} reabriu uma pendência de infraestrutura",
+                    suggestion_drafted:
+                        "{login} criou um rascunho a partir de uma sugestão",
+                    suggestion_dismissed: "{login} dispensou uma sugestão",
                 },
                 outcomes: {
                     success: "Concluída",
@@ -1841,6 +2100,8 @@ export const commonBoardsPageTranslations = {
                 cycle: "Ciclo e agenda",
                 discovery: "Descoberta",
                 members: "Membros",
+                runners: "Runners",
+                scheduled: "Tarefas agendadas",
                 activity: "Atividade",
             },
             help: {
@@ -2024,6 +2285,7 @@ export const commonBoardsPageTranslations = {
                 busy: "Ocupado com {slug} · {stage}",
                 busyDiscovery: "Ocupado com a descoberta de tarefas",
                 busyAudit: "Ocupado com a auditoria do backlog",
+                busySetup: "Ocupado com a adaptação de um repositório",
                 slotsBusy: "{busy} de {slots} vagas ocupadas",
                 idle: "Sem etapa em andamento",
                 offlineSince: "Sem contato desde {date}",

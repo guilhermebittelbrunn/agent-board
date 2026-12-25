@@ -9,7 +9,13 @@ Importar um repositório = aplicar o [kit](../../kit/README.md) nele, instalar o
 3. **Instalar o GitHub App** do board no repositório.
 4. **Criar o board** no agent-board: escolher o repositório; o board busca `.kanban/board.yml` na branch base, valida com `parseBoardConfig` e mostra os erros, se houver.
 5. **Configurar executores:** registrar o runner local (token emitido pelo board) e, para a nuvem, uma tarefa agendada por etapa com gatilho de API (URL + token de disparo) — ver [ARCHITECTURE.md](ARCHITECTURE.md#executores).
-6. **Puxar o backlog:** toda spec que o `backlog.index` lista vira card em Tarefas, na ordem do `BACKLOG.md`. As com status `readyStatus` (padrão `approved`) e sem bloqueio ficam prontas; as demais aparecem em "Não prontas" com o motivo (frontmatter inválido, status fora do fluxo, dependência não entregue). Uma spec `approvableStatus` sem bloqueio pode ser aprovada pelo painel.
+6. **Puxar o backlog:** toda spec das pastas (`specAuthoring.path` e `featuresDir`) ou listada no `backlog.index` vira card: primeiro as do índice, na ordem dele, depois as demais. As entregues vão para Concluído. As com status `readyStatus` (padrão `approved`) e sem bloqueio ficam prontas; as demais aparecem em "Não prontas" com o motivo (frontmatter inválido, status fora do fluxo, dependência não entregue). Uma spec `approvableStatus` sem bloqueio pode ser aprovada pelo painel.
+
+## Pelo wizard: repositório sem pipeline
+
+No passo "Preparar repositório", o wizard lê o repositório e mostra o que ele já tem: `board.yml`, `setup.sh`, regra do modo board, comandos (com e sem a seção "Modo board"), agents, skills, docs e `specs/BACKLOG.md`. Repositório com `.kanban/board.yml` segue o fluxo acima. Sem ele, aparece o formulário (nome, branches, origem dos cards, comando de instalação, etapas com modelo e esforço, aprovação do plano, voltas de retrabalho) e a prévia em abas: `board.yml` gerado e validado com o contrato, skills, arquivos (novo, seção, adaptado, existente, com a escolha de manter o seu ou usar o do preset) e colunas. O preset vem de `BOARD_PRESET_REF` na API; sem ele, o wizard mostra o fluxo do kit.
+
+"Abrir PR de preparo" escreve o pipeline numa branch `chore/agent-board-setup` pela API do GitHub (árvores e commit, sem clone), abre a PR em rascunho e mostra o andamento. Com a adaptação ligada (padrão quando a stack difere da do agent-board), a API enfileira um run do tipo `setup` que o runner local de quem abriu o preparo pega: ele roda `/adapt-pipeline --board` na branch da PR, com `opus` e esforço `high`, e termina com `complete_stage`. A etapa só aceita `complete_stage` e `post_update`; sucesso leva à checagem das referências de skill, qualquer outro resultado (ou runner que sumiu, ou prazo estourado) falha o preparo com `REPO_SETUP_ADAPTATION_FAILED`. Sem runner, depois de 2 minutos o wizard mostra "Seguir sem adaptar", que cancela o run e vai direto para a checagem; o botão também aparece quando a adaptação falhou. Passada a checagem a PR sai do rascunho; "Fazer merge" a mergeia e o wizard relê o `board.yml`. O passo final de criar o board ainda é o fluxo antigo de preview e criação, e a tela própria para quem só tem `maintain` não existe: o `POST /boards` recusa com `BOARD_IMPORT_FORBIDDEN`.
 
 ## Atualizar o kit de um repositório já importado
 
@@ -27,12 +33,12 @@ Schema: `packages/kanban-contract/src/boardConfig.ts`. Modelo comentado: [`kit/.
 | `protectedBranches` | `main, master, production, production-backup` | — |
 | `branchPattern` | `feat/{slug}` | Precisa conter `{slug}`; o resultado não pode ser uma branch protegida |
 | `backlog.source` | `specs` | `specs` ou `manual` |
-| `backlog.index` | `specs/BACKLOG.md` | Fonte da ordem |
+| `backlog.index` | `specs/BACKLOG.md` | Fonte da ordem; precisa existir, mas não precisa listar todas as specs |
 | `backlog.readyStatus` | `approved` | Status da spec que vira card pronto |
 | `backlog.approvableStatus` | `proposed` | Status que o painel pode aprovar; a aprovação fica no card e o arquivo não muda |
 | `backlog.doneStatus` | `done` | Status de spec entregue; uma dependência só conta como entregue com ele |
 | `backlog.deliveredStatus` | `done` | Status da spec entregue: o card vai para Concluído na sincronização |
-| `featuresDir` | `docs/features` | Onde ficam os artefatos de cada feature |
+| `featuresDir` | `docs/features` | Onde ficam os artefatos de cada feature; `<featuresDir>/<slug>/spec.md` é uma spec entregue que a sincronização acha |
 | `stages[].key` | — | Único, kebab-case; `spec` é reservada para a escrita de specs |
 | `stages[].column` | — | Título da coluna |
 | `stages[].command` | — | Slash command do repositório (`/develop`) |
@@ -51,7 +57,7 @@ Schema: `packages/kanban-contract/src/boardConfig.ts`. Modelo comentado: [`kit/.
 | `specAuthoring.agent` | `estrategista-produto` | Autor dos eventos da escrita no card |
 | `specAuthoring.model` / `effort` | `opus` / `high` | Modelo e esforço da escrita |
 | `specAuthoring.runners` | `local, cloud` | Executores permitidos para a escrita |
-| `specAuthoring.path` | `specs/features/{slug}.md` | Onde o agente grava a spec na branch do card; precisa conter `{slug}` |
+| `specAuthoring.path` | `specs/features/{slug}.md` | Onde o agente grava a spec na branch do card; precisa conter `{slug}`. A sincronização também procura as specs abertas aqui |
 | `limits.maxReworkLoops` | `2` | 0–5; depois disso o card fica *aguardando você* |
 | `limits.maxStageRetries` | `2` | 0–3; novas tentativas automáticas de uma etapa que falha, depois de 30 s, 2 min e 5 min. 0 desliga. A Configuração do board pode trocar o valor sem editar o arquivo |
 | `limits.maxTurnsPerStage` | `200` | Limite de turnos por execução |

@@ -4,6 +4,7 @@ import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
 import type { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { GithubClient } from "@/(shared)/lib/github/github-client";
+import { GithubApiError } from "@/(shared)/lib/github/github-errors";
 import { createGithubFakeClient } from "@/(shared)/lib/github/github-fake-client";
 import { createGithubPermissionCache } from "@/(shared)/lib/github/github-permission-cache";
 import { SAMPLE_BOARD_CONFIGS } from "@/(shared)/lib/github/github-sample-repositories";
@@ -107,7 +108,7 @@ vi.mock("@/(shared)/repositories/card.repository", () => ({
 
 // The board reads apply timeouts first; that is the orchestrator's, covered on its own.
 vi.mock("@/(shared)/lib/orchestrator/tick-safely", () => ({
-    tickSafely: () => Promise.resolve(),
+    tickSafely: () => Promise.resolve([]),
 }));
 
 const { GET: LIST } = await import("@/app/(routes)/boards/[id]/cards/route");
@@ -129,7 +130,7 @@ const { GET: SPEC } = await import(
 
 const BOARD_ID = "agent-board-demo--sample-app";
 /** Specs of the sample backlog that become a card, ready or not. */
-const SAMPLE_SPEC_COUNT = 11;
+const SAMPLE_SPEC_COUNT = 12;
 const VALID_CONFIG = parseBoardConfig(SAMPLE_BOARD_CONFIGS.valid).data;
 const boardWith = (config: unknown = VALID_CONFIG) => ({
     id: BOARD_ID,
@@ -303,6 +304,7 @@ describe("POST /boards/[id]/cards/sync", () => {
             ["ghost-dependent", "proposed", ["dependency_missing"]],
             ["legacy-sync", "deferred", ["status_blocked"]],
             ["offline-mode", "deferred", ["status_blocked"]],
+            ["release-notes", "proposed", []],
             ["fork-cleanup", "done", []],
         ]);
         expect(
@@ -467,6 +469,39 @@ describe("POST /boards/[id]/cards/sync", () => {
 
         expect(response.status).toBe(HTTP_STATUS.UNPROCESSABLE_ENTITY);
         expect(await errorCode(response)).toBe("BOARD_BACKLOG_INDEX_NOT_FOUND");
+        expect(recordBacklogSyncMock).not.toHaveBeenCalled();
+    });
+
+    it("does not overwrite a card created while GitHub was being read", async () => {
+        const { getTree } = client;
+        client.getTree = (...args) => {
+            cards.seed(BOARD_ID, "search-cards", {
+                lane: "stage",
+                stageKey: "analyze",
+                activeRunId: "run-1",
+            });
+            return getTree(...args);
+        };
+
+        const response = await sync();
+
+        expect(response.status).toBe(HTTP_STATUS.OK);
+        expect(storedCard("search-cards")).toMatchObject({
+            lane: "stage",
+            stageKey: "analyze",
+            activeRunId: "run-1",
+        });
+    });
+
+    it("answers the GitHub error when the tree cannot be read, and writes nothing", async () => {
+        client.getTree = () =>
+            Promise.reject(new GithubApiError("rate_limited"));
+
+        const response = await sync();
+
+        expect(response.status).toBe(HTTP_STATUS.SERVICE_UNAVAILABLE);
+        expect(await errorCode(response)).toBe("GITHUB_RATE_LIMITED");
+        expect(cards.documents.size).toBe(0);
         expect(recordBacklogSyncMock).not.toHaveBeenCalled();
     });
 });
@@ -675,7 +710,7 @@ describe("POST /boards/[id]/cards/[slug]/move", () => {
         expect(await dataOf<CardDTO>(response)).toMatchObject({
             lane: "tasks",
             stageKey: null,
-            order: 10,
+            order: 11,
         });
     });
 

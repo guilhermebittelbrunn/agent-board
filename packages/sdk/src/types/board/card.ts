@@ -17,7 +17,12 @@ import type {
 } from "@repo/kanban-contract";
 import type { BacklogSuspectDTO } from "./backlogAudit";
 import type { BoardDispatchPauseDTO } from "./board";
-import type { CardActiveRunDTO, CardLastRunDTO, RunDTO } from "./run";
+import type {
+    CardActiveRunDTO,
+    CardLastRunDTO,
+    CardLiveActivityDTO,
+    RunDTO,
+} from "./run";
 
 export type CardStageResultDTO = CardStageResult;
 
@@ -57,6 +62,8 @@ export type CardRequestDTO = {
         proposalId: string;
         refine: boolean;
     } | null;
+    /** Set when the draft came from a suggestion in another card's stage report. */
+    followup: { cardSlug: string; cardTitle: string; eventId: string } | null;
 };
 
 /** `sha` is the spec version the person approved; empty for approvals saved before it was recorded. */
@@ -104,7 +111,7 @@ export type CardDTO = {
     spec: CardSpecDTO;
     /** The spec has the board's ready status and is still in the backlog. */
     ready: boolean;
-    /** The spec left the backlog index or its file is gone; the card is kept. */
+    /** The spec is no longer in the backlog (spec folders or index); the card is kept. */
     orphan: boolean;
     /** The sync put the card in Done because its spec already had the delivered status. */
     doneBySync: boolean;
@@ -132,6 +139,8 @@ export type CardDTO = {
     activeRunId: string | null;
     /** What the active run is doing; absent or `null` without one, or on a card written before it existed. */
     activeRun?: CardActiveRunDTO | null;
+    /** The last action of the running stage. The API sends it in `CardListMeta.liveActivity`; the app copies it here. */
+    liveActivity?: CardLiveActivityDTO | null;
     lastRun: CardLastRunDTO | null;
     /** The last result each stage reported, oldest first; absent on a card written before results existed. */
     stageResults?: CardStageResultDTO[];
@@ -167,6 +176,8 @@ export type CardListMeta = {
     removedSlugs: string[];
     /** The board's pause as of this read, so an open board learns about it while it polls. */
     dispatchPause: BoardDispatchPauseDTO | null;
+    /** One per running card run with an action; `null` or absent when the runs were not read. */
+    liveActivity?: CardLiveActivityDTO[] | null;
 };
 
 export type CardBranchChangedFileDTO = BranchChangedFile & { url: string };
@@ -202,9 +213,9 @@ export type BoardBacklogSyncDTO = {
     indexSha: string;
     ref: string;
     syncedAt: string;
-    /** Specs found in the index on the last sync, ready or not. */
+    /** Specs found in the backlog on the last sync, ready or not. */
     specCount: number;
-    /** Files of the index that did not become a card, at most 200. */
+    /** Backlog files that did not become a card, at most 200. */
     skipped: CardSyncSkipDTO[];
     skippedTotal: number;
     /** Specs that look delivered and not archived, at most 50; `[]` on a sync older than this list. */
