@@ -120,7 +120,7 @@ function VerificationOutput({
             <CollapsibleContent className="w-full min-w-0">
                 <section
                     aria-label={copy.outputLabel}
-                    className="max-h-72 w-full overflow-auto rounded-md border border-border bg-muted p-3 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="max-h-72 w-full overflow-auto rounded-md border border-border bg-muted p-3 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
                     // biome-ignore lint/a11y/noNoninteractiveTabindex: the log scrolls on its own, and only a focused region scrolls by keyboard
                     tabIndex={0}
                 >
