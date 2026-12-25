@@ -27,6 +27,7 @@ import {
 } from "@/(shared)/repositories/run.repository";
 import { runnerRepository } from "@/(shared)/repositories/runner.repository";
 import { userRepository } from "@/(shared)/repositories/user.repository";
+import { sendChatNotices } from "./chat-webhook/chat-notices";
 import { emitNotificationQuietly } from "./notifications";
 import { type PushReplyOffer, pushNotifications } from "./push-notifications";
 import { acceptsPush } from "./push-preferences";
@@ -66,15 +67,16 @@ const reachesBoard = (member: BoardMemberRecord): boolean =>
     member.userId !== null &&
     !(member.githubRole !== null && member.effectiveRole === null);
 
-async function resolveAudience(board: NotifiedBoard): Promise<Audience | null> {
-    const named =
-        board.name === undefined
-            ? await boardRepository.findById(board.id)
-            : { ...board, name: board.name };
-    if (named === null) {
-        return null;
-    }
-    const members = await boardMemberRepository.listByBoard(board.id);
+async function resolveNamedBoard(
+    board: NotifiedBoard
+): Promise<Audience["board"] | null> {
+    return board.name === undefined
+        ? await boardRepository.findById(board.id)
+        : { ...board, name: board.name };
+}
+
+async function resolveAudience(named: Audience["board"]): Promise<Audience> {
+    const members = await boardMemberRepository.listByBoard(named.id);
     const reached = members.filter(reachesBoard);
     const recipients = await userRepository.findManyByIds(
         reached.map((member) => member.userId as string)
@@ -123,9 +125,9 @@ function paramsFor(
 }
 
 /**
- * Notifies every member of the board whose preferences accept each type. The members and
- * their preferences are read once for all the drafts. Answers how many notifications it
- * tried to write.
+ * Notifies every member of the board whose preferences accept each type, and the board's
+ * chat channel once per draft. The members and their preferences are read once for all the
+ * drafts. Answers how many member notifications it tried to write.
  */
 export async function emitBoardNotifications(
     board: NotifiedBoard,
@@ -135,10 +137,18 @@ export async function emitBoardNotifications(
     if (drafts.length === 0) {
         return 0;
     }
-    const audience = await resolveAudience(board);
-    if (audience === null) {
+    const named = await resolveNamedBoard(board);
+    if (named === null) {
         return 0;
     }
+    const notices = drafts.map((draft) => ({
+        type: draft.type,
+        dedupeKey: draft.dedupeKey,
+        params: paramsFor(named, draft),
+    }));
+    // Scheduled before the members are read: the channel hears even when that read fails.
+    schedulePush(() => sendChatNotices(named.id, notices, now));
+    const audience = await resolveAudience(named);
     const preferences = new Map(
         audience.recipients.map((profile) => [
             profile.id,

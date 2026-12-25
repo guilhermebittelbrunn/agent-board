@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
     cardIdFor,
     cardMapper,
+    deliveryRevertDocument,
     pullRequestDocument,
     toCardDTO,
 } from "@/(shared)/mappers/card.mapper";
@@ -99,6 +100,22 @@ describe("cardMapper", () => {
             cycleId: null,
             movedAt: null,
             movedByUserId: null,
+        });
+    });
+
+    it("reads the spec reader version, keeping it out of the DTO", () => {
+        const old = cardMapper.toDTO({ id: "b__x", boardId: "b" });
+        const card = cardMapper.toDTO({
+            id: "b__x",
+            boardId: "b",
+            specReadVersion: 1,
+        });
+
+        expect(old.specReadVersion).toBeNull();
+        expect(card.specReadVersion).toBe(1);
+        expect(toCardDTO(card)).not.toHaveProperty("specReadVersion");
+        expect(cardMapper.toPersistence({ specReadVersion: 1 })).toEqual({
+            specReadVersion: 1,
         });
     });
 
@@ -364,6 +381,7 @@ describe("cardMapper", () => {
             startedAt: AT,
             notBefore: null,
             waitsForUsageLimit: false,
+            acceptsMessages: false,
         });
         expect(
             cardMapper.toDTO({
@@ -415,6 +433,45 @@ describe("cardMapper", () => {
         const card = cardMapper.toDTO({ id: "b__x", movedByUserId: "p1" });
 
         expect(toCardDTO(card)).not.toHaveProperty("movedByUserId");
+    });
+});
+
+describe("cardMapper last run failure fields", () => {
+    const lastRun = { id: "r1", stageKey: "develop", status: "finished" };
+    const read = (extra: Record<string, unknown>) =>
+        cardMapper.toDTO({ id: "b__x", lastRun: { ...lastRun, ...extra } })
+            .lastRun;
+
+    it("tells a document that never kept the fields from a run that never started", () => {
+        expect(read({})).toMatchObject({ cliError: null });
+        expect(read({})?.executor).toBeUndefined();
+        expect(read({})?.triggeredBy).toBeUndefined();
+        expect(read({ executor: null, triggeredBy: null })).toMatchObject({
+            executor: null,
+            triggeredBy: null,
+        });
+    });
+
+    it("reads the kept fields and drops values of the wrong shape", () => {
+        const triggeredBy = { userId: "u1", login: "octo" };
+        expect(
+            read({
+                cliError: "server_error",
+                executor: "local",
+                triggeredBy,
+            })
+        ).toMatchObject({
+            cliError: "server_error",
+            executor: "local",
+            triggeredBy,
+        });
+        expect(
+            read({ cliError: 500, executor: "mainframe", triggeredBy: "octo" })
+        ).toMatchObject({
+            cliError: null,
+            executor: null,
+            triggeredBy: null,
+        });
     });
 });
 
@@ -834,6 +891,28 @@ describe("cardMapper pull request", () => {
         expect(dto.pullRequestSyncedAt).toBe(AT);
         expect(dto).not.toHaveProperty("pullRequestCheckedAt");
         expect(JSON.stringify(dto)).not.toContain("PR_secret_node");
+    });
+
+    it("round trips the revert and keeps the requester id and node id in the API", () => {
+        const absent = cardMapper.toDTO({ id: "b__x" });
+        const written = deliveryRevertDocument({
+            deliveryNumber: 12,
+            requestedBy: { userId: "p-secret", login: "ana" },
+            requestedAt: AT,
+            reason: null,
+            error: { code: "DELIVERY_REVERT_REJECTED", at: AT },
+            pullRequest: null,
+        });
+        const card = cardMapper.toDTO({ id: "b__x", deliveryRevert: written });
+
+        expect(absent.deliveryRevert).toBeNull();
+        expect(written.requestedAt).toBeInstanceOf(Date);
+        expect(card.deliveryRevert?.requestedAt).toBe(AT);
+        expect(card.deliveryRevert?.error?.at).toBe(AT);
+        expect(toCardDTO(card).deliveryRevert?.requestedBy).toEqual({
+            login: "ana",
+        });
+        expect(JSON.stringify(toCardDTO(card))).not.toContain("p-secret");
     });
 
     it("falls back to unknown for a mergeability the contract does not know", () => {

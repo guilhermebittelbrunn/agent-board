@@ -267,6 +267,40 @@ describe("BoardSettingsClient", () => {
         ).toBeNull();
     });
 
+    it.each(["maintainer", "operator", "viewer"])(
+        "keeps Discord out of the menu and of ?section=chat for a %s",
+        (role) => {
+            access.effectiveRole = role;
+            nav.query = "section=chat";
+            render(<BoardSettingsClient />);
+
+            const menu = screen.getByRole("navigation", {
+                name: settingsCopy.menu.label,
+            });
+            expect(
+                within(menu).queryByRole("button", {
+                    name: settingsCopy.menu.chat,
+                })
+            ).toBeNull();
+            expect(
+                screen.queryByRole("region", {
+                    name: settingsCopy.chatWebhook.title,
+                })
+            ).toBeNull();
+        }
+    );
+
+    it("lists Discord in the menu for the owner", () => {
+        render(<BoardSettingsClient />);
+
+        const menu = screen.getByRole("navigation", {
+            name: settingsCopy.menu.label,
+        });
+        expect(
+            within(menu).getByRole("button", { name: settingsCopy.menu.chat })
+        ).toBeTruthy();
+    });
+
     it("disables the column color selects for who cannot configure the board", () => {
         access.effectiveRole = "operator";
         nav.query = "section=stages";

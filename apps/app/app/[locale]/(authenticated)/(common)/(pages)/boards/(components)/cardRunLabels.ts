@@ -1,4 +1,7 @@
-import { RUN_SESSION_RETENTION_DAYS } from "@repo/kanban-contract";
+import {
+    describeFailure,
+    RUN_SESSION_RETENTION_DAYS,
+} from "@repo/kanban-contract";
 import type { CardRunDTO, RunSessionDTO } from "@repo/sdk/src/types";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 
@@ -8,7 +11,7 @@ const MS_PER_SECOND = 1000;
 const SECONDS_PER_MINUTE = 60;
 const SECONDS_PER_HOUR = 3600;
 const DAY_MS = 86_400_000;
-const RETENTION_MS = RUN_SESSION_RETENTION_DAYS * DAY_MS;
+export const RUN_SESSION_RETENTION_MS = RUN_SESSION_RETENTION_DAYS * DAY_MS;
 
 export function formatRunDuration(ms: number, copy: RunsCopy): string {
     const total = Math.floor(ms / MS_PER_SECOND);
@@ -28,23 +31,25 @@ export function formatRunDuration(ms: number, copy: RunsCopy): string {
     });
 }
 
-/** Live runs read by their status; a closed one reads by why it ended, or by its outcome when the agent closed it. */
+/** Live runs read by their status; a failed one reads by its cause, any other by how it closed. */
 export function runOutcomeLabel(
-    run: Pick<CardRunDTO, "status" | "outcome" | "endReason">,
+    run: Pick<CardRunDTO, "status" | "outcome" | "endReason"> & {
+        cliError?: string | null;
+    },
     copy: RunsCopy
 ): string {
     if (run.status === "queued" || run.status === "running") {
         return copy.status[run.status];
     }
-    if (run.endReason !== null && run.endReason !== "agent") {
-        return copy.endReason[run.endReason];
+    if (
+        run.outcome === "failed" ||
+        (run.endReason !== null && run.endReason !== "agent")
+    ) {
+        return copy.endReason[describeFailure(run).cause];
     }
-    if (run.outcome !== null) {
-        return copy.outcome[run.outcome];
-    }
-    return run.endReason === null
+    return run.outcome === null
         ? copy.endReason.agent
-        : copy.endReason[run.endReason];
+        : copy.outcome[run.outcome];
 }
 
 export function runRunnerLabel(
@@ -104,7 +109,7 @@ export function runSessionEmptyReason(
     if (
         session?.recorded === false &&
         run.finishedAt !== null &&
-        now - Date.parse(run.finishedAt) > RETENTION_MS
+        now - Date.parse(run.finishedAt) > RUN_SESSION_RETENTION_MS
     ) {
         return "expired";
     }

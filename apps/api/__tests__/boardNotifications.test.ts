@@ -10,9 +10,11 @@ const {
     findRunMock,
     listRunnersMock,
     pushNotificationsMock,
+    sendChatNoticesMock,
     findEventMock,
 } = vi.hoisted(() => ({
     findEventMock: vi.fn(),
+    sendChatNoticesMock: vi.fn(),
     findBoardMock: vi.fn(),
     listMembersMock: vi.fn(),
     findUsersMock: vi.fn(),
@@ -50,6 +52,9 @@ vi.mock("@/(shared)/repositories/discovery.repository", () => ({
 }));
 vi.mock("@/(shared)/repositories/notification.repository", () => ({
     notificationRepository: { emitOnce: emitOnceMock },
+}));
+vi.mock("@/(shared)/lib/chat-webhook/chat-notices", () => ({
+    sendChatNotices: (...args: unknown[]) => sendChatNoticesMock(...args),
 }));
 vi.mock("@/(shared)/lib/push-notifications", () => ({
     pushNotifications: (...args: unknown[]) => pushNotificationsMock(...args),
@@ -132,6 +137,50 @@ const pushedRecipients = () =>
     );
 
 describe("emitBoardNotifications", () => {
+    it("entrega o lote ao canal do board uma vez, com os parâmetros de cada aviso", async () => {
+        const now = new Date("2026-12-01T10:00:00.000Z");
+
+        await emitBoardNotifications(
+            BOARD,
+            [
+                { type: "stage_failed", dedupeKey: "r1", card: CARD },
+                { type: "card_moved", dedupeKey: "r1", card: CARD },
+            ],
+            now
+        );
+
+        expect(sendChatNoticesMock).toHaveBeenCalledTimes(1);
+        expect(sendChatNoticesMock).toHaveBeenCalledWith(
+            "b1",
+            [
+                expect.objectContaining({
+                    type: "stage_failed",
+                    dedupeKey: "r1",
+                    params: expect.objectContaining({
+                        boardName: "agent-board",
+                        cardTitle: "Login pelo GitHub",
+                    }),
+                }),
+                expect.objectContaining({ type: "card_moved" }),
+            ],
+            now
+        );
+    });
+
+    it("avisa o canal mesmo sem membro nenhum ou quando a leitura deles falha", async () => {
+        const draft = {
+            type: "stage_failed",
+            dedupeKey: "r1",
+            card: CARD,
+        } as const;
+        listMembersMock.mockResolvedValueOnce([]);
+        await emitBoardNotifications(BOARD, [draft]);
+        listMembersMock.mockRejectedValueOnce(new Error("firestore down"));
+        await expect(emitBoardNotifications(BOARD, [draft])).rejects.toThrow();
+
+        expect(sendChatNoticesMock).toHaveBeenCalledTimes(2);
+    });
+
     it("notifica os membros que alcançam o board e aceitam o tipo, com o nome do board e a coluna", async () => {
         listMembersMock.mockResolvedValue([
             member("u1"),

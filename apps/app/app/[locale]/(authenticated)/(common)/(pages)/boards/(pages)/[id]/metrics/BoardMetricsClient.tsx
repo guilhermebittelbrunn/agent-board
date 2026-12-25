@@ -12,9 +12,12 @@ import {
 import { getDictionary } from "@repo/internationalization/client";
 import {
     DEFAULT_FLOW_METRICS_PERIOD,
+    DEFAULT_STALLED_DAYS,
     type FlowMetricsPeriod,
     findPullRequestStage,
     isFlowMetricsPeriod,
+    isStalledDays,
+    type StalledDays,
 } from "@repo/kanban-contract";
 import type { BoardFlowMetricsDTO, BoardViewDTO } from "@repo/sdk/src/types";
 import FormattedError from "@repo/shared/utils/helpers/formattedError";
@@ -38,8 +41,13 @@ import { FlowMetricsPeriodToggle } from "../../../(components)/FlowMetricsPeriod
 import { FlowMetricsSummary } from "../../../(components)/FlowMetricsSummary";
 import { FlowMetricsTables } from "../../../(components)/FlowMetricsTables";
 import { isFlowMetricsEmpty } from "../../../(components)/flowMetricsRows";
+import { StalledCards } from "../../../(components)/StalledCards";
+import { withSearchParam } from "../../../(components)/withSearchParam";
 import { useFindBoardById } from "../../../(hooks)/useFindBoardById";
 import { useFindBoardFlowMetrics } from "../../../(hooks)/useFindBoardFlowMetrics";
+
+const PERIOD_PARAM = "period";
+const STALLED_PARAM = "stalled";
 
 function formatDay(day: string, locale: string): string {
     return new Intl.DateTimeFormat(locale, {
@@ -52,9 +60,13 @@ function formatDay(day: string, locale: string): string {
 function MetricsBody({
     board,
     metrics,
+    stalledDays,
+    onStalledDaysChange,
 }: {
     board: BoardViewDTO;
     metrics: BoardFlowMetricsDTO;
+    stalledDays: StalledDays;
+    onStalledDaysChange: (days: StalledDays) => void;
 }) {
     const formatTime = useFormatDisplayTime();
     const { dictionary, locale } = getDictionary();
@@ -86,6 +98,13 @@ function MetricsBody({
                     findPullRequestStage(board.config)?.key ?? null
                 }
             />
+            <StalledCards
+                boardId={board.id}
+                boardsDictionary={boardsDictionary}
+                config={board.config}
+                days={stalledDays}
+                onDaysChange={onStalledDaysChange}
+            />
             <FlowDeliveries
                 boardId={board.id}
                 boardsDictionary={boardsDictionary}
@@ -114,10 +133,25 @@ export function BoardMetricsClient() {
     const router = useRouter();
     const pathname = usePathname();
     const searchParams = useSearchParams();
-    const requestedPeriod = Number(searchParams.get("period"));
+    const requestedPeriod = Number(searchParams.get(PERIOD_PARAM));
     const period: FlowMetricsPeriod = isFlowMetricsPeriod(requestedPeriod)
         ? requestedPeriod
         : DEFAULT_FLOW_METRICS_PERIOD;
+    const requestedDays = Number(searchParams.get(STALLED_PARAM));
+    const stalledDays = isStalledDays(requestedDays)
+        ? requestedDays
+        : DEFAULT_STALLED_DAYS;
+    const changeStalledDays = (next: StalledDays) =>
+        window.history.replaceState(
+            null,
+            "",
+            withSearchParam(
+                pathname,
+                searchParams,
+                STALLED_PARAM,
+                next === DEFAULT_STALLED_DAYS ? null : String(next)
+            )
+        );
     const timeZone = useDisplayTimeZone() ?? FALLBACK_DISPLAY_TIME_ZONE;
     const {
         data: board,
@@ -160,7 +194,12 @@ export function BoardMetricsClient() {
                                 boardsDictionary={boardsDictionary}
                                 onChange={(next) =>
                                     router.replace(
-                                        `${pathname}?period=${next}`,
+                                        withSearchParam(
+                                            pathname,
+                                            searchParams,
+                                            PERIOD_PARAM,
+                                            String(next)
+                                        ),
                                         { scroll: false }
                                     )
                                 }
@@ -179,7 +218,12 @@ export function BoardMetricsClient() {
             loading={isLoading}
         >
             {board && metrics ? (
-                <MetricsBody board={board} metrics={metrics} />
+                <MetricsBody
+                    board={board}
+                    metrics={metrics}
+                    onStalledDaysChange={changeStalledDays}
+                    stalledDays={stalledDays}
+                />
             ) : null}
         </Container>
     );

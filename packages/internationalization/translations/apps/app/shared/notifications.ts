@@ -96,6 +96,10 @@ export const notificationsTranslations = {
             title: "Nova notificação",
             body: "Há uma atualização em um dos seus boards.",
         },
+        chatTest: {
+            title: "Teste do board",
+            body: "Os avisos marcados na Configuração do board {boardName} chegam neste canal.",
+        },
         reply: {
             body: "{cardTitle} pergunta: {question} Recomendação: {optionLabel}.",
             action: "Aceitar recomendação",

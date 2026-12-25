@@ -1,11 +1,16 @@
 import { type BoardConfig, parseBoardConfig } from "@repo/kanban-contract";
 import { describe, expect, it } from "vitest";
-import { type BacklogSpec, planBacklogSync } from "@/(shared)/lib/card-sync";
+import {
+    type BacklogSpec,
+    SPEC_READ_VERSION,
+} from "@/(shared)/lib/backlog-read";
+import { planBacklogSync } from "@/(shared)/lib/card-sync";
 import { SAMPLE_BOARD_CONFIGS } from "@/(shared)/lib/github/github-sample-repositories";
 import { type CardRecord, cardMapper } from "@/(shared)/mappers/card.mapper";
 
 const BOARD_ID = "agent-board-demo--sample-app";
 const NOW = new Date("2026-11-26T12:00:00.000Z");
+const DELIVERY_NUMBER = 12;
 const config = parseBoardConfig(SAMPLE_BOARD_CONFIGS.valid).data as BoardConfig;
 
 const spec = (
@@ -20,6 +25,7 @@ const spec = (
     dependsOn: [],
     contendsOn: [],
     frontmatterError: null,
+    readVersion: SPEC_READ_VERSION,
     ...overrides,
 });
 
@@ -63,6 +69,7 @@ const card = (
         createdAt: "2026-11-25T10:00:00.000Z",
         updatedAt: "2026-11-25T10:00:00.000Z",
         deletedAt: null,
+        specReadVersion: SPEC_READ_VERSION,
         ...overrides,
     });
 
@@ -235,6 +242,31 @@ describe("planBacklogSync", () => {
                 }),
             }),
         ]);
+    });
+
+    it("stamps the reader version on a card that lacks it, sha unchanged", () => {
+        const result = plan(
+            [card("a", { specReadVersion: null })],
+            [spec("a")]
+        );
+
+        expect(result.writes).toEqual([
+            expect.objectContaining({
+                kind: "update",
+                patch: expect.objectContaining({
+                    specReadVersion: SPEC_READ_VERSION,
+                }),
+            }),
+        ]);
+    });
+
+    it("does not raise the version of a spec that came from the card", () => {
+        const result = plan(
+            [card("a", { specReadVersion: null })],
+            [spec("a", { readVersion: null })]
+        );
+
+        expect(result.writes).toEqual([]);
     });
 
     it("updates the status and readiness without touching the order", () => {
@@ -772,6 +804,33 @@ describe("planBacklogSync with a delivered spec", () => {
                 )
             ).toBe(false);
         }
+    });
+
+    it("keeps a reverted card in Done when its spec returns to the backlog", () => {
+        const at = "2026-11-25T10:00:00.000Z";
+        const pullRequest = (number: number) => ({
+            number,
+            state: "merged",
+            openedAt: at,
+        });
+        const reverted = card("a", {
+            lane: "done",
+            doneBySync: true,
+            pullRequest: pullRequest(DELIVERY_NUMBER),
+            deliveryRevert: {
+                deliveryNumber: DELIVERY_NUMBER,
+                requestedAt: at,
+                pullRequest: pullRequest(DELIVERY_NUMBER + 1),
+            },
+        });
+
+        const result = plan([reverted], [spec("a")]);
+
+        expect(
+            result.writes.some(
+                (write) => write.kind !== "create" && "lane" in write.patch
+            )
+        ).toBe(false);
     });
 
     it("keeps an orphan in Done", () => {

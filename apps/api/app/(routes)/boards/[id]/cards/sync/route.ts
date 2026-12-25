@@ -1,12 +1,12 @@
 import { backlogSuspects } from "@repo/kanban-contract";
 import type { CardSyncResultDTO } from "@repo/sdk/src/types";
-import { presentCards } from "@/(shared)/lib/card-artifact-image";
-import { sortCards } from "@/(shared)/lib/card-order";
 import {
     BACKLOG_SYNC_MAX_FILES,
-    planBacklogSync,
     readBacklog,
-} from "@/(shared)/lib/card-sync";
+} from "@/(shared)/lib/backlog-read";
+import { presentCards } from "@/(shared)/lib/card-artifact-image";
+import { sortCards } from "@/(shared)/lib/card-order";
+import { planBacklogSync } from "@/(shared)/lib/card-sync";
 import { getGithubClient } from "@/(shared)/lib/github/github-client";
 import { githubAppNotConfiguredResponse } from "@/(shared)/lib/github/github-errors";
 import { boardRepository } from "@/(shared)/repositories/board.repository";
@@ -18,13 +18,16 @@ export const POST = requireBoardApi("prioritize", async (_req, ctx) => {
     if (!client) {
         return githubAppNotConfiguredResponse();
     }
-    const read = await readBacklog(client, ctx.board);
+    const known = await cardRepository.listByBoard(ctx.board.id);
+    const read = await readBacklog(client, ctx.board, known);
     if (!read.ok) {
         return read.response;
     }
 
-    const now = new Date();
+    // Reading GitHub takes seconds, and a card created meanwhile would be overwritten by the
+    // plan of a list that does not have it.
     const existing = await cardRepository.listByBoard(ctx.board.id);
+    const now = new Date();
     const plan = planBacklogSync({
         boardId: ctx.board.id,
         existing,
