@@ -379,6 +379,7 @@ describe("CardEventItem comment pictures", () => {
         type: "comment",
         markdown: "",
         editedAt: null,
+        delivery: null,
         attachments: [
             {
                 id: "f1",

@@ -144,6 +144,7 @@ describe("GET /cron/cycle-schedules", () => {
                     activeRunCount: null,
                     pullRequestCheckedAt: null,
                     clockMovedAt: null,
+                    releaseQueue: null,
                 },
             ])
         );

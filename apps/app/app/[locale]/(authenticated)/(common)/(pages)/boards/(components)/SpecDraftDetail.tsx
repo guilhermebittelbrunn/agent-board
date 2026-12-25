@@ -299,52 +299,52 @@ export function SpecDraftDetail({
                                 />
                             ) : (
                                 <DraftSpecPanel
-                                actions={
-                                    canDecide || canRevise ? (
-                                        <div className="@container">
-                                            <div className="flex @md:flex-row flex-col @md:items-start gap-2">
-                                                {canDecide ? (
-                                                    <div className="min-w-0 @md:flex-1">
-                                                        <ApproveSpecButton
-                                                            boardsDictionary={
-                                                                boardsDictionary
-                                                            }
-                                                            card={card}
-                                                            isPending={
-                                                                approveSpecMutation.isPending
-                                                            }
-                                                            onApprove={(
-                                                                target
-                                                            ) =>
-                                                                approveSpecMutation.mutate(
+                                    actions={
+                                        canDecide || canRevise ? (
+                                            <div className="@container">
+                                                <div className="flex @md:flex-row flex-col @md:items-start gap-2">
+                                                    {canDecide ? (
+                                                        <div className="min-w-0 @md:flex-1">
+                                                            <ApproveSpecButton
+                                                                boardsDictionary={
+                                                                    boardsDictionary
+                                                                }
+                                                                card={card}
+                                                                isPending={
+                                                                    approveSpecMutation.isPending
+                                                                }
+                                                                onApprove={(
                                                                     target
+                                                                ) =>
+                                                                    approveSpecMutation.mutate(
+                                                                        target
+                                                                    )
+                                                                }
+                                                            />
+                                                        </div>
+                                                    ) : null}
+                                                    {canRevise ? (
+                                                        <Button
+                                                            onClick={() =>
+                                                                onRunCommand(
+                                                                    card,
+                                                                    "revise"
                                                                 )
                                                             }
-                                                        />
-                                                    </div>
-                                                ) : null}
-                                                {canRevise ? (
-                                                    <Button
-                                                        onClick={() =>
-                                                            onRunCommand(
-                                                                card,
-                                                                "revise"
-                                                            )
-                                                        }
-                                                        type="button"
-                                                        variant="outline"
-                                                    >
-                                                        {detailCopy.revise}
-                                                    </Button>
-                                                ) : null}
+                                                            type="button"
+                                                            variant="outline"
+                                                        >
+                                                            {detailCopy.revise}
+                                                        </Button>
+                                                    ) : null}
+                                                </div>
                                             </div>
-                                        </div>
-                                    ) : null
-                                }
-                                board={board}
-                                boardsDictionary={boardsDictionary}
-                                card={card}
-                            />
+                                        ) : null
+                                    }
+                                    board={board}
+                                    boardsDictionary={boardsDictionary}
+                                    card={card}
+                                />
                             )
                         }
                     />
