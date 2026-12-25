@@ -182,6 +182,8 @@ describe("superviseAgent on an error of the CLI", () => {
                 "-e",
                 `process.stdout.write(JSON.stringify({ type: "result", subtype: "error_during_execution", is_error: true }) + "\\n"); setInterval(() => {}, 1000);`,
             ],
+            prompt: "/analyze",
+            inbox: createLiveInbox(),
             cwd: os.tmpdir(),
             env: { PATH: process.env.PATH },
             maxTurns: MAX_TURNS,
