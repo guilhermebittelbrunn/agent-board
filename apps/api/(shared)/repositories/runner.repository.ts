@@ -59,8 +59,8 @@ export type ClaimRefusal = "RUNNER_TOKEN_INVALID" | "RUNNER_REVOKED";
 
 export type ClaimResult =
     | { run: RunRecord; token: string }
-    | { refused: ClaimRefusal }
-    | null;
+    | { run: null; userId: string }
+    | { refused: ClaimRefusal };
 
 /** The runner a token names, and how to check its secret against the stored hash. */
 export type ClaimCredential = {
@@ -426,7 +426,7 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
                         now,
                         extra: reported,
                     });
-                    return null;
+                    return { run: null, userId: stored.userId };
                 }
                 const candidates = await transaction.get(
                     this.waitingRunsQuery(stored.userId)
@@ -442,7 +442,7 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
                         now,
                         extra: reported,
                     });
-                    return null;
+                    return { run: null, userId: stored.userId };
                 }
                 const run = pickClaimable(
                     claimable,
@@ -455,7 +455,7 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
                         now,
                         extra: reported,
                     });
-                    return null;
+                    return { run: null, userId: stored.userId };
                 }
                 const cardRef = await this.cardOfRun(transaction, run);
                 const { token, tokenHash } = mint(run.id);

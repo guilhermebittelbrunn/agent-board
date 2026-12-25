@@ -29,6 +29,7 @@ const {
     findBoardMock,
     appendAgentEventMock,
     tickMock,
+    moveClocksMock,
 } = vi.hoisted(() => ({
     findWithTokenMock: vi.fn(),
     touchMock: vi.fn(),
@@ -39,6 +40,11 @@ const {
     findBoardMock: vi.fn(),
     appendAgentEventMock: vi.fn(),
     tickMock: vi.fn(),
+    moveClocksMock: vi.fn(),
+}));
+
+vi.mock("@/(shared)/lib/orchestrator/board-clock", () => ({
+    moveClocksAfterResponse: (...args: unknown[]) => moveClocksMock(...args),
 }));
 
 vi.mock("@/(shared)/repositories/repo-setup.repository", () => ({
@@ -136,6 +142,7 @@ beforeEach(() => {
         findBoardMock,
         appendAgentEventMock,
         tickMock,
+        moveClocksMock,
     ]) {
         mock.mockReset();
     }
@@ -271,7 +278,7 @@ const TOO_MANY_SLOTS = 5;
 
 describe("POST /runner/claim", () => {
     it("answers job: null when there is nothing to run or the runner is busy", async () => {
-        claimNextMock.mockResolvedValue(null);
+        claimNextMock.mockResolvedValue({ run: null, userId: "u1" });
 
         const response = await CLAIM(request());
 
@@ -279,7 +286,7 @@ describe("POST /runner/claim", () => {
     });
 
     it("leaves the token check to the claim transaction, without reading the runner before", async () => {
-        claimNextMock.mockResolvedValue(null);
+        claimNextMock.mockResolvedValue({ run: null, userId: "u1" });
 
         await CLAIM(request());
 
@@ -302,7 +309,7 @@ describe("POST /runner/claim", () => {
     });
 
     it("passes the version and kinds the runner reports; an empty body reads as a card-only runner", async () => {
-        claimNextMock.mockResolvedValue(null);
+        claimNextMock.mockResolvedValue({ run: null, userId: "u1" });
 
         await CLAIM(
             request({ version: "abc1234", kinds: ["card", "discovery"] })
@@ -324,7 +331,7 @@ describe("POST /runner/claim", () => {
     });
 
     it("passes the slots the runner reports and refuses a number outside 1 to 4", async () => {
-        claimNextMock.mockResolvedValue(null);
+        claimNextMock.mockResolvedValue({ run: null, userId: "u1" });
 
         await CLAIM(request({ slots: REPORTED_SLOTS }));
         expect(claimNextMock.mock.calls[0]?.[3]).toMatchObject({
@@ -336,7 +343,7 @@ describe("POST /runner/claim", () => {
     });
 
     it("passes the health report along, and treats a malformed one as absent instead of refusing the poll", async () => {
-        claimNextMock.mockResolvedValue(null);
+        claimNextMock.mockResolvedValue({ run: null, userId: "u1" });
         const health = {
             claude: { installed: true, version: "2.1.321" },
             login: {
@@ -929,5 +936,49 @@ describe("POST /runner/runs/[runId]/finish", () => {
 
         expect(response.status).toBe(HTTP_STATUS.FORBIDDEN);
         expect(appendAgentEventMock).not.toHaveBeenCalled();
+    });
+});
+
+describe("the board clock of a runner call", () => {
+    it("is moved for the owner of the runner, with and without a job", async () => {
+        claimNextMock.mockResolvedValue({ run: null, userId: "u-idle" });
+        await CLAIM(request());
+        claimNextMock.mockResolvedValue({
+            run: runFixture({
+                runnerId: "runnerA",
+                triggeredBy: { userId: "u-busy", login: "octo" },
+            }),
+            token: `kbr_run1_${RUN_SECRET}`,
+        });
+        await CLAIM(request());
+
+        expect(moveClocksMock.mock.calls).toEqual([["u-idle"], ["u-busy"]]);
+    });
+
+    it("is moved by an accepted heartbeat, even of an ended run", async () => {
+        recordTurnsMock.mockResolvedValue({
+            ok: true,
+            run: runFixture({ active: false, status: "stopped" }),
+        });
+
+        await HEARTBEAT(request({ turns: 1 }), runParams());
+
+        expect(moveClocksMock.mock.calls).toEqual([[runnerFixture().userId]]);
+    });
+
+    it("stays put on a refused call", async () => {
+        claimNextMock.mockResolvedValue({ refused: "RUNNER_REVOKED" });
+        recordTurnsMock.mockResolvedValue({
+            ok: false,
+            code: "RUNNER_RUN_MISMATCH",
+        });
+
+        await CLAIM(request({}, null));
+        await CLAIM(request({ kinds: ["deploy"] }));
+        await CLAIM(request());
+        await HEARTBEAT(request({ turns: -1 }), runParams());
+        await HEARTBEAT(request({ turns: 1 }), runParams());
+
+        expect(moveClocksMock).not.toHaveBeenCalled();
     });
 });

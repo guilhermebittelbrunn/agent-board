@@ -1,11 +1,14 @@
 import type { RunnerHeartbeatResult } from "@repo/kanban-contract";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
+import { moveClocksAfterResponse } from "@/(shared)/lib/orchestrator/board-clock";
 import { parseRequestJson } from "@/(shared)/lib/parse-request-json";
 import { requireRunnerApi } from "@/(shared)/lib/runner/runner-guard";
 import { runnerRepository } from "@/(shared)/repositories/runner.repository";
 import { parseRunnerHeartbeat } from "@/(shared)/validation/runner.schema";
 
 type RunRouteParams = { runId: string };
+
+export const maxDuration = 300;
 
 /**
  * The board never opens a connection to a runner: `active: false` here is how a stop on the
@@ -36,6 +39,7 @@ export const POST = requireRunnerApi<RunRouteParams>(async (req, ctx) => {
             { status: HTTP_STATUS.FORBIDDEN }
         );
     }
+    moveClocksAfterResponse(ctx.runner.userId);
     const data: RunnerHeartbeatResult = {
         active: checked.run.active,
         ...(typeof checked.sessionSeq === "number"

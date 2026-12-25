@@ -5,6 +5,7 @@ import {
     matchesRunToken,
     mintRunToken,
 } from "@/(shared)/lib/agent-contract/run-token";
+import { moveClocksAfterResponse } from "@/(shared)/lib/orchestrator/board-clock";
 import { parseRequestJson } from "@/(shared)/lib/parse-request-json";
 import {
     refuseToken,
@@ -19,6 +20,8 @@ import { discoveryRepository } from "@/(shared)/repositories/discovery.repositor
 import { repoSetupRepository } from "@/(shared)/repositories/repo-setup.repository";
 import { runnerRepository } from "@/(shared)/repositories/runner.repository";
 import { parseRunnerClaim } from "@/(shared)/validation/run.schema";
+
+export const maxDuration = 300;
 
 /**
  * The runner's poll: hands over the next run its owner triggered, of a kind the runner says it
@@ -43,12 +46,15 @@ export const POST = requireRunnerToken(async (req, ctx) => {
         ctx.now,
         report.value
     );
-    if (claimed === null) {
-        const data: RunnerClaimResult = { job: null };
-        return Response.json({ data });
-    }
     if ("refused" in claimed) {
         return refuseToken(claimed.refused);
+    }
+    moveClocksAfterResponse(
+        claimed.run === null ? claimed.userId : claimed.run.triggeredBy.userId
+    );
+    if (claimed.run === null) {
+        const data: RunnerClaimResult = { job: null };
+        return Response.json({ data });
     }
     if (claimed.run.kind === "setup") {
         const setup =
