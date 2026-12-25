@@ -18,7 +18,9 @@ export function UnpushedWorkNotice({
 
     return (
         <div className="flex flex-col gap-1 rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-sm">
-            <h3 className="font-medium">{copy.title}</h3>
+            <h3 className="font-medium">
+                {work.state === "unchecked" ? copy.uncheckedTitle : copy.title}
+            </h3>
             {work.state === "unchecked" ? <p>{copy.unchecked}</p> : null}
             {commits > 0 ? (
                 <p>

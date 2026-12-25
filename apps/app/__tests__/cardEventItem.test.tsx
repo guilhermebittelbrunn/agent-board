@@ -290,7 +290,10 @@ describe("CardEventItem unpushed work", () => {
     it("says the check could not answer, with no list", () => {
         draw(withWork({ state: "unchecked" }));
 
-        expect(screen.getByText(TITLE)).toBeTruthy();
+        expect(
+            screen.getByText("Envio do trabalho não conferido")
+        ).toBeTruthy();
+        expect(screen.queryByText(TITLE)).toBeNull();
         expect(screen.queryByText("Arquivos sem commit:")).toBeNull();
     });
 
