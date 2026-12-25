@@ -119,7 +119,6 @@ export function startNote(
     return `Runner ${runnerLabel(runner)} ${verb} \`${job.command} ${job.slug}\` na branch \`${job.branch}\`${where}.${secretScanNote(secretScan)}`;
 }
 
-/** The card is read by every board member: paths go there without this machine's user folder. */
 const MS_PER_SECOND = 1000;
 const SECONDS_PER_MINUTE = 60;
 
@@ -130,6 +129,7 @@ export function formatElapsed(ms: number): string {
         : `${Math.floor(seconds / SECONDS_PER_MINUTE)} min ${seconds % SECONDS_PER_MINUTE} s`;
 }
 
+/** The card is read by every board member: paths go there without this machine's user folder. */
 export function redactHome(text: string, home = os.homedir()): string {
     return home === "" ? text : text.replaceAll(home, "~");
 }
