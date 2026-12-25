@@ -501,3 +501,32 @@ describe("completeStageInputSchema result", () => {
         expect(parse({ label: "Ok", tone: "great" }).success).toBe(false);
     });
 });
+
+describe("completeStageInputSchema cliError", () => {
+    const LONG_CODE_LENGTH = 65;
+    const base = {
+        cardId: "b1__a",
+        stage: "analyze",
+        outcome: "failed",
+        summary: "ok",
+        runnerExit: "error",
+    };
+
+    it("keeps a short identifier and drops anything else without refusing the stage", () => {
+        expect(
+            completeStageInputSchema.parse({
+                ...base,
+                cliError: "server_error",
+            }).cliError
+        ).toBe("server_error");
+        const tooLong = "a".repeat(LONG_CODE_LENGTH);
+        for (const cliError of ["API Error: 500", "", tooLong, { code: 1 }]) {
+            const parsed = completeStageInputSchema.parse({
+                ...base,
+                cliError,
+            });
+            expect(parsed.cliError).toBeUndefined();
+            expect(parsed.runnerExit).toBe("error");
+        }
+    });
+});

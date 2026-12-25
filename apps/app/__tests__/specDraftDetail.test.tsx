@@ -12,6 +12,9 @@ const { specMock, eventsMock } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/shared/lib/client", () => ({ apiClient: {} }));
+vi.mock("@/shared/hooks/useMyAccount", () => ({
+    useMyAccount: () => ({ data: { id: "u2" } }),
+}));
 vi.mock("@repo/design-system/hooks/useAlert", () => ({
     default: () => ({ successAlert: vi.fn(), errorAlert: vi.fn() }),
 }));
@@ -232,5 +235,76 @@ describe("SpecDraftDetail", () => {
         expect(
             screen.getByText("em Rascunhos · 2ª rodada de perguntas")
         ).toBeTruthy();
+    });
+});
+
+const pendingSplit: NonNullable<CardDTO["split"]> = {
+    runId: "run-1",
+    decidedAt: null,
+    decidedBy: null,
+    parts: ["Convite", "Papéis"].map((title, index) => ({
+        slug: `part-${index}`,
+        title,
+        summary: `Resumo ${title}`,
+        request: `Pedido ${title}`,
+        dependsOn: [],
+        status: "pending",
+        draftSlug: null,
+    })),
+};
+
+describe("SpecDraftDetail with a proposed split", () => {
+    it("shows the parts in place of the draft file, with no way to approve", () => {
+        draw("operator", draft({ split: pendingSplit }));
+
+        expect(screen.getByText("Divisão proposta")).toBeTruthy();
+        expect(screen.getByText("Divisão do pedido")).toBeTruthy();
+        expect(screen.queryByText("Aviso no Slack")).toBeNull();
+        expect(screen.queryByRole("button", { name: APPROVE })).toBeNull();
+        expect(screen.getByRole("button", { name: DISCARD })).toBeTruthy();
+        expect(
+            screen.getByRole("button", { name: "Criar 2 rascunhos" })
+        ).toBeTruthy();
+    });
+
+    it("lets a viewer read the parts without choosing or creating", () => {
+        draw("viewer", draft({ split: pendingSplit }));
+
+        expect(screen.getByText("Convite")).toBeTruthy();
+        expect(screen.queryByRole("checkbox")).toBeNull();
+        expect(
+            screen.queryByRole("button", { name: "Criar 2 rascunhos" })
+        ).toBeNull();
+    });
+});
+
+describe("SpecDraftDetail failure", () => {
+    it("tells whoever did not trigger the draft that the fix is on someone else's runner", () => {
+        draw(
+            "operator",
+            draft({
+                state: "failed",
+                lastRun: {
+                    id: "run-1",
+                    stageKey: "spec",
+                    status: "finished",
+                    outcome: "failed",
+                    endReason: "no_runner",
+                    stoppedByLogin: null,
+                    finishedAt: "2026-11-27T09:00:00.000Z",
+                    executor: "local",
+                    triggeredBy: { userId: "u1", login: "ana" },
+                },
+            })
+        );
+
+        expect(
+            screen.getByText(
+                boardsDictionary.board.card.runReason.ownedByOther.replace(
+                    "{login}",
+                    "ana"
+                )
+            )
+        ).not.toBeNull();
     });
 });

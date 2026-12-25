@@ -18,6 +18,11 @@ const { deleteObjects, listObjectPaths, putObject } = await import(
     "@/(shared)/lib/storage"
 );
 
+const { pendingUploadRepository } = await import(
+    "@/(shared)/repositories/pending-upload.repository"
+);
+const { sweepPendingUploads } = await import("@/(shared)/lib/upload-cleanup");
+
 const BOARD_ID = `emu-retention-${randomUUID()}`;
 const OTHER_BOARD_ID = `${BOARD_ID}-other`;
 const CUTOFF = new Date("2026-09-17T04:00:00.000Z");
@@ -148,5 +153,73 @@ describe("picture retention against the emulators", () => {
         const paths = await listObjectPaths(`boards/${BOARD_ID}/`);
         expect(paths).not.toContain(target);
         expect(paths).toContain(other);
+    });
+});
+
+describe("unlinked uploads against the emulators", () => {
+    const owner = `emu-owner-${randomUUID()}`;
+    const upload = async () => {
+        const id = randomUUID();
+        const path = `uploads/${owner}/${id}.png`;
+        await pendingUploadRepository.register({
+            path,
+            ownerId: owner,
+            boardId: BOARD_ID,
+            removeAfter: OLD,
+        });
+        await putObject(path, PNG, "image/png");
+        return { id, path };
+    };
+    const link = (id: string, cardId: string) =>
+        cardEventRepository.appendCommentWithAttachments(
+            {
+                id: cardId,
+                boardId: BOARD_ID,
+                stageKey: null,
+                lane: "tasks",
+            } as never,
+            { kind: "person", userId: owner, login: "octo" },
+            {
+                markdown: "",
+                attachments: [
+                    { id, name: "a.png", contentType: "image/png", size: 1 },
+                ],
+            }
+        );
+
+    afterAll(async () => {
+        await deleteObjects(await listObjectPaths(`uploads/${owner}/`));
+    });
+
+    it("deletes the unlinked object, keeps the linked one and finds it by id", async () => {
+        const card = await db()
+            .collection("card")
+            .add(cardDoc(BOARD_ID, "tasks", RECENT));
+        const linked = await upload();
+        const loose = await upload();
+        expect(await link(linked.id, card.id)).not.toBeNull();
+
+        await sweepPendingUploads(new Date());
+
+        const paths = await listObjectPaths(`uploads/${owner}/`);
+        expect(paths).toContain(linked.path);
+        expect(paths).not.toContain(loose.path);
+        expect(
+            await cardEventRepository.findAttachment(card.id, linked.id)
+        ).toMatchObject({ path: linked.path });
+    });
+
+    it("lets only one of two concurrent links of a file through", async () => {
+        const card = await db()
+            .collection("card")
+            .add(cardDoc(BOARD_ID, "tasks", RECENT));
+        const { id } = await upload();
+
+        const results = await Promise.all([
+            link(id, card.id),
+            link(id, card.id),
+        ]);
+
+        expect(results.filter((event) => event !== null)).toHaveLength(1);
     });
 });

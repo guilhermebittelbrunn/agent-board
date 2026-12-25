@@ -121,6 +121,7 @@ Contract and frontmatter: [README](README.md).
 | 10 | [\`legacy-sync\`](features/legacy-sync.md) | A deferred spec |
 | 11 | [\`offline-mode\`](features/offline-mode.md) | Offline mode |
 | 12 | [\`search-history\`](features/search-history.md) | Search history, after search |
+| 13 | [\`fork-cleanup\`](features/fork-cleanup.md) | A link left behind after delivery |
 
 ## Delivered
 
@@ -269,6 +270,17 @@ depends_on: [search-cards]
 Guarda as últimas buscas. Espera a busca por texto.
 `;
 
+const RELEASE_NOTES_SPEC = `---
+id: release-notes
+title: Notas de versão
+status: proposed
+---
+
+# Notas de versão
+
+Ainda fora da fila do índice.
+`;
+
 const SPECS_README = `# Specs
 
 Cada spec é um arquivo em \`features/\` com frontmatter \`id\`, \`title\` e \`status\`.
@@ -287,9 +299,10 @@ Entregue.
 
 /**
  * The backlog of `sample-app`: three ready specs (two change the same file), one still
- * proposed, one delivered, a README without frontmatter, a link to a file that does not
- * exist, two specs whose frontmatter does not open, two deferred ones and three that wait on
- * a dependency, so a sync exercises every outcome.
+ * proposed, one delivered (also linked by its old path), one the index does not list, a
+ * README without frontmatter, a link to a file that does not exist, two specs whose
+ * frontmatter does not open, two deferred ones and three that wait on a dependency, so a
+ * sync exercises every outcome.
  */
 export const SAMPLE_BACKLOG_FILES: Readonly<Record<string, string>> = {
     [SAMPLE_BACKLOG_INDEX_PATH]: SAMPLE_BACKLOG_INDEX,
@@ -305,6 +318,7 @@ export const SAMPLE_BACKLOG_FILES: Readonly<Record<string, string>> = {
     "specs/features/legacy-sync.md": LEGACY_SYNC_SPEC,
     "specs/features/offline-mode.md": OFFLINE_MODE_SPEC,
     "specs/features/search-history.md": SEARCH_HISTORY_SPEC,
+    "specs/features/release-notes.md": RELEASE_NOTES_SPEC,
     "docs/features/fork-cleanup/spec.md": FORK_CLEANUP_SPEC,
 };
 

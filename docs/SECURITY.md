@@ -226,6 +226,11 @@ O teto limita o que o handler acumula e parseia, e não o que a plataforma receb
   de serviços de push (FCM, Mozilla, Apple, Windows), porque a API chama essa URL com `POST` e qualquer outro host
   seria uma requisição de servidor a destino escolhido por quem está logado. A chave privada VAPID
   (`WEB_PUSH_VAPID_PRIVATE_KEY`) vive só no ambiente da API.
+- Webhook do Discord do board: quem tem a URL posta no canal, então ela é cifrada com a chave das credenciais, presa
+  ao board, e não volta em resposta, log nem atividade. A API só aceita `https:` em `discord.com`,
+  `discordapp.com`, `ptb.discord.com` e `canary.discord.com`, no caminho `/api/webhooks/<id>/<token>`, sem porta,
+  credencial, query ou fragmento, confere de novo depois de decifrar e não segue redirecionamento. A mensagem sai com
+  as menções desligadas e o texto digitado por pessoas escapado.
 
 ## Checklist ao revisar mudanças sensíveis
 

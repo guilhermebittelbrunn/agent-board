@@ -7,12 +7,8 @@ import type {
 import type { CardRecord } from "@/(shared)/mappers/card.mapper";
 import { boardRepository } from "@/(shared)/repositories/board.repository";
 import { cardRepository } from "@/(shared)/repositories/card.repository";
-import {
-    BACKLOG_SYNC_MAX_FILES,
-    type BacklogSyncSummary,
-    planBacklogSync,
-    readBacklog,
-} from "./card-sync";
+import { BACKLOG_SYNC_MAX_FILES, readBacklog } from "./backlog-read";
+import { type BacklogSyncSummary, planBacklogSync } from "./card-sync";
 import type { GithubClient } from "./github/github-client";
 
 export type BacklogSyncRun =
@@ -32,13 +28,15 @@ export async function syncBacklog(
     client: GithubClient,
     board: BoardDTO
 ): Promise<BacklogSyncRun> {
-    const read = await readBacklog(client, board);
+    const known = await cardRepository.listByBoard(board.id);
+    const read = await readBacklog(client, board, known);
     if (!read.ok) {
         return read;
     }
 
     // Taken after GitHub answers: a card stamped before a slow read falls outside the window
-    // the board asks its changes for.
+    // the board asks its changes for, and one created meanwhile would be overwritten by the
+    // plan of a list that does not have it.
     const now = new Date();
     const before = await cardRepository.listByBoard(board.id);
     const plan = planBacklogSync({

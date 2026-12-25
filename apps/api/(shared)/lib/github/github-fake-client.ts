@@ -159,6 +159,9 @@ export const FAKE_PULL_REQUEST_NO_CHECKS_BRANCH = "feat/qa-pr-no-checks";
 export const FAKE_PULL_REQUEST_HEAD_MOVED_BRANCH = "feat/qa-pr-head-moved";
 export const FAKE_PULL_REQUEST_MERGED_BRANCH = "feat/qa-pr-merged";
 export const FAKE_PULL_REQUEST_CLOSED_BRANCH = "feat/qa-pr-closed";
+/** Branches whose pull request merges normally and then cannot be reverted. */
+export const FAKE_REVERT_CONFLICT_BRANCH = "feat/qa-pr-revert-conflict";
+export const FAKE_REVERT_DENIED_BRANCH = "feat/qa-pr-revert-denied";
 /** Branches that give the changed-files section a state to exercise. */
 export const FAKE_CHANGES_EMPTY_BRANCH = "feat/qa-changes-empty";
 export const FAKE_CHANGES_MISSING_BRANCH = "feat/qa-changes-missing";
@@ -178,6 +181,8 @@ const RESERVED_BRANCHES = [
     FAKE_PULL_REQUEST_HEAD_MOVED_BRANCH,
     FAKE_PULL_REQUEST_MERGED_BRANCH,
     FAKE_PULL_REQUEST_CLOSED_BRANCH,
+    FAKE_REVERT_CONFLICT_BRANCH,
+    FAKE_REVERT_DENIED_BRANCH,
 ];
 const FAKE_MERGER_LOGIN = "octo-merger";
 const FAKE_BOT_LOGIN = "agent-board[bot]";
@@ -502,24 +507,18 @@ export function createGithubFakeClient(
             return settle(() => {
                 const sample = findSample(repo);
                 const written = writtenFiles(repo, branch);
-                if (written !== null) {
-                    return {
-                        entries: Object.keys(written).map((path) => ({
-                            path,
-                            type: "blob" as const,
-                            mode: "100644",
-                        })),
-                        truncated: false,
-                    };
-                }
-                if (branch !== sample.defaultBranch) {
+                const files =
+                    written ??
+                    (branch === sample.defaultBranch ? sample.files : null);
+                if (files === null) {
                     return null;
                 }
                 return {
-                    entries: Object.keys(sample.files).map((path) => ({
+                    entries: Object.entries(files).map(([path, content]) => ({
                         path,
                         type: "blob" as const,
                         mode: "100644",
+                        sha: blobSha(content),
                     })),
                     truncated: false,
                 };
@@ -642,6 +641,13 @@ export function createGithubFakeClient(
                     head === FAKE_PULL_REQUEST_PERMISSION_BRANCH ||
                     head === FAKE_PULL_REQUEST_REJECTED_BRANCH ||
                     alreadyExists(head)
+                ) {
+                    return null;
+                }
+                // Only `revertPullRequest` creates a revert branch.
+                if (
+                    head.startsWith("revert-") &&
+                    !pullRequests.has(stateKey(repo, numberFor(head)))
                 ) {
                     return null;
                 }
@@ -799,6 +805,49 @@ export function createGithubFakeClient(
                     10
                 );
                 writable(repo, number).draft = false;
+            });
+        },
+
+        revertPullRequest(repo, input) {
+            return settle(() => {
+                const sample = findSample(repo);
+                const original = writable(
+                    repo,
+                    Number.parseInt(input.nodeId.replace("fake-node-", ""), 10)
+                );
+                if (original.head === FAKE_REVERT_DENIED_BRANCH) {
+                    throw new GithubApiError(
+                        "permission_denied",
+                        HTTP_STATUS.FORBIDDEN
+                    );
+                }
+                if (
+                    original.head === FAKE_REVERT_CONFLICT_BRANCH ||
+                    original.state !== "merged"
+                ) {
+                    throw new GithubApiError(
+                        "unprocessable",
+                        HTTP_STATUS.UNPROCESSABLE_ENTITY
+                    );
+                }
+                const name = `revert-${original.number}-${original.head}`;
+                let head = name;
+                for (
+                    let attempt = 2;
+                    pullRequests.get(stateKey(repo, numberFor(head)))?.state ===
+                    "closed";
+                    attempt += 1
+                ) {
+                    head = `${name}-${attempt}`;
+                }
+                return toGithubPullRequest(
+                    repo,
+                    remember(repo, sample, {
+                        head,
+                        base: original.base,
+                        title: `Revert "${original.title}"`,
+                    })
+                );
             });
         },
 

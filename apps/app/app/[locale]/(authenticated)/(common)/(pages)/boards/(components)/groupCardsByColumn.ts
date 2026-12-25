@@ -49,6 +49,7 @@ const byMovedAt = (left: CardDTO, right: CardDTO) =>
 
 const newestFirst = (left: CardDTO, right: CardDTO) =>
     right.createdAt.localeCompare(left.createdAt) ||
+    left.order - right.order ||
     left.slug.localeCompare(right.slug);
 
 export const isRemovedStage = (

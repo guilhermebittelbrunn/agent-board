@@ -65,6 +65,12 @@ export const notificationsTranslations = {
                 title: "PR em conflito",
                 body: "A PR #{prNumber} de {cardTitle} tem conflito com a base, no board {boardName}.",
             },
+            pr_reviewed: {
+                title: "Review na PR",
+                body: "@{reviewerLogin} aprovou a PR #{prNumber} de {cardTitle}, no board {boardName}.",
+                changesRequestedBody:
+                    "@{reviewerLogin} pediu mudanças na PR #{prNumber} de {cardTitle}, no board {boardName}.",
+            },
             pr_merged: {
                 title: "PR mergeada",
                 body: "A PR #{prNumber} de {cardTitle} foi mergeada, no board {boardName}.",
@@ -113,6 +119,10 @@ export const notificationsTranslations = {
         fallback: {
             title: "Nova notificação",
             body: "Há uma atualização em um dos seus boards.",
+        },
+        chatTest: {
+            title: "Teste do board",
+            body: "Os avisos marcados na Configuração do board {boardName} chegam neste canal.",
         },
         reply: {
             body: "{cardTitle} pergunta: {question} Recomendação: {optionLabel}.",

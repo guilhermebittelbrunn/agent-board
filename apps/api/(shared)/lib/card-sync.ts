@@ -4,30 +4,17 @@ import {
     backlogBlockers,
     backlogPlacement,
     type CardBlocker,
-    extractBacklogLinks,
     isCardReady,
     isSpecDelivered,
     isValidSlug,
+    keepsRevertedInDone,
     resolveBranchName,
-    specSlugFromPath,
 } from "@repo/kanban-contract";
-import {
-    firstHeading,
-    parseSpecFrontmatter,
-    type SpecFrontmatterError,
-} from "@repo/kanban-contract/spec-frontmatter";
-import type { BoardDTO, CardSyncSkipDTO } from "@repo/sdk/src/types";
-import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
+import type { CardSyncSkipDTO } from "@repo/sdk/src/types";
 import { type CardRecord, cardIdFor } from "@/(shared)/mappers/card.mapper";
 import type { CardSyncWrite } from "@/(shared)/repositories/card.repository";
+import type { BacklogSpec } from "./backlog-read";
 import { nextTasksOrder } from "./card-order";
-import type { GithubClient } from "./github/github-client";
-import { githubErrorResponse } from "./github/github-errors";
-import { mapWithConcurrency } from "./map-with-concurrency";
-
-/** Bounds the GitHub reads of one sync: the index plus at most this many files. */
-export const BACKLOG_SYNC_MAX_FILES = 200;
-const SPEC_READ_CONCURRENCY = 8;
 
 // `cards/sync` and `cards/order` are routes next to `cards/[slug]`, so a card with one of
 // these slugs could never be opened.
@@ -35,149 +22,6 @@ export const RESERVED_CARD_SLUGS: ReadonlySet<string> = new Set([
     "sync",
     "order",
 ]);
-
-/** A spec file as read from the repository, before the slug checks of the plan. */
-export type BacklogSpec = {
-    path: string;
-    sha: string;
-    /** The frontmatter `id`, or the slug from the path when the frontmatter does not open. */
-    id: string;
-    title: string;
-    /** `""` when the frontmatter does not open. */
-    status: string;
-    dependsOn: string[];
-    contendsOn: string[];
-    frontmatterError: SpecFrontmatterError | null;
-};
-
-export type BacklogRead =
-    | { ok: false; response: Response }
-    | {
-          ok: true;
-          specs: BacklogSpec[];
-          skipped: CardSyncSkipDTO[];
-          index: { path: string; sha: string; ref: string };
-      };
-
-const refuse = (code: string, status: number) => ({
-    ok: false as const,
-    response: Response.json({ error: { code } }, { status }),
-});
-
-type FileOutcome =
-    | { kind: "spec"; spec: BacklogSpec }
-    | { kind: "skipped"; skip: CardSyncSkipDTO }
-    | { kind: "ignored" };
-
-async function readSpecFile(
-    client: GithubClient,
-    board: BoardDTO,
-    path: string
-): Promise<FileOutcome> {
-    const file = await client.readFile(
-        board.repository,
-        path,
-        board.config.baseBranch
-    );
-    if (!file) {
-        return { kind: "skipped", skip: { path, reason: "not_found" } };
-    }
-    const parsed = parseSpecFrontmatter(file.content);
-    if (parsed === null) {
-        return { kind: "ignored" };
-    }
-    if (!parsed.ok) {
-        const slug = specSlugFromPath(path, board.config.featuresDir);
-        return {
-            kind: "spec",
-            spec: {
-                path,
-                sha: file.sha,
-                id: slug,
-                title: firstHeading(file.content) ?? slug,
-                status: "",
-                dependsOn: [],
-                contendsOn: [],
-                frontmatterError: parsed.error,
-            },
-        };
-    }
-    const { id, title, status, dependsOn, contendsOn } = parsed.spec;
-    return {
-        kind: "spec",
-        spec: {
-            path,
-            sha: file.sha,
-            id,
-            title: title ?? firstHeading(file.content) ?? id,
-            status,
-            dependsOn,
-            contendsOn,
-            frontmatterError: null,
-        },
-    };
-}
-
-/**
- * Reads the backlog index on the base branch and every `.md` it links to. Files without a
- * frontmatter (READMEs, docs) are not specs and are left out silently.
- */
-export async function readBacklog(
-    client: GithubClient,
-    board: BoardDTO
-): Promise<BacklogRead> {
-    const { backlog, baseBranch } = board.config;
-    if (backlog.source === "manual") {
-        return refuse("BOARD_BACKLOG_SOURCE_MANUAL", HTTP_STATUS.CONFLICT);
-    }
-
-    try {
-        const index = await client.readFile(
-            board.repository,
-            backlog.index,
-            baseBranch
-        );
-        if (!index) {
-            return refuse(
-                "BOARD_BACKLOG_INDEX_NOT_FOUND",
-                HTTP_STATUS.UNPROCESSABLE_ENTITY
-            );
-        }
-
-        const links = extractBacklogLinks(index.content, backlog.index);
-        const outcomes = await mapWithConcurrency(
-            links.slice(0, BACKLOG_SYNC_MAX_FILES),
-            SPEC_READ_CONCURRENCY,
-            (path) => readSpecFile(client, board, path)
-        );
-
-        const specs: BacklogSpec[] = [];
-        const skipped: CardSyncSkipDTO[] = [];
-        for (const outcome of outcomes) {
-            if (outcome.kind === "spec") {
-                specs.push(outcome.spec);
-            } else if (outcome.kind === "skipped") {
-                skipped.push(outcome.skip);
-            }
-        }
-        for (const path of links.slice(BACKLOG_SYNC_MAX_FILES)) {
-            skipped.push({ path, reason: "limit" });
-        }
-
-        return {
-            ok: true,
-            specs,
-            skipped,
-            index: { path: backlog.index, sha: index.sha, ref: baseBranch },
-        };
-    } catch (error) {
-        const response = githubErrorResponse(error);
-        if (!response) {
-            throw error;
-        }
-        return { ok: false, response };
-    }
-}
 
 /** `null` when the slug or the branch pattern cannot give a safe branch for this card. */
 export function branchFor(config: BoardConfig, slug: string): string | null {
@@ -199,13 +43,19 @@ export type BacklogSyncPlan = {
     writes: CardSyncWrite[];
     summary: BacklogSyncSummary;
     skipped: CardSyncSkipDTO[];
-    /** Specs accepted from the index, ready or not. */
+    /** Specs accepted from the backlog, ready or not. */
     specCount: number;
 };
 
 type SyncedFields = Pick<
     CardRecord,
-    "title" | "spec" | "ready" | "orphan" | "branch" | "blockers"
+    | "title"
+    | "spec"
+    | "ready"
+    | "orphan"
+    | "branch"
+    | "blockers"
+    | "specReadVersion"
 >;
 
 type SyncedUpdate = { fields: SyncedFields; clearApproval: boolean };
@@ -231,7 +81,8 @@ const sameScalarFields = (card: CardRecord, fields: SyncedFields): boolean =>
     card.spec.ref === fields.spec.ref &&
     card.ready === fields.ready &&
     card.orphan === fields.orphan &&
-    card.branch === fields.branch;
+    card.branch === fields.branch &&
+    (card.specReadVersion ?? null) === fields.specReadVersion;
 
 type SyncInput = {
     boardId: string;
@@ -277,7 +128,7 @@ function withCardSlugOfPath(
     return card ? { ...spec, id: card.slug } : spec;
 }
 
-/** `null` is a spec whose frontmatter does not open; an absent slug is not in the index. */
+/** `null` is a spec whose frontmatter does not open; an absent slug is not in the backlog. */
 function backlogStatusOf(
     accepted: BacklogSpec[]
 ): (slug: string) => string | null | undefined {
@@ -395,6 +246,7 @@ function syncedFields(
                 orphan: false,
             }),
             orphan: false,
+            specReadVersion: spec.readVersion,
             branch:
                 lane === "tasks"
                     ? branchFor(config, spec.id)
@@ -496,7 +348,7 @@ function planNewSpecCard({
     };
 }
 
-/** The writes for one spec of the index: create it, move it, update its fields or leave it. */
+/** The writes for one spec of the backlog: create it, move it, update its fields or leave it. */
 function planSpecCard({
     boardId,
     spec,
@@ -529,6 +381,7 @@ function planSpecCard({
                   lane: card?.lane ?? null,
                   doneBySync: card?.doneBySync ?? false,
                   delivered,
+                  keepDone: card ? keepsRevertedInDone(card) : false,
               })
             : null;
 
@@ -601,13 +454,14 @@ function planSpecCard({
 
 /**
  * What a sync writes, decided without Firestore or GitHub. New specs go to the end of
- * Tasks in index order; the order of existing cards is the board's and is never touched;
- * a card whose spec left the index turns orphan and stays. The branch only follows the
- * pattern while the card is in Tasks, so a card already started keeps its branch.
+ * Tasks in backlog order; the order of existing cards is the board's and is never touched;
+ * a card whose spec left the backlog (its folders and its index) turns orphan and stays. The
+ * branch only follows the pattern while the card is in Tasks, so a card already started keeps
+ * its branch.
  *
- * A card born on the board lives on its own branch until merged: missing from the index is
- * its normal state, not an orphan, and a spec draft is never overwritten by the index. Once
- * its slug shows up in the index, the base branch becomes the source of its spec.
+ * A card born on the board lives on its own branch until merged: missing from the backlog is
+ * its normal state, not an orphan, and a spec draft is never overwritten by it. Once its
+ * slug shows up in the backlog, the base branch becomes the source of its spec.
  */
 export function planBacklogSync(input: SyncInput): BacklogSyncPlan {
     const { boardId, existing, config, now } = input;

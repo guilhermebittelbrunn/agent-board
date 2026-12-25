@@ -37,6 +37,10 @@ import {
 import { BaseRepository } from "./base.repository";
 import { bumpBoardInTransaction } from "./board-revision";
 import {
+    readConfirmedDeliveries,
+    writeConfirmedDeliveries,
+} from "./comment-delivery";
+import {
     runSessionRef,
     type SessionWriteResult,
     writeSessionInTransaction,
@@ -76,6 +80,7 @@ export type RunnerHeartbeatWrite = {
     turns: number;
     permissionDenials?: number;
     session?: RunnerSessionBatch;
+    delivered?: string[];
 };
 
 export type RunnerFinishWrite = {
@@ -85,6 +90,7 @@ export type RunnerFinishWrite = {
     worktreeKept: boolean;
     permissionDenials?: number;
     session?: RunnerSessionBatch;
+    delivered?: string[];
 };
 
 export type RunnerFinishResult =
@@ -123,6 +129,7 @@ const LEGACY_REPORT: RunnerClaimInput = {
     kinds: [...LEGACY_RUNNER_KINDS],
     health: null,
     slots: RUNNER_DEFAULT_SLOTS,
+    liveMessages: false,
 };
 
 // Both sides come out of the same schema, so the keys are in the same order.
@@ -196,6 +203,32 @@ const writeHeartbeatSession = (
 
 const lastActionUpdate = (written: SessionWriteResult | null) =>
     written?.lastAction ? { lastAction: written.lastAction } : {};
+
+/** A run that already closed only drops the ids its session confirmed late. */
+function writeHeartbeatRun(
+    transaction: Transaction,
+    ref: DocumentReference,
+    input: {
+        run: RunRecord;
+        report: { turns: number; permissionDenials?: number };
+        waiting: { pendingMessages: string[] } | null;
+        written: ReturnType<typeof writeHeartbeatSession>;
+        now: Date;
+    }
+): void {
+    const { run, report, waiting, written, now } = input;
+    if (run.active) {
+        transaction.update(ref, {
+            ...report,
+            ...waiting,
+            lastHeartbeatAt: now,
+            updatedAt: now,
+            ...lastActionUpdate(written),
+        });
+    } else if (waiting) {
+        transaction.update(ref, { ...waiting, updatedAt: now });
+    }
+}
 
 /**
  * Local runners and their claims. Claiming a run, finishing it and registering a runner are
@@ -470,6 +503,7 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
                     tokenHash,
                     tokenExpiresAt: deadlineAt,
                     deadlineAt,
+                    acceptsMessages: report.liveMessages,
                     updatedAt: now,
                 });
                 transaction.update(runnerRef, {
@@ -482,6 +516,7 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
                     this.markCardRunning(transaction, cardRef, {
                         run,
                         runnerName: stored.name,
+                        acceptsMessages: report.liveMessages,
                         now,
                     });
                 }
@@ -706,7 +741,12 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
     private markCardRunning(
         transaction: Transaction,
         cardRef: DocumentReference,
-        claim: { run: RunRecord; runnerName: string; now: Date }
+        claim: {
+            run: RunRecord;
+            runnerName: string;
+            acceptsMessages: boolean;
+            now: Date;
+        }
     ): void {
         const { run, now } = claim;
         const activeRun: CardActiveRun = {
@@ -716,6 +756,7 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
             claimedAt: now.toISOString(),
             startedAt: run.startedAt,
             notBefore: run.notBefore,
+            acceptsMessages: claim.acceptsMessages,
         };
         transaction.update(cardRef, {
             activeRun: activeRunDocument(activeRun),
@@ -766,6 +807,15 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
                 const stored = sessionRef
                     ? await transaction.get(sessionRef)
                     : null;
+                const confirmed = await readConfirmedDeliveries(
+                    transaction,
+                    this.db,
+                    run,
+                    write.delivered
+                );
+                const pendingMessages = run.pendingMessages.filter(
+                    (id) => !confirmed.ids.includes(id)
+                );
                 const written = writeHeartbeatSession(transaction, {
                     sessionRef,
                     stored,
@@ -773,20 +823,25 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
                     run,
                     now,
                 });
-                if (run.active) {
-                    transaction.update(ref, {
-                        turns,
-                        ...denials,
-                        lastHeartbeatAt: now,
-                        updatedAt: now,
-                        ...lastActionUpdate(written),
-                    });
-                }
+                writeHeartbeatRun(transaction, ref, {
+                    run,
+                    report: { turns, ...denials },
+                    waiting:
+                        confirmed.ids.length > 0 ? { pendingMessages } : null,
+                    written,
+                    now,
+                });
+                writeConfirmedDeliveries(transaction, this.db, {
+                    run,
+                    confirmed,
+                    now,
+                });
                 return {
                     ok: true,
                     run: run.active
                         ? {
                               ...run,
+                              pendingMessages,
                               turns,
                               ...denials,
                               lastHeartbeatAt: now.toISOString(),
@@ -825,6 +880,12 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
                 }
                 const sessionRef = runSessionRef(this.db, runId);
                 const stored = await transaction.get(sessionRef);
+                const confirmed = await readConfirmedDeliveries(
+                    transaction,
+                    this.db,
+                    run,
+                    write.delivered
+                );
                 const worktreeId = await this.keepWorktreeForContinuation(
                     transaction,
                     { run, runnerName: runner.name, write, now }
@@ -840,7 +901,19 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
                     sessionId: write.sessionId,
                     worktreeId,
                     runnerFinishedAt: now,
+                    ...(confirmed.ids.length > 0
+                        ? {
+                              pendingMessages: run.pendingMessages.filter(
+                                  (id) => !confirmed.ids.includes(id)
+                              ),
+                          }
+                        : {}),
                     updatedAt: now,
+                });
+                writeConfirmedDeliveries(transaction, this.db, {
+                    run,
+                    confirmed,
+                    now,
                 });
                 writeSessionInTransaction(transaction, sessionRef, {
                     run,

@@ -25,14 +25,17 @@ function SessionEvent({
     event,
     subagentLabel,
     deniedLabel,
+    messageLabel,
     time,
 }: {
     event: RunSessionEventDTO;
     subagentLabel: string;
     deniedLabel: string;
+    messageLabel: string;
     time: string;
 }) {
-    const nested = event.kind !== "text" && event.subagent;
+    const nested =
+        (event.kind === "tool" || event.kind === "denial") && event.subagent;
     return (
         <li
             className={cn(
@@ -44,7 +47,12 @@ function SessionEvent({
                 {time}
                 {nested ? ` · ${subagentLabel}` : null}
             </span>
-            {event.kind === "text" ? (
+            {event.kind === "message" ? (
+                <span className="font-medium">
+                    {fillMessage(messageLabel, { login: event.author.login })}
+                </span>
+            ) : null}
+            {event.kind === "text" || event.kind === "message" ? (
                 <span className="whitespace-pre-wrap [overflow-wrap:anywhere]">
                     {event.text}
                 </span>
@@ -146,6 +154,7 @@ export function RunSessionLog({
                         deniedLabel={sessionCopy.deniedEvent}
                         event={event}
                         key={event.seq}
+                        messageLabel={sessionCopy.message}
                         subagentLabel={sessionCopy.subagent}
                         time={formatTime(event.at)}
                     />

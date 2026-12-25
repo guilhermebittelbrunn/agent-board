@@ -1,3 +1,4 @@
+import { keptCycleItems } from "@repo/kanban-contract";
 import type {
     CardEventDTO,
     CycleActivityDTO,
@@ -76,12 +77,16 @@ export function toCycleDetail(
         .slice(0, MAX_ACTIVITY);
     return {
         cycle: toCycleDTO(cycle),
-        cards: cycle.items.flatMap((item) => {
+        cards: keptCycleItems(cycle.items).flatMap((item) => {
             const card = byId.get(item.cardId);
             return card === undefined ? [] : [toCardDTO(card)];
         }),
         decisions,
         infraPending,
         activity,
+        queueChanges: cycle.queueChanges.map(({ by, ...change }) => ({
+            ...change,
+            byLogin: by.login,
+        })),
     };
 }

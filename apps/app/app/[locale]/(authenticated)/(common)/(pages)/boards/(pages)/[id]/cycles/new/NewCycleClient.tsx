@@ -17,6 +17,7 @@ import type { RadioOption } from "@repo/design-system/components/ui/radio-group-
 import { getDictionary } from "@repo/internationalization/client";
 import {
     canTriggerStages,
+    cycleBusySlugs,
     cycleDependencyWarnings,
     type StageExecutorOptions,
 } from "@repo/kanban-contract";
@@ -43,7 +44,6 @@ import { CycleExecutorPlan } from "../../../../(components)/CycleExecutorPlan";
 import { CycleSpecPicker } from "../../../../(components)/CycleSpecPicker";
 import { isCycleCandidate } from "../../../../(components)/cycleCandidates";
 import { cycleExecutorState } from "../../../../(components)/cycleExecutorState";
-import { isCycleLive } from "../../../../(components)/cycleRefetch";
 import { executorChoiceOptions } from "../../../../(components)/executorChoiceOptions";
 import { useBoardCycleCrud } from "../../../../(hooks)/useBoardCycleCrud";
 import { useFindBoardById } from "../../../../(hooks)/useFindBoardById";
@@ -199,11 +199,7 @@ export function NewCycleClient() {
     });
 
     const candidates = useMemo(() => {
-        const inActiveCycle = new Set(
-            cycles
-                .filter(isCycleLive)
-                .flatMap((cycle) => cycle.items.map((item) => item.slug))
-        );
+        const inActiveCycle = cycleBusySlugs(cycles);
         return cards
             .filter(
                 (card) =>

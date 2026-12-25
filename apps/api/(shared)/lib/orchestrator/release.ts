@@ -1,5 +1,6 @@
 import {
-    isCycleActive,
+    cycleBusySlugs,
+    isDeliveryReverted,
     isStartOnReleaseDue,
     releasedCards,
     retryBackoffMs,
@@ -118,16 +119,6 @@ function releaseDraft(
         card,
         params: { outcome, ownerLogin: card.startOnRelease?.login ?? null },
     };
-}
-
-/** Item slugs of the cycles still going: a pending item has no `cycleId` on its card yet. */
-async function cycleSlugs(boardId: string): Promise<Set<string>> {
-    const cycles = await cycleRepository.listByBoard(boardId);
-    return new Set(
-        cycles
-            .filter((cycle) => isCycleActive(cycle.status))
-            .flatMap((cycle) => cycle.items.map((item) => item.slug))
-    );
 }
 
 async function emitQuietly(
@@ -256,7 +247,8 @@ export async function releaseCards(input: {
     if (input.released.length === 0 && marked.length === 0) {
         return { started: 0, postponed: [] };
     }
-    const inCycle = await cycleSlugs(board.id);
+    // A pending item has no `cycleId` on its card yet.
+    const inCycle = cycleBusySlugs(await cycleRepository.listByBoard(board.id));
     const eligible = (card: CardRecord) =>
         card.cycleId === null && !inCycle.has(card.slug);
 
@@ -291,6 +283,7 @@ function deliveredSlugs(
                 (card) =>
                     wanted.has(card.slug) &&
                     card.discard === null &&
+                    !isDeliveryReverted(card) &&
                     card.pullRequest?.state === "merged" &&
                     card.pullRequest.baseRef === baseBranch
             )
@@ -337,7 +330,11 @@ async function runReleaseQueue(boardId: string): Promise<void> {
     let indexSha: string | null = null;
     let retry = false;
     const client = getGithubClient();
-    if (client && hasDependents(cards, delivered)) {
+    // A delivery may have been reverted since the last sync, so a mark that is due is confirmed too.
+    if (
+        client &&
+        (hasDependents(cards, delivered) || cards.some(isStartOnReleaseDue))
+    ) {
         const synced = await syncBacklog(client, board);
         if (synced.ok) {
             released = releasedCards(synced.before, synced.cards);
@@ -346,6 +343,9 @@ async function runReleaseQueue(boardId: string): Promise<void> {
             retry = hasBlockedBy(cards, delivered);
         } else {
             retry = !isPermanent(synced.response.status);
+            if (retry && claim.attempt < RELEASE_MAX_ATTEMPTS) {
+                cards = cards.filter((card) => !isStartOnReleaseDue(card));
+            }
         }
     }
     const now = new Date();

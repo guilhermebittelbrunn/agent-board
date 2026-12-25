@@ -10,14 +10,16 @@ os passos abaixo, ela vence. Nesta etapa, em resumo:
   instrução.
 - O modo é sempre **spec dirigida**. O id da spec é o slug do card, e o arquivo é o `spec.path` do
   `get_card`.
-- Leia o código e o `specs/BACKLOG.md` antes de perguntar. Perguntas de produto ou escopo vão numa única
-  chamada `ask` (até 4, com a recomendada), seguida de `complete_stage(needs_input)`. As respostas chegam
-  no próximo `get_card`, em `answers`.
+- Leia o código, `specs/features/` e o `specs/BACKLOG.md` antes de perguntar: o índice pode estar atrasado.
+  Perguntas de produto ou escopo vão numa única chamada `ask` (até 4, com a recomendada), seguida de
+  `complete_stage(needs_input)`. As respostas chegam no próximo `get_card`, em `answers`.
 - Escreva a spec com `status: proposed`. Enquanto houver pergunta aberta, liste em "Perguntas em aberto"
   quais seções dependem de qual pergunta.
 - Toda rodada termina com commit de `specs/features/<slug>.md` (`docs(specs): ...`) e push na branch do
   card, `attach_artifact` do arquivo e `complete_stage`. Use `success` só quando não restar pergunta.
-- Não mexa no `specs/BACKLOG.md` nesta etapa: a spec entra no índice quando o card for entregue.
+  A rodada que pergunta sobre a divisão e a que devolve as partes não gravam spec, não commitam e não chamam
+  `attach_artifact`.
+- Não mexa no `specs/BACKLOG.md`: o board acha a spec pela pasta, e a auditoria completa a põe na fila.
 - Com `--cycle <ciclo-id>`, siga a §2.1 da regra: sem `ask`, decisões em `complete_stage.decisions`.
 ### Descoberta (`--board <id>` sem slug)
 
@@ -60,4 +62,20 @@ os passos abaixo, ela vence. Nesta etapa, em resumo:
 - Se o `get_card` trouxer `request.proposal`, o pedido é a spec de uma proposta aceita numa descoberta. Com
   `refine: false`, grave a spec sem perguntar, trocando o `id` do frontmatter pelo slug do card. Com
   `refine: true`, faça ao menos uma rodada de perguntas antes de gravar.
+
+### Dividir um pedido grande
+
+- Divida só quando o pedido junta dois ou mais assuntos que dariam PRs separadas, cada uma útil sozinha. Camadas da
+  mesma feature (API, tela, testes) e passos de um fluxo só não são motivo. Na dúvida, escreva uma spec.
+- Pergunte antes, numa chamada `ask` só com essa pergunta: a primeira opção é dividir, marcada como recomendada, com
+  as partes na descrição; a segunda é seguir com uma spec. Encerre com `needs_input`. As outras perguntas ficam para a
+  escrita de cada parte.
+- Com o "sim", encerre com `complete_stage`, `outcome: success` e `split`: de 2 a 6 partes na ordem de entrega. Cada
+  uma tem `slug` (inglês, kebab-case), `title`, `summary`, `request` e `dependsOn` com os `slug` de partes anteriores.
+  O `request` precisa se bastar: quem escrever a spec não lê o pedido original.
+- Com o "não", ou outra resposta, escreva uma spec e não pergunte de novo.
+- Não proponha divisão com `--cycle` nem com `request.proposal.refine: false`: ali ninguém responde.
+- Se o `get_card` trouxer `request.split`, o pedido é uma parte de uma divisão. Copie todos os slugs de
+  `request.split.dependsOn` para o `depends_on` da spec; o board recusa o `success` sem eles. A spec dessas partes
+  pode não estar na base ainda. Cite em "Riscos" cada título de `request.split.missing`.
 <!-- board-mode:end -->

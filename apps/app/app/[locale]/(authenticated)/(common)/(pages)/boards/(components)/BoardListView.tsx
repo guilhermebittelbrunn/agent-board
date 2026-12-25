@@ -15,6 +15,7 @@ import {
     type BoardConfig,
     type ColumnColor,
     draftStatus,
+    isDeliveryReverted,
     pullRequestRequiresChecks,
 } from "@repo/kanban-contract";
 import type { CardDTO } from "@repo/sdk/src/types";
@@ -43,6 +44,7 @@ import {
     reorderedSlugs,
 } from "./groupCardsByColumn";
 import { type NotReadyActions, NotReadyCards } from "./NotReadyCards";
+import { PullRequestReviewBadge } from "./PullRequestReviewBadge";
 import { SpecStatusBadge } from "./SpecStatusBadge";
 import { StageResultBadge } from "./StageResultBadge";
 import { latestStageResult, sortByStageResult } from "./stageResults";
@@ -129,6 +131,9 @@ function RowBadges({
                 boardsDictionary={boardsDictionary}
                 status={card.spec.status}
             />
+            {isDeliveryReverted(card) ? (
+                <Badge variant="warning">{cardCopy.reverted}</Badge>
+            ) : null}
             {card.doneBySync ? (
                 <Badge variant="outline">{cardCopy.doneBySync}</Badge>
             ) : null}
@@ -142,6 +147,10 @@ function RowBadges({
                     requireChecks={requireChecks}
                 />
             )}
+            <PullRequestReviewBadge
+                boardsDictionary={boardsDictionary}
+                card={card}
+            />
             <CycleBadge boardsDictionary={boardsDictionary} link={cycleLink} />
             {card.orphan ? (
                 <Badge variant="outline">{cardCopy.orphan}</Badge>

@@ -147,6 +147,15 @@ describe("processReleaseQueue", () => {
             "it recorded a discard",
             [merged({ discard: { reason: "x" } }), dependent()],
         ],
+        [
+            "the delivery was reverted",
+            [
+                merged({
+                    deliveryRevert: { pullRequest: { state: "merged" } },
+                }),
+                dependent(),
+            ],
+        ],
     ])("reads no backlog when %s", async (_label, cards) => {
         listCardsMock.mockResolvedValue(cards);
 
@@ -191,6 +200,19 @@ describe("processReleaseQueue", () => {
 
         expect(postponeMock).not.toHaveBeenCalled();
         expect(finishMock).toHaveBeenCalled();
+    });
+
+    it("does not start a due mark while the backlog cannot be read", async () => {
+        listCardsMock.mockResolvedValue([
+            merged(),
+            card("c", { ready: true, startOnRelease: { userId: "u1" } }),
+        ]);
+        syncMock.mockResolvedValue({ ok: false, response: { status: 502 } });
+
+        await processReleaseQueue("b1");
+
+        expect(cyclesMock).not.toHaveBeenCalled();
+        expect(postponeMock).toHaveBeenCalledTimes(1);
     });
 
     it("runs again for a delivery that arrived meanwhile", async () => {

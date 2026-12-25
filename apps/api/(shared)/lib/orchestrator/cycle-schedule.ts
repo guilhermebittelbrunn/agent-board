@@ -1,6 +1,7 @@
 import {
     type CycleScheduleOutcome,
     canEditCycleSchedule,
+    cycleBusySlugs,
     dueScheduleSlot,
     isCycleActive,
 } from "@repo/kanban-contract";
@@ -130,11 +131,7 @@ async function startScheduledCycle(input: {
     ) {
         return { outcome: "previous_active" };
     }
-    const busy = new Set(
-        cycles
-            .filter((cycle) => isCycleActive(cycle.status))
-            .flatMap((cycle) => cycle.items.map((item) => item.slug))
-    );
+    const busy = cycleBusySlugs(cycles);
     const slugs = sortCards(await cardRepository.listByBoard(board.id))
         .filter((card) => isCycleCandidate(card) && !busy.has(card.slug))
         .slice(0, schedule.specCount)

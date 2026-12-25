@@ -79,6 +79,7 @@ const CURRENT_REPORT = {
     kinds: ["card" as const, "discovery" as const],
     health: null,
     slots: 1,
+    liveMessages: false,
 };
 
 const READY_HEALTH: RunnerHealth = {
@@ -178,7 +179,8 @@ describe("runnerRepository.claimNext", () => {
             CURRENT_REPORT
         );
         expect(runnerWrites()).toHaveLength(1);
-        expect(runnerWrites()[0]?.data).toMatchObject(CURRENT_REPORT);
+        const { liveMessages: _perRun, ...reported } = CURRENT_REPORT;
+        expect(runnerWrites()[0]?.data).toMatchObject(reported);
 
         await runnerRepository.claimNext(
             credential(),
@@ -309,10 +311,27 @@ describe("runnerRepository.claimNext", () => {
             claimedAt: NOW,
             startedAt: STARTED,
             notBefore: null,
+            acceptsMessages: false,
         });
         expect(fake.writes.some((write) => write.path === "board/b1")).toBe(
             true
         );
+    });
+
+    it("records on the run and its card that the runner takes live messages", async () => {
+        seedRunner();
+        seedRun("run1");
+        fake.seed("card/b1__search-cards", { activeRunId: "run1" });
+
+        await runnerRepository.claimNext(credential(), mint, NOW, {
+            ...CURRENT_REPORT,
+            liveMessages: true,
+        });
+
+        expect(fake.documents.get("run/run1")?.acceptsMessages).toBe(true);
+        expect(
+            fake.documents.get("card/b1__search-cards")?.activeRun
+        ).toMatchObject({ acceptsMessages: true });
     });
 
     it("counts the stage time from the claim: deadline and token expiry move by the wait", async () => {

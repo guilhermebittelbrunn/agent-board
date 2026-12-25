@@ -525,6 +525,32 @@ describe("POST /boards/[id]/cards/[slug]/reopen", () => {
         expect(await errorCode(response)).toBe("VALIDATION_FAILED");
     });
 
+    it("does not reopen a card whose request was split into drafts", async () => {
+        seedDiscarded({
+            split: {
+                runId: "r1",
+                parts: [
+                    {
+                        slug: "a",
+                        title: "A",
+                        summary: "s",
+                        request: "r",
+                        status: "created",
+                        draftSlug: "a",
+                    },
+                ],
+                decidedAt: new Date("2026-11-26T10:00:00.000Z"),
+                decidedBy: { userId: "p-operator", login: "qa-writer" },
+            },
+        });
+
+        const response = await reopen();
+
+        expect(response.status).toBe(HTTP_STATUS.CONFLICT);
+        expect(await errorCode(response)).toBe("CARD_SPLIT_NOT_REOPENABLE");
+        expect(appendEventMock).not.toHaveBeenCalled();
+    });
+
     it("refuses a viewer and answers 404 for an unknown card", async () => {
         seedDiscarded();
 

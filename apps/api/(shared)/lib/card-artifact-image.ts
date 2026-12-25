@@ -2,13 +2,8 @@ import type { ArtifactImageType } from "@repo/kanban-contract";
 import type { CardDTO, CardEventDTO } from "@repo/sdk/src/types";
 import { logEvent } from "@repo/shared/utils/helpers/log";
 import { type CardRecord, toCardDTO } from "@/(shared)/mappers/card.mapper";
+import { ARTIFACT_IMAGE_EXTENSION, commentAttachmentPath } from "./object-path";
 import { isStorageConfigured, signReadUrl } from "./storage";
-
-const ARTIFACT_IMAGE_EXTENSION: Record<ArtifactImageType, string> = {
-    "image/png": "png",
-    "image/jpeg": "jpg",
-    "image/webp": "webp",
-};
 
 const MS_PER_HOUR = 3_600_000;
 const PREVIEW_TTL_HOURS = 12;
@@ -65,12 +60,41 @@ export async function presentCard(card: CardRecord): Promise<CardDTO> {
 export const presentCards = (cards: CardRecord[]): Promise<CardDTO[]> =>
     Promise.all(cards.map(presentCard));
 
-/** Fills `previewUrl` on the picture events; every other event goes out as it came. */
+async function withCommentPreviews<
+    T extends Extract<CardEventDTO, { type: "comment" }>,
+>(event: T): Promise<T> {
+    if (event.author.kind !== "person" || event.attachments.length === 0) {
+        return event;
+    }
+    const { userId } = event.author;
+    const attachments = await Promise.all(
+        event.attachments.map(async (attachment) =>
+            attachment.expiredAt === null
+                ? {
+                      ...attachment,
+                      previewUrl: await signPreview(
+                          commentAttachmentPath({
+                              authorId: userId,
+                              id: attachment.id,
+                              contentType: attachment.contentType,
+                          })
+                      ),
+                  }
+                : attachment
+        )
+    );
+    return { ...event, attachments };
+}
+
+/** Fills `previewUrl` on the picture and comment events; every other event goes out as it came. */
 export function withArtifactPreviews<T extends CardEventDTO>(
     events: T[]
 ): Promise<T[]> {
     return Promise.all(
         events.map(async (event) => {
+            if (event.type === "comment") {
+                return (await withCommentPreviews(event)) as T;
+            }
             if (
                 event.type !== "artifact" ||
                 event.artifact.kind !== "image" ||
