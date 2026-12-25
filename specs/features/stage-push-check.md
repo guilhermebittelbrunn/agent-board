@@ -1,7 +1,7 @@
 ---
 id: stage-push-check
 title: Etapa só fecha com sucesso se o trabalho subiu para a branch
-status: proposed
+status: in-progress
 value: alto
 effort: P
 audience: confianca
@@ -9,8 +9,8 @@ phase: 3
 area: [apps/runner, apps/api, apps/app, packages/kanban-contract, packages/sdk, packages/internationalization]
 depends_on: []
 contends_on: ["apps/runner/src/session.ts", "apps/runner/src/run-job.ts"]
-feature: null
-updated: 2026-12-24
+feature: stage-push-check
+updated: 2026-12-25
 ---
 
 # Etapa só fecha com sucesso se o trabalho subiu para a branch
@@ -18,8 +18,8 @@ updated: 2026-12-24
 > **Resumo**
 > - **O quê:** o runner confere, antes de o agente fechar a etapa com sucesso, se tudo foi commitado e enviado.
 > - **Por quê:** o worktree é apagado no fim da etapa, e o que não subiu se perde com o card marcado como pronto.
-> - **Status:** `proposed` · valor alto · esforço P · confianca
-> - **Próximo passo:** aguardando triagem
+> - **Status:** `in-progress` · valor alto · esforço P · confianca
+> - **Próximo passo:** `/develop`
 
 ## Problema
 
