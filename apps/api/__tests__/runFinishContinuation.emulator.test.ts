@@ -142,3 +142,135 @@ describe("finishRun and the continuation of a stage", () => {
         expect(run?.worktreeId).toBeNull();
     });
 });
+
+/** A cut run and, when the board already closed it, the retry queued behind it. */
+async function seedCut(input: {
+    endReason: "usage_limited" | "timeout" | null;
+    activeRun: "queued" | "none";
+}) {
+    count += 1;
+    const runId = `emu-resume-run-${SUFFIX}-${count}`;
+    const nextId = `${runId}-next`;
+    const cardId = `emu-resume-board__card-${SUFFIX}-${count}`;
+    used.runs.push(runId, nextId);
+    used.cards.push(cardId);
+    const base = newRunDocument(
+        {
+            kind: "card",
+            discoveryId: null,
+            auditId: null,
+            boardId: "emu-resume-board",
+            cardId,
+            slug: "card",
+            stageKey: "develop",
+            command: "/develop",
+            agent: null,
+            model: "opus",
+            effort: "high",
+            maxTurns: 100,
+            branch: "feat/card",
+            trigger: "drag",
+            triggeredBy: { userId: "p1", login: "octo" },
+            cycleId: null,
+            requestedExecutor: "auto",
+            modelOverride: null,
+        },
+        AT
+    );
+    const closed = input.endReason !== null;
+    await db()
+        .collection("run")
+        .doc(runId)
+        .set({
+            ...base,
+            executor: "local",
+            status: closed ? "finished" : "running",
+            active: !closed,
+            endReason: input.endReason,
+            runnerId: RUNNER.id,
+            runnerName: RUNNER.name,
+        });
+    if (closed) {
+        await db()
+            .collection("run")
+            .doc(nextId)
+            .set({ ...base, trigger: "usage_limit", previousRunId: runId });
+    }
+    const activeRunId = input.activeRun === "queued" ? nextId : null;
+    await db()
+        .collection("card")
+        .doc(cardId)
+        .set({
+            boardId: "emu-resume-board",
+            activeRunId,
+            activeRun: activeRunId
+                ? { id: activeRunId, phase: "queued" }
+                : null,
+        });
+    return { runId, nextId, cardId };
+}
+
+const read = async (collection: string, id: string) =>
+    (await db().collection(collection).doc(id).get()).data();
+
+describe("finishRun and the automatic resume of a stage", () => {
+    it("links the queued run and names the runner on the card", async () => {
+        const { runId, nextId, cardId } = await seedCut({
+            endReason: "usage_limited",
+            activeRun: "queued",
+        });
+
+        const result = await finish(runId);
+
+        expect(result).toMatchObject({ ok: true, resume: "linked" });
+        expect((await read("run", nextId))?.continuation).toMatchObject({
+            fromRunId: runId,
+            sessionId: "sess-1",
+            worktreeId: runId,
+            reason: "usage_limited",
+            number: 0,
+        });
+        expect((await read("card", cardId))?.activeRun).toMatchObject({
+            id: nextId,
+            phase: "queued",
+            continuesOn: "mac",
+        });
+    });
+
+    it("keeps the folder on a run the board has not closed yet", async () => {
+        const { runId } = await seedCut({
+            endReason: null,
+            activeRun: "none",
+        });
+
+        await runnerRepository.finishRun(
+            RUNNER,
+            runId,
+            {
+                turns: 5,
+                sandboxed: null,
+                sessionId: "sess-1",
+                worktreeKept: true,
+                exit: "deadline",
+            },
+            AT
+        );
+
+        expect(await read("run", runId)).toMatchObject({
+            sessionId: "sess-1",
+            worktreeId: runId,
+        });
+    });
+
+    it("links nothing once a person stopped the card", async () => {
+        const { runId, nextId } = await seedCut({
+            endReason: "usage_limited",
+            activeRun: "none",
+        });
+
+        const result = await finish(runId);
+
+        expect(result).toMatchObject({ ok: true, resume: "kept" });
+        expect((await read("run", nextId))?.continuation).toBeNull();
+    });
+});

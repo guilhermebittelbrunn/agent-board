@@ -44,6 +44,8 @@ const commentEvent = (
     type: "comment",
     markdown: "dividir em duas fatias",
     editedAt: null,
+    attachments: [],
+    delivery: null,
 });
 
 const draw = (
@@ -91,6 +93,7 @@ const reportEvent = (
     verification: null,
     markdown: "### Analyze",
     outcome: "success",
+    unpushedWork: null,
     decisions: [],
     infraPending,
     infraPendingDone,
@@ -324,5 +327,92 @@ describe("CardEventItem with the runner's verification", () => {
 
         expect(screen.getByText(copy.notMeasured)).toBeTruthy();
         expect(screen.getByText(copy.reasons.runner_outdated)).toBeTruthy();
+    });
+});
+
+describe("CardEventItem unpushed work", () => {
+    const TITLE = "Parte do trabalho não subiu para a branch";
+    const withWork = (unpushedWork: unknown) =>
+        ({ ...reportEvent([]), unpushedWork }) as CardEventViewDTO;
+
+    it("shows the commit count, the names as literal text and how many were left out", () => {
+        draw(
+            withWork({
+                state: "pending",
+                commits: 2,
+                fileCount: 3,
+                files: ["a/**b**.ts", "<img src=x>.ts"],
+            })
+        );
+
+        expect(screen.getByText(TITLE)).toBeTruthy();
+        expect(
+            screen.getByText(
+                "2 commits não estavam no remoto quando a etapa fechou."
+            )
+        ).toBeTruthy();
+        expect(screen.getByText("a/**b**.ts")).toBeTruthy();
+        expect(screen.getByText("<img src=x>.ts")).toBeTruthy();
+        expect(screen.getByText("e mais 1 arquivo")).toBeTruthy();
+    });
+
+    it("says the check could not answer, with no list", () => {
+        draw(withWork({ state: "unchecked" }));
+
+        expect(
+            screen.getByText("Envio do trabalho não conferido")
+        ).toBeTruthy();
+        expect(screen.queryByText(TITLE)).toBeNull();
+        expect(screen.queryByText("Arquivos sem commit:")).toBeNull();
+    });
+
+    it("shows nothing on a report without unpushed work", () => {
+        draw(withWork(null));
+
+        expect(screen.queryByText(TITLE)).toBeNull();
+    });
+});
+
+describe("CardEventItem comment pictures", () => {
+    const withPictures = (expiredAt: string | null): CardEventViewDTO => ({
+        ...commentEvent(null, true),
+        type: "comment",
+        markdown: "",
+        editedAt: null,
+        attachments: [
+            {
+                id: "f1",
+                name: "tela.png",
+                contentType: "image/png",
+                size: 10,
+                previewUrl: expiredAt ? null : "https://signed/tela.png",
+                expiredAt,
+            },
+        ],
+    });
+
+    it("opens the thumbnail in the preview", () => {
+        draw(withPictures(null));
+
+        fireEvent.click(
+            screen.getByRole("button", { name: "Ampliar tela.png" })
+        );
+
+        expect(screen.getByRole("dialog").textContent).toContain(
+            "Anexada por octo"
+        );
+    });
+
+    it("says an expired picture is gone and keeps its button off", () => {
+        draw(withPictures(AT));
+
+        expect(
+            screen.getByText(boardsDictionary.imageAttachments.expired)
+        ).toBeDefined();
+        expect(
+            screen
+                .getByRole("button", { name: "Ampliar tela.png" })
+                .hasAttribute("disabled")
+        ).toBe(true);
     });
 });

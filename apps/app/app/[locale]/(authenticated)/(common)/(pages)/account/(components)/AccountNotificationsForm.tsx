@@ -8,8 +8,9 @@ import { getDictionary } from "@repo/internationalization/client";
 import {
     type AccountDTO,
     DEFAULT_NOTIFICATION_PREFERENCES,
-    type NotificationType,
+    type PushSubscriptionsDTO,
 } from "@repo/sdk/src/types";
+import { resolveBrowserTimeZone } from "@repo/shared/utils/helpers/auth-request-headers";
 import { useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { Footer } from "@/shared/components/ui/Footer";
@@ -20,26 +21,31 @@ import {
     requestBrowserNotificationPermission,
 } from "@/shared/lib/browserNotifications";
 import { useAccountMutations } from "../(hooks)/useAccountMutations";
+import { useListPushSubscriptions } from "../(hooks)/useListPushSubscriptions";
 import {
     type AccountNotificationsFormValues,
     buildAccountNotificationsSchema,
+    notificationsFormValues,
+    toNotificationsRequest,
 } from "../(validations)/accountFormSchema";
+import {
+    NotificationTypeSwitches,
+    type PushColumn,
+} from "./NotificationTypeSwitches";
+import { QuietHoursFields } from "./QuietHoursFields";
 
-const TYPE_ORDER: NotificationType[] = [
-    "stage_failed",
-    "runner_offline",
-    "waiting_input",
-    "pr_opened",
-    "pr_conflict",
-    "discovery_finished",
-    "cycle_finished",
-    "cycle_schedule_failed",
-    "stage_finished",
-    "card_moved",
-    "retry_scheduled",
-    "pr_merged",
-    "base_checks_failed",
-];
+function pushColumnOf(
+    list: PushSubscriptionsDTO | undefined,
+    failed: boolean
+): PushColumn {
+    if (!list) {
+        return failed ? "hidden" : "loading";
+    }
+    if (list.publicKey === null) {
+        return "hidden";
+    }
+    return list.devices.length === 0 ? "no-device" : "ready";
+}
 
 type AccountNotificationsFormProps = {
     account: AccountDTO | undefined;
@@ -59,18 +65,33 @@ export function AccountNotificationsForm({
         setPermission(browserNotificationPermission());
     }, []);
 
-    const schema = useMemo(() => buildAccountNotificationsSchema(), []);
+    const { data: pushList, error: pushError } = useListPushSubscriptions();
+    const pushColumn = pushColumnOf(pushList, Boolean(pushError));
+    const hasQuietHours = pushColumn === "no-device" || pushColumn === "ready";
+
+    const schema = useMemo(
+        () => buildAccountNotificationsSchema(dictionary),
+        [dictionary]
+    );
 
     const form = useForm<AccountNotificationsFormValues>({
         resolver: zodResolver(schema),
-        defaultValues: DEFAULT_NOTIFICATION_PREFERENCES,
+        defaultValues: notificationsFormValues(
+            DEFAULT_NOTIFICATION_PREFERENCES,
+            ""
+        ),
     });
 
+    // Not `account`: its signed avatar URL changes on every read, which would drop unsaved edits.
+    const saved = account?.preferences.notifications;
+
     useEffect(() => {
-        if (account) {
-            form.reset(account.preferences.notifications);
+        if (saved) {
+            form.reset(
+                notificationsFormValues(saved, resolveBrowserTimeZone() ?? "")
+            );
         }
-    }, [account, form]);
+    }, [saved, form]);
 
     const askPermission = async () => {
         setPermission(await requestBrowserNotificationPermission());
@@ -82,30 +103,33 @@ export function AccountNotificationsForm({
                 className="flex w-full flex-1 flex-col gap-6"
                 onSubmit={form.handleSubmit((values) =>
                     updateNotificationsMutation.mutate({
-                        preferences: { notifications: values },
+                        preferences: {
+                            notifications: toNotificationsRequest(
+                                values,
+                                saved ?? DEFAULT_NOTIFICATION_PREFERENCES
+                            ),
+                        },
                     })
                 )}
             >
                 <SettingsSection
-                    description={notificationsCopy.typesDescription}
+                    description={
+                        pushColumn === "loading" || pushColumn === "ready"
+                            ? notificationsCopy.typesDescriptionPush
+                            : notificationsCopy.typesDescription
+                    }
                     headingLevel={3}
                     title={notificationsCopy.typesTitle}
                 >
-                    <div className="flex flex-col gap-4">
-                        {TYPE_ORDER.map((type) => (
-                            <HookFormSwitch<AccountNotificationsFormValues>
-                                description={
-                                    notificationsCopy.types[type].description
-                                }
-                                key={type}
-                                label={notificationsCopy.types[type].label}
-                                name={type}
-                            />
-                        ))}
-                    </div>
+                    <NotificationTypeSwitches pushColumn={pushColumn} />
                 </SettingsSection>
+                {hasQuietHours && <QuietHoursFields />}
                 <SettingsSection
-                    description={notificationsCopy.browserDescription}
+                    description={
+                        hasQuietHours
+                            ? `${notificationsCopy.browserDescription} ${notificationsCopy.browserQuietNote}`
+                            : notificationsCopy.browserDescription
+                    }
                     headingLevel={3}
                     title={notificationsCopy.browserTitle}
                 >

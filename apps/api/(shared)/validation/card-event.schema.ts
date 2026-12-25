@@ -1,14 +1,15 @@
 import {
     type AnswerQuestionsInput,
     answerQuestionsInputSchema,
-    type CardCommentInput,
-    cardCommentInputSchema,
+    cardCommentCreateInputSchema,
+    cardCommentEditSchema,
     type MarkInfraPendingInput,
     markInfraPendingInputSchema,
     type SuggestionTargetInput,
     suggestionTargetSchema,
 } from "@repo/kanban-contract";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
+import type { z } from "zod";
 
 type Parsed<T> = { ok: true; value: T } | { ok: false; response: Response };
 
@@ -20,8 +21,19 @@ const validationFailed = (): { ok: false; response: Response } => ({
     ),
 });
 
-export function parseCardComment(body: unknown): Parsed<CardCommentInput> {
-    const parsed = cardCommentInputSchema.safeParse(body);
+export function parseCreateCardComment(
+    body: unknown
+): Parsed<z.infer<typeof cardCommentCreateInputSchema>> {
+    const parsed = cardCommentCreateInputSchema.safeParse(body);
+    return parsed.success
+        ? { ok: true, value: parsed.data }
+        : validationFailed();
+}
+
+export function parseCardCommentEdit(
+    body: unknown
+): Parsed<z.infer<typeof cardCommentEditSchema>> {
+    const parsed = cardCommentEditSchema.safeParse(body);
     return parsed.success
         ? { ok: true, value: parsed.data }
         : validationFailed();

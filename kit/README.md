@@ -82,8 +82,13 @@ local.
 A coluna Rascunhos roda o comando do bloco `specAuthoring` do `board.yml` (padrão `/spec`). O
 repositório precisa de um `/spec` com a seção "Modo board" deste kit, ou de outro comando que siga o mesmo
 contrato: ler o pedido no `get_card`, os anexos com `get_attachment`, perguntar com `ask` e gravar a spec
-em `specAuthoring.path` na branch do card. Sem `.claude/commands/spec.md`, o `apply.mjs` pula a seção e
+em `specAuthoring.path` na branch do card. Quando a spec já existe na branch, o comando a ajusta a partir de
+`feedback.request`, sem reescrever do zero. Sem `.claude/commands/spec.md`, o `apply.mjs` pula a seção e
 avisa.
+
+Com o kit 10, a escrita pode propor a divisão de um pedido grande: o agente pergunta no card e, com o "sim",
+encerra a etapa com as partes em `complete_stage.split`, sem arquivo de spec. Repositórios num kit anterior
+continuam gravando uma spec por pedido.
 
 ### Descoberta de specs
 
@@ -101,6 +106,9 @@ num runner local, numa branch própria, e abre a PR do que foi arquivado. O coma
 sem ela o board recusa a auditoria com `BACKLOG_AUDIT_KIT_OUTDATED`. Quem importou antes da versão 4 do kit roda
 `node kit/apply.mjs ../caminho/do/repositorio --update` para receber a subseção. Atualize também o
 runner: um runner anterior à auditoria não relata o tipo e a execução termina como `runner_outdated`.
+
+A partir da versão 10, só essa auditoria escreve `specs/BACKLOG.md` e `specs/reference/AUDIT.md`. O fechamento
+de uma spec no `/test` mexe só na spec, e o board a acha pela pasta.
 
 ## Etapa de PR
 

@@ -32,6 +32,18 @@ const pullRequestOpenMessage = (
         ? stepCopy.pullRequestOpenDiscard
         : stepCopy.pullRequestOpen;
 
+/** Without a runner online the card asks for one; a kept session names the runner it waits for. */
+function waitTemplate(
+    offline: boolean,
+    continuesOn: string | null,
+    copy: { offline: string; continues: string; fresh: string }
+): string {
+    if (offline) {
+        return copy.offline;
+    }
+    return continuesOn === null ? copy.fresh : copy.continues;
+}
+
 /** One sentence for what happens next on the card. */
 export function nextStepOf(
     { card, status, config, availability, formatDateTime }: NextStepInput,
@@ -43,6 +55,8 @@ export function nextStepOf(
         stepCopy.unknownStage;
     const column = columnOf(card.stageKey);
     const offline = availability?.tone === "offline";
+    const continuesOn = card.activeRun?.continuesOn ?? null;
+    const runner = continuesOn ?? "";
 
     switch (status.kind) {
         case "running":
@@ -62,8 +76,12 @@ export function nextStepOf(
                 tone: "waiting",
                 needsRunner: offline,
                 message: fillMessage(
-                    offline ? stepCopy.retryOffline : stepCopy.retry,
-                    { column, when }
+                    waitTemplate(offline, continuesOn, {
+                        offline: stepCopy.retryOffline,
+                        continues: stepCopy.retryContinues,
+                        fresh: stepCopy.retry,
+                    }),
+                    { column, when, runner }
                 ),
             };
         }
@@ -72,8 +90,16 @@ export function nextStepOf(
                 tone: "waiting",
                 needsRunner: offline,
                 message: fillMessage(
-                    offline ? stepCopy.usageLimitOffline : stepCopy.usageLimit,
-                    { column, when: formatDateTime(status.resumeAt) }
+                    waitTemplate(offline, continuesOn, {
+                        offline: stepCopy.usageLimitOffline,
+                        continues: stepCopy.usageLimitContinues,
+                        fresh: stepCopy.usageLimit,
+                    }),
+                    {
+                        column,
+                        when: formatDateTime(status.resumeAt),
+                        runner,
+                    }
                 ),
             };
         case "queued":
@@ -89,16 +115,18 @@ export function nextStepOf(
                 message: fillMessage(stepCopy.dispatchPaused, { column }),
             };
         case "waiting_runner": {
-            let template = stepCopy.waitingRunner;
-            if (offline) {
-                template = stepCopy.waitingRunnerOffline;
-            } else if (availability?.tone === "busy") {
-                template = stepCopy.waitingRunnerBusy;
-            }
+            const template = waitTemplate(offline, continuesOn, {
+                offline: stepCopy.waitingRunnerOffline,
+                continues: stepCopy.waitingRunnerContinues,
+                fresh:
+                    availability?.tone === "busy"
+                        ? stepCopy.waitingRunnerBusy
+                        : stepCopy.waitingRunner,
+            });
             return {
                 tone: "waiting",
                 needsRunner: offline,
-                message: fillMessage(template, { column }),
+                message: fillMessage(template, { column, runner }),
             };
         }
         case "failed":

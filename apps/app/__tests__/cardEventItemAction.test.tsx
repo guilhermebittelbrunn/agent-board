@@ -72,6 +72,7 @@ const EXPECTED: Record<CardAction, string> = {
     stop: "joao-pm parou a etapa",
     approve_spec: "joao-pm aprovou a tarefa",
     discard_spec: "joao-pm descartou a tarefa",
+    spec_split: "joao-pm dividiu o pedido em tarefas",
     infra_pending_done:
         "joao-pm marcou uma pendência de infraestrutura como feita",
     infra_pending_reopened: "joao-pm reabriu uma pendência de infraestrutura",

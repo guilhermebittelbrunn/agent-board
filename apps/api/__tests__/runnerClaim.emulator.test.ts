@@ -253,6 +253,7 @@ describe("runner claim against the Firestore emulator", () => {
             health: null,
             verifies: false,
             slots: 2,
+            liveMessages: false,
         };
 
         const now = new Date();
@@ -300,6 +301,7 @@ describe("runner claim against the Firestore emulator", () => {
             health: null,
             verifies: false,
             slots: 1,
+            liveMessages: false,
         };
 
         const whileBusy = await runnerRepository.claimNext(

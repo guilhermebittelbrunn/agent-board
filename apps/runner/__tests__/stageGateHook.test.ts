@@ -49,6 +49,40 @@ describe("stage gate hook", () => {
         await failing.gate.shutdown();
     });
 
+    it("refuses for the push before running the command, and verifies the outcome the push check left", async () => {
+        const answer = (output: object) => () =>
+            Promise.resolve(JSON.stringify({ hookSpecificOutput: output }));
+        const deny = answer({ permissionDecision: "deny" });
+        const warned = answer({
+            permissionDecision: "allow",
+            updatedInput: { outcome: "success", unpushedWork: {} },
+        });
+        const failed = answer({
+            permissionDecision: "allow",
+            updatedInput: { outcome: "failed" },
+        });
+        const { gate, config } = await open("echo x >> runs.txt; false");
+        const runs = () =>
+            readFile(path.join(dir, "runs.txt"), "utf8").catch(() => "");
+
+        expect(await handleGateInput(input, config, deny)).toBe(await deny());
+        expect(await handleGateInput(input, config, failed)).toBe(
+            await failed()
+        );
+        expect(await runs()).toBe("");
+
+        const refused = JSON.parse(
+            await handleGateInput(input, config, warned)
+        );
+        expect(refused.hookSpecificOutput.permissionDecision).toBe("deny");
+        expect(await runs()).toBe("x\n");
+        await handleGateInput(input, config, warned);
+        expect(await handleGateInput(input, config, warned)).toBe(
+            await warned()
+        );
+        await gate.shutdown();
+    });
+
     it("fails, so the session blocks the call, on a wrong token or a runner gone", async () => {
         const { gate, config } = await open("true");
 

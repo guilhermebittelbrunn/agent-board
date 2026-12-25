@@ -96,6 +96,7 @@ describe("CardBaseChecksFailure", () => {
         fireEvent.click(screen.getByRole("button", { name: copy.openFix }));
 
         expect(screen.getByTestId("new-spec-dialog")).toBeTruthy();
+        expect(dialogProps.current?.originSlug).toBe("login");
         const text = dialogProps.current?.initialText as string;
         expect(text.startsWith("Corrigir o CI de main")).toBe(true);
         expect(text).toContain("Login pelo GitHub (login, PR #12)");
@@ -113,6 +114,52 @@ describe("CardBaseChecksFailure", () => {
         expect(pushMock).toHaveBeenCalledWith(
             expect.stringContaining("fix-base-ci")
         );
+    });
+
+    const delivered = (revert: "merged" | null) =>
+        ({
+            ...card,
+            lane: "done",
+            pullRequest: { number: 12, state: "merged" },
+            deliveryRevert: revert && {
+                deliveryNumber: 12,
+                requestedAt: "2026-12-24T10:00:00.000Z",
+                pullRequest: { state: revert },
+                error: null,
+            },
+        }) as unknown as CardDTO;
+    const drawDelivered = (revert: "merged" | null, executor: object | null) =>
+        render(
+            <CardBaseChecksFailure
+                board={board("operator", executor)}
+                boardsDictionary={boardsDictionary}
+                card={delivered(revert)}
+                pullRequest={pullRequest}
+            />
+        );
+    const revertAction = boardsDictionary.cardDetail.pullRequest.revert.action;
+
+    it("offers the revert beside the fix, and alone without an executor", () => {
+        drawDelivered(null, {});
+        expect(screen.getByRole("button", { name: copy.openFix })).toBeTruthy();
+        expect(screen.getByRole("button", { name: revertAction })).toBeTruthy();
+        cleanup();
+
+        drawDelivered(null, null);
+        expect(screen.queryByRole("button", { name: copy.openFix })).toBeNull();
+        expect(screen.getByRole("button", { name: revertAction })).toBeTruthy();
+    });
+
+    it("trades the failure badge for the reverted one and drops both actions", () => {
+        drawDelivered("merged", {});
+
+        expect(
+            screen.getByText(boardsDictionary.board.card.reverted)
+        ).toBeTruthy();
+        expect(
+            screen.queryByText(boardsDictionary.board.card.baseChecksFailed)
+        ).toBeNull();
+        expect(screen.queryAllByRole("button")).toHaveLength(0);
     });
 
     it("hides the button without the trigger role or without an executor", () => {

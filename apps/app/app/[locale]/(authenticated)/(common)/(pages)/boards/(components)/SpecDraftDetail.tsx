@@ -1,6 +1,7 @@
 "use client";
 
 import { Badge } from "@repo/design-system/components/ui/badge";
+import { Button } from "@repo/design-system/components/ui/button";
 import { Card } from "@repo/design-system/components/ui/card";
 import { Skeleton } from "@repo/design-system/components/ui/skeleton";
 import { cn } from "@repo/design-system/lib/utils";
@@ -8,6 +9,7 @@ import { getDictionary } from "@repo/internationalization/client";
 import {
     canPrioritizeCards,
     canTriggerStages,
+    cardRunActions,
     draftStatus,
     SPEC_STAGE_KEY,
 } from "@repo/kanban-contract";
@@ -19,6 +21,7 @@ import { GitBranch } from "lucide-react";
 import { type ReactNode, useEffect, useRef } from "react";
 import { EmptyState } from "@/shared/components/ui/EmptyState";
 import { LoadErrorState } from "@/shared/components/ui/LoadErrorState";
+import { useMyAccount } from "@/shared/hooks/useMyAccount";
 import { useFormatDisplayDateTime } from "@/shared/lib/formatDisplayDateTime";
 import { queryKeys } from "@/shared/lib/queryKeys";
 import { useFindCardSpecBySlug } from "../(hooks)/useFindCardSpecBySlug";
@@ -31,6 +34,8 @@ import { draftStatusBadge } from "./draftCardStatus";
 import { FollowupOrigin } from "./FollowupOrigin";
 import { ApproveSpecButton, DiscardDraftButton } from "./SpecDraftActions";
 import { SpecMarkdown } from "./SpecMarkdown";
+import { SplitOrigin } from "./SplitOrigin";
+import { SplitPartsPanel } from "./SplitPartsPanel";
 import { TurnActorIcon } from "./TurnActorIcon";
 import { draftTurnActor } from "./turnActor";
 
@@ -46,6 +51,8 @@ type SpecDraftDetailProps = {
     embedded?: boolean;
     onRunCommand: (card: CardDTO, command: CardRunCommand) => void;
     onDiscarded: () => void;
+    /** The person asked for the drafts of a split; this layout is gone once they exist. */
+    onSplit?: () => void;
 };
 
 /** The agent pushes a new draft at the end of each round, which is when the card changes. */
@@ -153,22 +160,30 @@ export function SpecDraftDetail({
     embedded = false,
     onRunCommand,
     onDiscarded,
+    onSplit,
 }: SpecDraftDetailProps) {
     const formatDateTime = useFormatDisplayDateTime();
     const detailCopy = boardsDictionary.drafts.detail;
     const role = board.access.effectiveRole;
     const canTrigger = canTriggerStages(role);
     const canDecide = canPrioritizeCards(role);
-    const { approveSpecMutation, discardDraftMutation } = useSpecDraftCrud(
-        board.id
-    );
+    const {
+        approveSpecMutation,
+        discardDraftMutation,
+        createSplitDraftsMutation,
+    } = useSpecDraftCrud(board.id);
     const { data: events } = useListCardEvents(board.id, card.slug);
+    const { data: account } = useMyAccount();
     const rounds = events.filter(
         (event) =>
             event.type === "question" && event.stageKey === SPEC_STAGE_KEY
     ).length;
     const status = draftStatus(card);
     const badge = draftStatusBadge(status, boardsDictionary);
+    const { revise: canRevise } = cardRunActions(card, {
+        canTrigger,
+        executorAvailable: board.executor !== null,
+    });
 
     return (
         <div className="flex w-full min-w-0 flex-col gap-6">
@@ -218,6 +233,13 @@ export function SpecDraftDetail({
                                 followup={card.request.followup}
                             />
                         ) : null}
+                        {card.request?.split ? (
+                            <SplitOrigin
+                                boardId={board.id}
+                                boardsDictionary={boardsDictionary}
+                                split={card.request.split}
+                            />
+                        ) : null}
                     </div>
                     {canDecide ? (
                         <DiscardDraftButton
@@ -237,6 +259,7 @@ export function SpecDraftDetail({
                         boardsDictionary={boardsDictionary}
                         canTrigger={canTrigger}
                         card={card}
+                        currentUserId={account?.id}
                         onCommand={onRunCommand}
                         showOrphan={false}
                         showState={false}
@@ -257,27 +280,72 @@ export function SpecDraftDetail({
                         boardsDictionary={boardsDictionary}
                         card={card}
                         task={
-                            <DraftSpecPanel
+                            status === "split" && card.split ? (
+                                <SplitPartsPanel
+                                    boardsDictionary={boardsDictionary}
+                                    canCreate={canTrigger}
+                                    isCreating={
+                                        createSplitDraftsMutation.isPending
+                                    }
+                                    key={card.split.runId}
+                                    onCreate={(slugs) => {
+                                        onSplit?.();
+                                        createSplitDraftsMutation.mutate({
+                                            card,
+                                            slugs,
+                                        });
+                                    }}
+                                    split={card.split}
+                                />
+                            ) : (
+                                <DraftSpecPanel
                                 actions={
-                                    canDecide ? (
-                                        <ApproveSpecButton
-                                            boardsDictionary={boardsDictionary}
-                                            card={card}
-                                            isPending={
-                                                approveSpecMutation.isPending
-                                            }
-                                            onApprove={(target) =>
-                                                approveSpecMutation.mutate(
-                                                    target
-                                                )
-                                            }
-                                        />
+                                    canDecide || canRevise ? (
+                                        <div className="@container">
+                                            <div className="flex @md:flex-row flex-col @md:items-start gap-2">
+                                                {canDecide ? (
+                                                    <div className="min-w-0 @md:flex-1">
+                                                        <ApproveSpecButton
+                                                            boardsDictionary={
+                                                                boardsDictionary
+                                                            }
+                                                            card={card}
+                                                            isPending={
+                                                                approveSpecMutation.isPending
+                                                            }
+                                                            onApprove={(
+                                                                target
+                                                            ) =>
+                                                                approveSpecMutation.mutate(
+                                                                    target
+                                                                )
+                                                            }
+                                                        />
+                                                    </div>
+                                                ) : null}
+                                                {canRevise ? (
+                                                    <Button
+                                                        onClick={() =>
+                                                            onRunCommand(
+                                                                card,
+                                                                "revise"
+                                                            )
+                                                        }
+                                                        type="button"
+                                                        variant="outline"
+                                                    >
+                                                        {detailCopy.revise}
+                                                    </Button>
+                                                ) : null}
+                                            </div>
+                                        </div>
                                     ) : null
                                 }
                                 board={board}
                                 boardsDictionary={boardsDictionary}
                                 card={card}
                             />
+                            )
                         }
                     />
                 </div>

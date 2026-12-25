@@ -19,11 +19,13 @@ describe("claimRequest", () => {
             kinds: [...BOARD_RUN_KINDS],
             slots: 1,
             verifies: true,
+            liveMessages: true,
         });
         expect(claimRequest(null)).toEqual({
             kinds: [...BOARD_RUN_KINDS],
             slots: 1,
             verifies: true,
+            liveMessages: true,
         });
     });
 
@@ -115,12 +117,14 @@ describe("createRunnerApi", () => {
                 kinds: ["card", "discovery", "audit", "setup"],
                 slots: 1,
                 verifies: true,
+                liveMessages: true,
             },
             {
                 version: "abc1234",
                 kinds: ["card", "discovery", "audit", "setup"],
                 slots: 1,
                 verifies: true,
+                liveMessages: true,
             },
         ]);
     });
@@ -177,9 +181,12 @@ describe("createRunnerApi heartbeat", () => {
             ],
         };
 
-        await api.heartbeat("run1", 0);
-        await api.heartbeat("run1", 1, null);
-        const answer = await api.heartbeat("run1", 2, batch);
+        await api.heartbeat("run1", { turns: 0 });
+        await api.heartbeat("run1", { turns: 1, session: null });
+        const answer = await api.heartbeat("run1", {
+            turns: 2,
+            session: batch,
+        });
 
         expect(bodies).toEqual([
             { turns: 0 },
@@ -187,6 +194,34 @@ describe("createRunnerApi heartbeat", () => {
             { turns: 2, session: batch },
         ]);
         expect(answer.sessionSeq).toBe(1);
+    });
+});
+
+describe("createRunnerApi heartbeat deliveries", () => {
+    it("sends the confirmed comment ids only when there are some", async () => {
+        const bodies: unknown[] = [];
+        const fakeFetch = ((_url: string, init?: RequestInit) => {
+            bodies.push(JSON.parse(String(init?.body)));
+            return Promise.resolve(
+                new Response(JSON.stringify({ data: { active: true } }), {
+                    status: 200,
+                })
+            );
+        }) as typeof fetch;
+        const api = createRunnerApi(
+            "http://localhost:3002",
+            "kbl_token",
+            fakeFetch,
+            { version: null, health: () => null }
+        );
+
+        await api.heartbeat("run1", { turns: 1, delivered: [] });
+        await api.heartbeat("run1", { turns: 2, delivered: ["ev1"] });
+
+        expect(bodies).toEqual([
+            { turns: 1 },
+            { turns: 2, delivered: ["ev1"] },
+        ]);
     });
 });
 
@@ -208,8 +243,8 @@ describe("createRunnerApi heartbeat denials", () => {
             { version: null, health: () => null }
         );
 
-        await api.heartbeat("run1", 1, null, 0);
-        await api.heartbeat("run1", 2, null, 3);
+        await api.heartbeat("run1", { turns: 1, permissionDenials: 0 });
+        await api.heartbeat("run1", { turns: 2, permissionDenials: 3 });
 
         expect(bodies).toEqual([
             { turns: 1 },

@@ -1,6 +1,7 @@
 import type { CardEventDTO } from "@repo/sdk/src/types";
 import { describe, expect, it } from "vitest";
 import { toCycleDetail } from "@/(shared)/lib/cycle-detail";
+import type { CardRecord } from "@/(shared)/mappers/card.mapper";
 import type { CycleRecord } from "@/(shared)/mappers/cycle.mapper";
 
 const AT = "2026-11-27T22:00:00.000Z";
@@ -10,7 +11,14 @@ const cycle = {
     boardId: "b1",
     status: "running",
     endReason: null,
-    options: { until: "pull_request", concurrency: 1, onFailure: "skip" },
+    origin: "manual",
+    executorPlan: [],
+    options: {
+        until: "pull_request",
+        concurrency: 1,
+        onFailure: "skip",
+        requestedExecutor: "auto",
+    },
     items: [
         {
             slug: "alpha",
@@ -20,8 +28,11 @@ const cycle = {
             code: null,
             startedAt: AT,
             endedAt: null,
+            removedBy: null,
+            contendsOn: [],
         },
     ],
+    queueChanges: [],
     startedBy: { userId: "u1", login: "octo" },
     stoppedBy: null,
     pausedAt: null,
@@ -69,6 +80,45 @@ const report = (overrides: Partial<CardEventDTO> = {}) =>
     }) as CardEventDTO;
 
 describe("toCycleDetail", () => {
+    it("leaves out the card of a removed item and names who changed the queue", () => {
+        const by = { userId: "u2", login: "hubot" };
+        const card = (slug: string) =>
+            ({
+                id: `b1__${slug}`,
+                slug,
+                spec: { contendsOn: [], dependsOn: [] },
+                runs: [],
+                pullRequest: null,
+                request: null,
+            }) as unknown as CardRecord;
+        const detail = toCycleDetail(
+            {
+                ...cycle,
+                items: [
+                    ...cycle.items,
+                    {
+                        ...cycle.items[0],
+                        slug: "beta",
+                        cardId: "b1__beta",
+                        status: "removed",
+                        removedBy: by,
+                    },
+                ],
+                queueChanges: [{ kind: "remove", slug: "beta", by, at: AT }],
+            } as CycleRecord,
+            [card("alpha"), card("beta")],
+            Array.from({ length: 12 }, (_, index) =>
+                report({ id: `ev${index}` } as Partial<CardEventDTO>)
+            )
+        );
+
+        expect(detail.cards.map((entry) => entry.slug)).toEqual(["alpha"]);
+        expect(detail.queueChanges).toEqual([
+            { kind: "remove", slug: "beta", byLogin: "hubot", at: AT },
+        ]);
+        expect(detail.activity).toHaveLength(10);
+    });
+
     it("numbers each decision and attaches its review", () => {
         const detail = toCycleDetail(cycle, [], [report()]);
 

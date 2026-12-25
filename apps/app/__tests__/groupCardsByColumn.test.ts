@@ -177,6 +177,23 @@ describe("groupCardsByColumn", () => {
         expect(grouped.notReady).toEqual([]);
     });
 
+    it("keeps drafts created together in their part order", () => {
+        const part = (slug: string, order: number) =>
+            card(slug, {
+                lane: "drafts",
+                stageKey: "spec",
+                ready: false,
+                order,
+            });
+
+        expect(
+            groupCardsByColumn(
+                [part("alpha", 1), part("zulu", 0)],
+                config
+            ).columns[0]?.cards.map((item) => item.slug)
+        ).toEqual(["zulu", "alpha"]);
+    });
+
     it("orders stage columns by the oldest move first", () => {
         expect(
             slugsByColumn([

@@ -47,6 +47,7 @@ describe("cardEventMapper", () => {
             author: { kind: "agent", name: "desenvolvedor" },
             markdown: "### Develop",
             outcome: "success",
+            unpushedWork: null,
             decisions: [],
             infraPending: [],
             infraPendingDone: {},
@@ -198,6 +199,31 @@ describe("cardEventMapper", () => {
                 (event as { suggestionStates: object }).suggestionStates
             )
         ).toEqual(["0", "1"]);
+    });
+
+    it("reads unpushed work back and drops a malformed one", () => {
+        const read = (unpushedWork: unknown) =>
+            cardEventMapper.toDTO({
+                ...row({
+                    ...base,
+                    type: "report",
+                    author: { kind: "agent", name: "desenvolvedor" },
+                    markdown: "### Develop",
+                    outcome: "success",
+                }),
+                unpushedWork: unpushedWork as never,
+            });
+        const pending = {
+            state: "pending",
+            commits: 1,
+            fileCount: 1,
+            files: ["a.ts"],
+        };
+
+        expect(read(pending)).toMatchObject({ unpushedWork: pending });
+        expect(read({ state: "pending" })).toMatchObject({
+            unpushedWork: null,
+        });
     });
 
     it("reads the suggestion an action refers to", () => {
@@ -525,5 +551,36 @@ describe("cardEventMapper discard events", () => {
                 target: "done",
             })
         ).toMatchObject({ type: "reopened", target: "tasks" });
+    });
+});
+
+describe("comment delivery", () => {
+    const written = row({
+        ...base,
+        type: "comment",
+        author: { kind: "person", userId: "u1", login: "octo" },
+        markdown: "oi",
+    });
+    const sent = (status: string) =>
+        cardEventMapper.toDTO({
+            ...written,
+            delivery: { runId: "r1", status, deliveredAt: stamp },
+        });
+
+    it("reads a comment stored before delivery existed as only published", () => {
+        const { delivery: _absent, ...stored } = written;
+
+        expect(cardEventMapper.toDTO(stored)).toMatchObject({ delivery: null });
+        expect(sent("delivered")).toMatchObject({
+            delivery: { runId: "r1", status: "delivered", deliveredAt: AT },
+        });
+    });
+
+    it.each([
+        ["pending", false],
+        ["delivered", false],
+        ["undelivered", true],
+    ])("lets the author change a %s comment: %s", (status, editable) => {
+        expect(toCardEventView(sent(status), "u1").isOwn).toBe(editable);
     });
 });

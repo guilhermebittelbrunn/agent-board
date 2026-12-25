@@ -84,6 +84,15 @@ export const sharedUtilsTranslations = {
                 "O GitHub App do board não tem permissão para fazer isso neste repositório. Peça a quem administra o App para conceder Contents e Pull requests em Read and write e aceitar o pedido na instalação.",
             GITHUB_PULL_REQUEST_REJECTED:
                 "O GitHub recusou a PR. Confira se a branch do card está no repositório e tem commits que a base não tem.",
+            DELIVERY_NOT_REVERTIBLE:
+                "Só dá para reverter um card concluído pelo merge da PR.",
+            DELIVERY_ALREADY_REVERTED: "Esta entrega já foi revertida.",
+            DELIVERY_REVERT_IN_PROGRESS:
+                "O board já está abrindo a PR de revert deste card. Aguarde e confira de novo.",
+            DELIVERY_REVERT_REJECTED:
+                "O GitHub não conseguiu criar o revert. O motivo mais comum é conflito com mudanças que entraram depois. Reverta pela PR original.",
+            DELIVERY_REVERT_PERMISSION_MISSING:
+                "O GitHub App do board não tem permissão para criar este revert. Confira Contents e Pull requests em Read and write. Se a PR mexeu em .github/workflows/, o App pode precisar também de Workflows.",
             PULL_REQUEST_NOT_OPEN: "A PR do card não está aberta.",
             PULL_REQUEST_HEAD_CHANGED:
                 "A PR recebeu commits novos desde a última leitura. Confira e tente de novo.",
@@ -133,6 +142,8 @@ export const sharedUtilsTranslations = {
                 "Essa sugestão não está mais no relatório da etapa.",
             CARD_SUGGESTION_ALREADY_DECIDED:
                 "Alguém já decidiu essa sugestão. A lista foi atualizada.",
+            CARD_START_ON_RELEASE_UNAVAILABLE:
+                "Só dá para marcar uma tarefa bloqueada apenas por dependência. Atualize a página e confira o card.",
             CARD_NOT_READY:
                 "Este card ainda não está pronto para sair de Tarefas.",
             AGENT_DISCARD_NOT_ALLOWED:
@@ -167,6 +178,12 @@ export const sharedUtilsTranslations = {
             CARD_RUN_ACTIVE:
                 "Este card já está rodando uma etapa. Pare a execução ou espere ela terminar.",
             CARD_RUN_NOT_ACTIVE: "Este card não está rodando nenhuma etapa.",
+            LIVE_COMMENT_CLOUD_RUN:
+                "Esta etapa roda na nuvem e não recebe mensagens. Publique como comentário.",
+            LIVE_COMMENT_RUNNER_OUTDATED:
+                "O runner desta etapa não recebe mensagens. Atualize o runner ou publique como comentário.",
+            LIVE_COMMENT_LIMIT_REACHED:
+                "Já há 5 mensagens esperando o agente. Aguarde ou publique como comentário.",
             CARD_CONTINUE_UNAVAILABLE:
                 "Esta etapa não tem sessão guardada para continuar. Rode de novo.",
             CARD_CONTINUE_LIMIT_REACHED:
@@ -188,8 +205,18 @@ export const sharedUtilsTranslations = {
             CARD_DRAFT_NOT_APPROVED:
                 "Este card ainda é um rascunho. Aprove a tarefa para ele entrar em Tarefas.",
             CARD_NOT_DRAFT: "Este card não está mais em Rascunhos.",
+            CARD_DRAFT_FEEDBACK_REQUIRED:
+                "Esta tarefa já está pronta. Escreva o que mudar para rodar de novo.",
             CARD_SPEC_NOT_READY:
                 "A tarefa ainda não está pronta: espere a rodada terminar e responda às perguntas abertas.",
+            CARD_SPLIT_NOT_READY:
+                "Não há divisão pronta neste rascunho. Espere a rodada terminar e tente de novo.",
+            CARD_SPLIT_CHANGED:
+                "A divisão mudou desde que você abriu o card. Confira as partes de novo.",
+            CARD_SPLIT_ALREADY_DECIDED:
+                "Os rascunhos desta divisão já foram criados.",
+            CARD_SPLIT_NOT_REOPENABLE:
+                "Este pedido foi dividido em outras tarefas e não reabre. Abra uma das partes ou crie uma tarefa nova.",
             CARD_SPEC_DRAFT_MISSING:
                 "O rascunho da tarefa não está na branch do card. Rode a escrita de novo.",
             CARD_SPEC_DRAFT_INVALID:
@@ -209,6 +236,8 @@ export const sharedUtilsTranslations = {
                 "Uma dependência desta tarefa não está no índice do backlog.",
             CARD_SPEC_STATUS_NOT_APPROVABLE:
                 "Só tarefas com o status aprovável do board podem ser aprovadas pelo painel.",
+            CARD_COMMENT_ATTACHMENT_INVALID:
+                "Uma das imagens não pôde ser anexada. Remova e envie de novo, em PNG, JPEG ou WebP.",
             SPEC_DRAFT_ATTACHMENT_INVALID:
                 "Um dos anexos não foi encontrado ou não é seu. Remova e envie de novo.",
             SPEC_DRAFT_ATTACHMENT_TYPE_NOT_ALLOWED:
@@ -225,6 +254,11 @@ export const sharedUtilsTranslations = {
                 "Duas tarefas ao mesmo tempo precisam de duas vagas de runner online: dois runners, ou um iniciado com --slots 2.",
             CYCLE_NOT_ACTIVE: "Este ciclo já terminou.",
             CYCLE_NOT_STARTED: "Este ciclo ainda está na fila.",
+            CYCLE_ITEM_NOT_FOUND: "Esta tarefa não está neste ciclo.",
+            CYCLE_ITEM_STARTED: "Esta tarefa já começou a rodar.",
+            CYCLE_ITEM_LEFT: "Esta tarefa já saiu da fila deste ciclo.",
+            CYCLE_ORDER_CHANGED:
+                "A ordem da fila mudou. Confira a ordem atual e tente de novo.",
             CYCLE_DECISION_NOT_FOUND: "Decisão não encontrada neste ciclo.",
             CYCLE_DECISION_ALREADY_APPLIED:
                 "A mudança desta decisão já foi aplicada.",
@@ -246,6 +280,13 @@ export const sharedUtilsTranslations = {
             CREDENTIAL_FIRE_URL_INVALID:
                 "Use a Fire URL do gatilho de API da tarefa agendada.",
             CREDENTIAL_NOT_FOUND: "Credencial não encontrada.",
+            CHAT_WEBHOOK_URL_INVALID:
+                "Use a URL de um webhook do Discord, no formato https://discord.com/api/webhooks/<id>/<token>.",
+            CHAT_WEBHOOK_URL_REQUIRED:
+                "Cole a URL do webhook para configurar o canal.",
+            CHAT_WEBHOOK_NOT_FOUND: "Este board não tem webhook do Discord.",
+            CHAT_WEBHOOK_ENCRYPTION_NOT_CONFIGURED:
+                "O webhook do Discord está desligado neste ambiente: falta a chave que cifra a URL.",
             RUNNER_TOKEN_INVALID: "Token do runner inválido.",
             RUNNER_REVOKED: "Este runner foi revogado. Registre de novo.",
             RUNNER_CODE_INVALID:
@@ -302,7 +343,13 @@ export const sharedUtilsTranslations = {
             AGENT_SPEC_DRAFT_MISSING:
                 "O rascunho não está na branch do card. Faça commit e push do arquivo antes de encerrar a escrita.",
             AGENT_SPEC_DRAFT_INVALID:
-                "O cabeçalho do rascunho não abre ou não traz o id deste card. Corrija o arquivo, faça commit e push e encerre de novo.",
+                "O cabeçalho do rascunho não abre, não traz o id deste card ou não lista em depends_on as partes de que ele depende. Corrija o arquivo, faça commit e push e encerre de novo.",
+            AGENT_SPLIT_NOT_ALLOWED:
+                "A divisão só vale no fim com sucesso da escrita de um rascunho, fora de ciclo e de proposta aceita sem refinamento.",
+            AGENT_SPLIT_NOT_CONFIRMED:
+                "Ninguém respondeu se o pedido deve ser dividido. Pergunte no card antes de mandar as partes.",
+            AGENT_SPLIT_INVALID:
+                "As partes se repetem ou estão fora de ordem. Cada dependência precisa apontar para uma parte anterior.",
             BACKLOG_AUDIT_ALREADY_ACTIVE:
                 "Já existe uma auditoria do backlog na fila, rodando ou com PR aberta.",
             BACKLOG_AUDIT_KIT_OUTDATED:

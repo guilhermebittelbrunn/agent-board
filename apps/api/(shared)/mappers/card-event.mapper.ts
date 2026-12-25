@@ -9,6 +9,9 @@ import {
     type CardEventType,
     type CardLane,
     type CardReopenTarget,
+    COMMENT_DELIVERY_STATUSES,
+    type CommentDelivery,
+    type CommentDeliveryStatus,
     DECISION_VERDICTS,
     type DecisionVerdict,
     isArtifactImageType,
@@ -29,11 +32,14 @@ import {
     stageDecisionSchema,
     stageSuggestionSchema,
     stageVerificationReportSchema,
+    type UnpushedWork,
+    unpushedWorkSchema,
 } from "@repo/kanban-contract";
 import type {
     CardArtifactDTO,
     CardEventDTO,
     CardEventViewDTO,
+    CommentAttachmentDTO,
     CycleDecisionReviewDTO,
     InfraPendingDoneDTO,
     SuggestionStateDTO,
@@ -73,11 +79,22 @@ export type SuggestionStateDocument = {
     draftSlug: string | null;
 };
 
+export type CardEventAttachment = {
+    id: string;
+    name: string;
+    contentType: ArtifactImageType;
+    size: number;
+};
+
 /**
  * What a card event stores. Every field exists on every document, `null` where the type
  * does not use it, so a query never has to tell a missing field from an empty one.
  */
 export type CardEventDocument = {
+    /** Pictures of a comment; `attachmentIds` mirrors their ids so one can be looked up. */
+    attachments?: CardEventAttachment[] | null;
+    attachmentIds?: string[] | null;
+    attachmentsExpiredAt?: Date | null;
     boardId: string;
     cardId: string;
     stageKey: string | null;
@@ -91,6 +108,7 @@ export type CardEventDocument = {
     answeredByEventId: string | null;
     artifact: CardArtifactDocument | null;
     outcome: StageOutcome | null;
+    unpushedWork: UnpushedWork | null;
     decisions: StageDecision[] | null;
     infraPending: string[] | null;
     infraPendingDone: Record<string, InfraPendingDoneDocument> | null;
@@ -105,6 +123,12 @@ export type CardEventDocument = {
     /** Copied from the run, so a cycle reads its activity in one query. */
     cycleId: string | null;
     editedAt: Date | null;
+    /** On a comment sent to a running session: where it ended up. */
+    delivery: {
+        runId: string;
+        status: CommentDeliveryStatus;
+        deliveredAt: Date | null;
+    } | null;
     action: CardAction | null;
     /** The executor a person asked for when triggering; `null` in automatic mode and on every other event. */
     requestedExecutor: "local" | "cloud" | null;
@@ -129,11 +153,13 @@ export type CardEventWrite = Pick<
         Pick<
             CardEventDocument,
             | "markdown"
+            | "attachments"
             | "questions"
             | "answers"
             | "questionEventId"
             | "artifact"
             | "outcome"
+            | "unpushedWork"
             | "decisions"
             | "infraPending"
             | "suggestions"
@@ -141,6 +167,7 @@ export type CardEventWrite = Pick<
             | "verification"
             | "runId"
             | "cycleId"
+            | "delivery"
             | "action"
             | "requestedExecutor"
             | "modelOverride"
@@ -167,6 +194,25 @@ const suggestionFieldsOf = (
     suggestion: write.suggestion ?? null,
 });
 
+/** The object path stays off the document: it is derived from the author, the id and the type. */
+const attachmentFieldsOf = (items: CardEventAttachment[] | null | undefined) =>
+    items?.length
+        ? {
+              attachments: items.map(({ id, name, contentType, size }) => ({
+                  id,
+                  name,
+                  contentType,
+                  size,
+              })),
+              attachmentIds: items.map((item) => item.id),
+              attachmentsExpiredAt: null,
+          }
+        : {
+              attachments: null,
+              attachmentIds: null,
+              attachmentsExpiredAt: null,
+          };
+
 export function cardEventDocument(write: CardEventWrite): CardEventDocument {
     return {
         boardId: write.boardId,
@@ -182,6 +228,7 @@ export function cardEventDocument(write: CardEventWrite): CardEventDocument {
         answeredByEventId: null,
         artifact: write.artifact ?? null,
         outcome: write.outcome ?? null,
+        unpushedWork: write.unpushedWork ?? null,
         decisions: write.decisions ?? null,
         infraPending: write.infraPending ?? null,
         infraPendingDone: null,
@@ -191,11 +238,13 @@ export function cardEventDocument(write: CardEventWrite): CardEventDocument {
         runId: write.runId ?? null,
         cycleId: write.cycleId ?? null,
         editedAt: null,
+        delivery: write.delivery ?? null,
         action: write.action ?? null,
         requestedExecutor: write.requestedExecutor ?? null,
         modelOverride: write.modelOverride ?? null,
         ...discardFieldsOf(write),
         expiresAt: write.expiresAt ?? null,
+        ...attachmentFieldsOf(write.attachments),
     };
 }
 
@@ -232,6 +281,28 @@ const asOutcome = (value: unknown): StageOutcome =>
 const asList = <T>(value: unknown): T[] =>
     Array.isArray(value) ? (value as T[]) : [];
 
+const asAttachments = (
+    value: unknown,
+    expiredAt: string | null
+): CommentAttachmentDTO[] =>
+    asList<unknown>(value).flatMap((item) => {
+        const { id, name, contentType, size } = asRecord(item);
+        return typeof id === "string" &&
+            typeof contentType === "string" &&
+            isArtifactImageType(contentType)
+            ? [
+                  {
+                      id,
+                      name: text(name),
+                      contentType,
+                      size: Number(size) || 0,
+                      previewUrl: null,
+                      expiredAt,
+                  },
+              ]
+            : [];
+    });
+
 /** Stored decisions are read back through the contract schema, so a bad one is dropped. */
 const asDecisions = (value: unknown): StageDecision[] =>
     asList<unknown>(value).flatMap((item) => {
@@ -254,6 +325,11 @@ const asSuggestions = (value: unknown): StageSuggestion[] =>
             return parsed.success ? [parsed.data] : [];
         })
         .slice(0, MAX_STAGE_SUGGESTIONS);
+
+const asUnpushedWork = (value: unknown): UnpushedWork | null => {
+    const parsed = unpushedWorkSchema.safeParse(value);
+    return parsed.success ? parsed.data : null;
+};
 
 function asActionSuggestion(
     value: unknown
@@ -359,6 +435,15 @@ function asSuggestionStates(
         }
     }
     return states;
+}
+
+function toDelivery(value: unknown): CommentDelivery | null {
+    const delivery = asRecord(value);
+    const runId = textOrNull(delivery.runId);
+    const status = delivery.status as CommentDeliveryStatus;
+    return runId === null || !COMMENT_DELIVERY_STATUSES.includes(status)
+        ? null
+        : { runId, status, deliveredAt: instantOrNull(delivery.deliveredAt) };
 }
 
 function toArtifact(value: unknown): CardArtifactDTO {
@@ -469,6 +554,7 @@ class CardEventMapper extends Mapper<CardEventFirestoreRow, CardEventDTO> {
                     type: "report",
                     markdown: text(row.markdown),
                     outcome: asOutcome(row.outcome),
+                    unpushedWork: asUnpushedWork(row.unpushedWork),
                     decisions: asDecisions(row.decisions),
                     infraPending: asInfraPending(row.infraPending),
                     infraPendingDone: asInfraPendingDone(row.infraPendingDone),
@@ -486,6 +572,11 @@ class CardEventMapper extends Mapper<CardEventFirestoreRow, CardEventDTO> {
                         row.editedAt == null
                             ? null
                             : normalizeFirestoreInstant(row.editedAt),
+                    attachments: asAttachments(
+                        row.attachments,
+                        instantOrNull(row.attachmentsExpiredAt)
+                    ),
+                    delivery: toDelivery(row.delivery),
                 };
             case "action":
                 return {
@@ -523,13 +614,15 @@ class CardEventMapper extends Mapper<CardEventFirestoreRow, CardEventDTO> {
 export const cardEventMapper = new CardEventMapper();
 
 /**
- * Only the author of a comment may edit or delete it; agent events and the request that
- * started a run are never editable, so the run's record stays what the agent received.
+ * Only the author of a comment may edit or delete it; agent events, the request that started a
+ * run and a comment a session is waiting for or took are never editable, so the run's record
+ * stays what the agent received.
  */
 export function isOwnComment(event: CardEventDTO, userId: string): boolean {
     return (
         event.type === "comment" &&
         event.runId === null &&
+        (event.delivery === null || event.delivery.status === "undelivered") &&
         event.author.kind === "person" &&
         event.author.userId === userId
     );

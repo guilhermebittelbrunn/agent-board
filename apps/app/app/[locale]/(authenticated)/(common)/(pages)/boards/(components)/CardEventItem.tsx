@@ -26,6 +26,8 @@ import {
 import { ArtifactPreviewContext } from "./artifactPreviewContext";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 import { ReadOnlyQuestion } from "./CardQuestions";
+import { CommentAttachments } from "./CommentAttachments";
+import { CommentDeliveryBadge } from "./CommentDeliveryBadge";
 import { githubFileUrl } from "./githubFileUrl";
 import { InfraPendingList } from "./InfraPendingList";
 import { infraPendingOf } from "./infraPendingOf";
@@ -33,6 +35,7 @@ import { type SpecLinkBase, SpecMarkdown } from "./SpecMarkdown";
 import { StageVerification } from "./StageVerification";
 import { type SuggestionActions, SuggestionList } from "./SuggestionList";
 import { shortSha } from "./shortSha";
+import { UnpushedWorkNotice } from "./UnpushedWorkNotice";
 
 export type CardEventActions = {
     onEditComment: (eventId: string, markdown: string) => Promise<unknown>;
@@ -204,9 +207,10 @@ function CommentEditor({
     timelineCopy: TimelineCopy;
 }) {
     const { dictionary } = getDictionary();
+    const hasPictures = event.attachments.length > 0;
     const schema = useMemo(
-        () => buildCardCommentSchema(dictionary),
-        [dictionary]
+        () => buildCardCommentSchema(dictionary, { allowEmpty: hasPictures }),
+        [dictionary, hasPictures]
     );
     const form = useForm<CardCommentFormValues>({
         resolver: zodResolver(schema),
@@ -233,7 +237,7 @@ function CommentEditor({
                     id={`card-comment-edit-${event.id}`}
                     label={timelineCopy.editLabel}
                     name="markdown"
-                    required
+                    required={!hasPictures}
                 />
                 <div className="flex justify-end gap-2">
                     <Button
@@ -332,6 +336,12 @@ function ReportEventBody({
                     verification={event.verification}
                 />
             )}
+            {event.unpushedWork ? (
+                <UnpushedWorkNotice
+                    boardsDictionary={boardsDictionary}
+                    work={event.unpushedWork}
+                />
+            ) : null}
             <SpecMarkdown content={event.markdown} links={links} />
             {event.infraPending.length > 0 ? (
                 <div className="flex flex-col gap-2 border-t pt-3">
@@ -392,9 +402,22 @@ function EventBody({
         case "update":
             return <SpecMarkdown content={event.markdown} links={links} />;
         case "comment":
-            return (
-                <div className="max-w-[calc(70ch+1.5rem)] rounded-md border border-border bg-card px-3 py-2">
-                    <SpecMarkdown content={event.markdown} links={links} />
+            return event.markdown === "" && !event.delivery ? null : (
+                <div className="flex flex-col gap-1.5">
+                    {event.markdown === "" ? null : (
+                        <div className="max-w-[calc(70ch+1.5rem)] rounded-md border border-border bg-card px-3 py-2">
+                            <SpecMarkdown
+                                content={event.markdown}
+                                links={links}
+                            />
+                        </div>
+                    )}
+                    {event.delivery ? (
+                        <CommentDeliveryBadge
+                            delivery={event.delivery}
+                            liveCommentCopy={timelineCopy.liveComment}
+                        />
+                    ) : null}
                 </div>
             );
         case "report":
@@ -600,7 +623,11 @@ export function CardEventItem({
                             deleteLabels={{
                                 action: timelineCopy.delete,
                                 confirmTitle: timelineCopy.deleteTitle,
-                                confirmDescription: timelineCopy.deleteBody,
+                                confirmDescription:
+                                    event.type === "comment" &&
+                                    event.attachments.length > 0
+                                        ? timelineCopy.deleteBodyWithImages
+                                        : timelineCopy.deleteBody,
                             }}
                             onDelete={() => actions.onDeleteComment(event.id)}
                             onEdit={() => setIsEditing(true)}
@@ -626,6 +653,12 @@ export function CardEventItem({
                         pendingEventId={pendingEventId}
                     />
                 )}
+                {event.type === "comment" && event.attachments.length > 0 ? (
+                    <CommentAttachments
+                        boardsDictionary={boardsDictionary}
+                        event={event}
+                    />
+                ) : null}
             </div>
         </li>
     );

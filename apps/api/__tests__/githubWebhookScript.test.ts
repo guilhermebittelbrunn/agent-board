@@ -8,6 +8,9 @@ import {
     WEBHOOK_EVENTS,
 } from "../scripts/githubWebhookPayload.mjs";
 
+vi.mock("@/(shared)/lib/orchestrator/release", () => ({
+    processReleaseQueue: vi.fn(() => Promise.resolve()),
+}));
 vi.mock("@/(shared)/repositories/repo-setup.repository", () => ({
     repoSetupRepository: {
         findById: vi.fn(() => Promise.resolve(null)),
@@ -21,6 +24,7 @@ vi.mock("@/(shared)/lib/board-notifications", () => ({
     notifyDiscoveryFinished: vi.fn(),
     notifyCycleFinished: vi.fn(),
     notifyPullRequest: vi.fn(),
+    notifyPullRequestReviewed: vi.fn(),
 }));
 
 vi.mock("@/(shared)/lib/github/github-client", () => ({
@@ -92,6 +96,27 @@ describe("github-webhook script payloads", () => {
                 url: "https://github-actions-preview.example.com/",
             },
         });
+    });
+
+    it("dismisses the review stored for the login, and repeats one by id", () => {
+        const reviewIdOf = (kind: string, options = {}) => {
+            const { event, body } = buildWebhook(kind, {
+                ...input,
+                pullRequest: {
+                    ...input.pullRequest,
+                    reviews: [{ login: input.login, reviewId: 41 }],
+                },
+                ...options,
+            }) as { event: string; body: unknown };
+            return parsePullRequestWebhook(event, body, NOW);
+        };
+
+        expect(reviewIdOf("review-dismissed")).toMatchObject({
+            event: { kind: "review_dismissed", reviewId: 41 },
+        });
+        expect(
+            reviewIdOf("review-approved", { reviewId: 7, bot: true })
+        ).toMatchObject({ event: { reviewId: 7, byBot: true } });
     });
 
     it("signs like GitHub", () => {

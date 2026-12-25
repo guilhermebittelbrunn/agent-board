@@ -12,6 +12,7 @@ import { ActivityPanel } from "./ActivityPanel";
 import type { BoardsDictionary } from "./boardConfigIssueMessage";
 import { CardCommentForm, CardTimeline } from "./CardTimeline";
 import { loadErrorMessage } from "./EmbeddedDetail";
+import { liveCommentOffer } from "./liveCommentOffer";
 
 type CardActivityPanelProps = {
     board: BoardViewDTO;
@@ -73,6 +74,8 @@ export function CardActivityPanel({
             ? `${suggestionVariables?.eventId}-${suggestionVariables?.index}`
             : null;
     const canComment = canCommentOnCards(board.access.effectiveRole);
+    const liveOffer = liveCommentOffer(card, board.access.effectiveRole);
+    const liveRunId = liveOffer === "available" ? card.activeRunId : null;
     const links = {
         owner: board.repository.owner,
         name: board.repository.name,
@@ -85,10 +88,24 @@ export function CardActivityPanel({
             footer={
                 canComment ? (
                     <CardCommentForm
-                        onComment={(markdown) =>
-                            commentMutation.mutateAsync({ markdown })
+                        boardId={board.id}
+                        boardsDictionary={boardsDictionary}
+                        canAttach={
+                            board.storageAvailable &&
+                            canTriggerStages(board.access.effectiveRole)
                         }
-                        timelineCopy={timelineCopy}
+                        key={card.id}
+                        onComment={(body) => commentMutation.mutateAsync(body)}
+                        onLiveComment={
+                            liveRunId
+                                ? (body) =>
+                                      commentMutation.mutateAsync({
+                                          ...body,
+                                          liveRunId,
+                                      })
+                                : null
+                        }
+                        runnerOutdated={liveOffer === "outdated"}
                     />
                 ) : null
             }

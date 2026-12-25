@@ -1,4 +1,5 @@
 import {
+    AGENT_CONFIG_PATHS as BOARD_AGENT_CONFIG_PATHS,
     RUN_SESSION_BATCH_MAX as BOARD_BATCH_MAX,
     RUN_SESSION_DENIAL_RULE_MAX as BOARD_DENIAL_RULE_MAX,
     RUN_SESSION_DENIAL_RULES_MAX as BOARD_DENIAL_RULES_MAX,
@@ -9,12 +10,15 @@ import {
     RUN_SESSION_TEXT_MAX as BOARD_TEXT_MAX,
     RUN_SESSION_TOOL_DETAIL_MAX as BOARD_TOOL_DETAIL_MAX,
     RUN_SESSION_TOOL_NAME_MAX as BOARD_TOOL_NAME_MAX,
+    MAX_UNPUSHED_FILE_LENGTH as BOARD_UNPUSHED_FILE_LENGTH,
+    MAX_UNPUSHED_FILES as BOARD_UNPUSHED_FILES,
     USAGE_LIMIT_MAX_WAIT_MS as BOARD_USAGE_LIMIT_MAX_WAIT_MS,
     MAX_VERIFY_COMMAND_LENGTH as BOARD_VERIFY_COMMAND_LENGTH,
     MAX_VERIFY_TIMEOUT_MINUTES as BOARD_VERIFY_TIMEOUT_MINUTES,
     MAX_RUNNER_VERSION_LENGTH,
     MAX_SANDBOX_DOMAINS,
     maskSessionSecrets,
+    matchesPath,
     RUNNER_HEALTH_INTERVAL_MS,
     RUNNER_HEARTBEAT_MS,
     RUNNER_IDLE_AFTER_MS,
@@ -28,6 +32,7 @@ import {
     STAGE_VERIFICATION_OUTPUT_MAX,
 } from "@repo/kanban-contract";
 import { describe, expect, it } from "vitest";
+import { AGENT_CONFIG_PATHS, isAgentConfigPath } from "../src/agent-config.ts";
 import { FIRESTORE_QUOTA_EXCEEDED, MAX_VERSION_LENGTH } from "../src/api.ts";
 import {
     blocksWork,
@@ -61,11 +66,39 @@ import {
     VERIFICATION_OUTPUT_MAX,
 } from "../src/stage-gate.ts";
 import { DEFAULT_HEARTBEAT_MS } from "../src/supervisor.ts";
+import {
+    MAX_UNPUSHED_FILE_LENGTH,
+    MAX_UNPUSHED_FILES,
+} from "../src/unpushed-work.ts";
 import { USAGE_LIMIT_MAX_WAIT_MS } from "../src/usage-limit.ts";
 
 const KEYWORD_RUN = 1300;
 
 describe("copies of the board contract", () => {
+    it("cuts unpushed file names where the board does", () => {
+        expect(MAX_UNPUSHED_FILES).toBe(BOARD_UNPUSHED_FILES);
+        expect(MAX_UNPUSHED_FILE_LENGTH).toBe(BOARD_UNPUSHED_FILE_LENGTH);
+    });
+
+    it("restores the same agent config paths the board flags", () => {
+        expect([...AGENT_CONFIG_PATHS]).toEqual([...BOARD_AGENT_CONFIG_PATHS]);
+        for (const file of [
+            ".claude",
+            ".claude/hooks",
+            ".claude/hooks/a.sh",
+            ".Claude/Settings.json",
+            ".claude/\u017fettings.json",
+            ".mcp.json",
+            "src/.mcp.json",
+            ".claude/commands/x.md",
+            "CLAUDE.md",
+        ]) {
+            expect(isAgentConfigPath(file)).toBe(
+                matchesPath(BOARD_AGENT_CONFIG_PATHS, file)
+            );
+        }
+    });
+
     it("polls and backs off on the intervals the board expects", () => {
         expect(POLL_MS).toBe(RUNNER_POLL_MS);
         expect(IDLE_POLL_MS).toBe(RUNNER_IDLE_POLL_MS);

@@ -529,3 +529,54 @@ describe("BoardListView with a filter on", () => {
         expect(within(menu).queryByText("Mover para o topo")).toBeNull();
     });
 });
+
+describe("BoardListView pull request review", () => {
+    it("shows what the reviews add up to on the row", () => {
+        draw(true, true, [
+            card("reviewed", {
+                lane: "stage",
+                stageKey: "analyze",
+                pullRequest: {
+                    number: 12,
+                    state: "open",
+                    reviewsSummary: "changes_requested",
+                    mergeability: "clean",
+                    checks: [],
+                    previews: [],
+                } as unknown as CardDTO["pullRequest"],
+            }),
+        ]);
+
+        const { review } = boardsDictionary.board.card.pullRequest;
+        expect(
+            screen.getByTitle(`${review.prefix} ${review.changes_requested}`)
+        ).toBeTruthy();
+    });
+});
+
+describe("BoardListView reverted delivery", () => {
+    it("marks only the card whose revert was merged", () => {
+        const delivered = (slug: string, state: "open" | "merged") =>
+            card(slug, {
+                lane: "done",
+                pullRequest: { number: 12, state: "merged" } as never,
+                deliveryRevert: {
+                    deliveryNumber: 12,
+                    requestedAt: "2026-12-24T12:00:00.000Z",
+                    pullRequest: { state },
+                    error: null,
+                } as never,
+            });
+
+        draw(true, true, [
+            delivered("undone", "merged"),
+            delivered("pending", "open"),
+        ]);
+        fireEvent.click(screen.getByRole("button", { name: DONE_TITLE }));
+
+        expect(screen.getByText("Título pending")).toBeTruthy();
+        expect(
+            screen.getAllByText(boardsDictionary.board.card.reverted)
+        ).toHaveLength(1);
+    });
+});

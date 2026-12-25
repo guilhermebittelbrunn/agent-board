@@ -4,12 +4,13 @@ import { expireArtifactImages } from "@/(shared)/lib/artifact-retention";
 import { isBearer } from "@/(shared)/lib/cron-secret";
 import { withFirestoreQuota } from "@/(shared)/lib/firestore-quota";
 import { isStorageConfigured } from "@/(shared)/lib/storage";
+import { sweepPendingUploads } from "@/(shared)/lib/upload-cleanup";
 import { env } from "@/env";
 
 const refuse = (code: string, status: number) =>
     Response.json({ error: { code } }, { status });
 
-/** The clock that deletes the pictures of cards past their board's retention. Answers counts only, never board or card data. */
+/** The clock that deletes the pictures past their board's retention and the uploads nothing linked. Answers counts only, never board or card data. */
 export const GET = withFirestoreQuota(async (req: NextRequest) => {
     const secret = env.CRON_SECRET;
     if (!secret) {
@@ -24,5 +25,8 @@ export const GET = withFirestoreQuota(async (req: NextRequest) => {
             HTTP_STATUS.SERVICE_UNAVAILABLE
         );
     }
-    return Response.json({ data: await expireArtifactImages(new Date()) });
+    const now = new Date();
+    const retention = await expireArtifactImages(now);
+    const uploads = await sweepPendingUploads(now);
+    return Response.json({ data: { ...retention, uploads } });
 });

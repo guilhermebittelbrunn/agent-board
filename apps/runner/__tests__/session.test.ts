@@ -1,5 +1,3 @@
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
-import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseArgs } from "../src/cli.ts";
@@ -14,10 +12,9 @@ import {
     FOREGROUND_SUBAGENTS_PROMPT,
     mcpConfig,
     nodeHookCommand,
+    parsePermissions,
     protectedBranchesOf,
     protectedBranchHookConfig,
-    readAllowList,
-    readDenyList,
     secretScanOf,
     sessionSettings,
     uploadScript,
@@ -32,7 +29,13 @@ import {
 } from "./fixtures.ts";
 
 const UPLOAD_GH_OR_WEB = /upload|gh |Web/;
-const RESUME_ARGS = 4;
+const INPUT_ARGS = [
+    "-p",
+    "--input-format",
+    "stream-json",
+    "--replay-user-messages",
+];
+const RESUME_ARGS = INPUT_ARGS.length + 2;
 const SKIP_FLAG = "--dangerously-skip-permissions";
 const SETTINGS = "/r/settings.json";
 const HOME = "/home/me/.agent-board-runner";
@@ -85,11 +88,11 @@ describe("agent session", () => {
             FILES
         );
         expect(args.slice(0, RESUME_ARGS)).toEqual([
-            "-p",
-            CONTINUE_PROMPT,
+            ...INPUT_ARGS,
             "--resume",
             "9f1c2d3e-aaaa",
         ]);
+        expect(args).not.toContain(CONTINUE_PROMPT);
         expect(args).toEqual(expect.arrayContaining(["--max-turns", "200"]));
     });
 
@@ -102,7 +105,7 @@ describe("agent session", () => {
                 FILES
             );
             expect(args).not.toContain("--resume");
-            expect(args[1]).toBe(buildPrompt(job));
+            expect(args).not.toContain(buildPrompt(job));
         }
     });
 
@@ -122,7 +125,7 @@ describe("agent session", () => {
             },
             FILES
         );
-        expect(args.slice(0, 2)).toEqual(["-p", buildPrompt(job)]);
+        expect(args.slice(0, INPUT_ARGS.length)).toEqual(INPUT_ARGS);
         expect(args).toEqual(
             expect.arrayContaining([
                 "--model",
@@ -287,25 +290,18 @@ describe("agent session", () => {
         });
     });
 
-    it("reads the repository's allow list, and none when the file is missing", async () => {
-        const dir = await mkdtemp(path.join(os.tmpdir(), "runner-allow-"));
-        expect(await readAllowList(dir)).toEqual([]);
-        await mkdir(path.join(dir, ".claude"));
-        await writeFile(
-            path.join(dir, ".claude", "settings.json"),
-            JSON.stringify({
-                permissions: { allow: ["Bash(pnpm check)", NOT_A_RULE] },
-            })
-        );
-        expect(await readAllowList(dir)).toEqual(["Bash(pnpm check)"]);
-        await rm(dir, { recursive: true, force: true });
+    it("reads the allow list and skips what is not text", () => {
+        expect(
+            parsePermissions(
+                JSON.stringify({
+                    permissions: { allow: ["Bash(pnpm check)", NOT_A_RULE] },
+                })
+            ).allow
+        ).toEqual(["Bash(pnpm check)"]);
     });
 
-    it("drops allow rules that would reach claude as a flag", async () => {
-        const dir = await mkdtemp(path.join(os.tmpdir(), "runner-allow-"));
-        await mkdir(path.join(dir, ".claude"));
-        await writeFile(
-            path.join(dir, ".claude", "settings.json"),
+    it("drops allow rules that would reach claude as a flag", () => {
+        const { allow } = parsePermissions(
             JSON.stringify({
                 permissions: {
                     allow: [
@@ -317,7 +313,6 @@ describe("agent session", () => {
                 },
             })
         );
-        const allow = await readAllowList(dir);
         expect(allow).toEqual(["Bash(git status)"]);
         const args = buildAgentArgs(
             job,
@@ -334,7 +329,6 @@ describe("agent session", () => {
             "Bash(git status)",
         ]);
         expect(args).not.toContain(SKIP_FLAG);
-        await rm(dir, { recursive: true, force: true });
     });
 
     it("refuses a job whose fields could reach git or a shell as something else", () => {
@@ -584,47 +578,51 @@ describe("discovery session", () => {
         expect(args.at(-1)).toBe(SKIP_FLAG);
     });
 
-    async function repoWith(permissions: unknown): Promise<string> {
-        const dir = await mkdtemp(path.join(os.tmpdir(), "runner-deny-"));
-        await mkdir(path.join(dir, ".claude"));
-        await writeFile(
-            path.join(dir, ".claude", "settings.json"),
-            typeof permissions === "string"
-                ? permissions
-                : JSON.stringify({ permissions })
+    it("reads the deny list and drops what would reach claude as a flag", () => {
+        const { deny } = parsePermissions(
+            JSON.stringify({
+                permissions: {
+                    deny: [
+                        "Bash(cat .env)",
+                        NOT_A_RULE,
+                        null,
+                        SKIP_FLAG,
+                        "--permission-mode=bypassPermissions",
+                        "-p",
+                        "Read(./.env)",
+                    ],
+                },
+            })
         );
-        return dir;
-    }
-
-    it("reads the repository's deny list and drops what would reach claude as a flag", async () => {
-        const empty = await mkdtemp(path.join(os.tmpdir(), "runner-deny-"));
-        expect(await readDenyList(empty)).toEqual([]);
-        const dir = await repoWith({
-            deny: [
-                "Bash(cat .env)",
-                NOT_A_RULE,
-                null,
-                SKIP_FLAG,
-                "--permission-mode=bypassPermissions",
-                "-p",
-                "Read(./.env)",
-            ],
-        });
-        expect(await readDenyList(dir)).toEqual([
-            "Bash(cat .env)",
-            "Read(./.env)",
-        ]);
-        await rm(dir, { recursive: true, force: true });
-        await rm(empty, { recursive: true, force: true });
+        expect(deny).toEqual(["Bash(cat .env)", "Read(./.env)"]);
     });
 
-    it("reads no deny list from invalid JSON or a deny that is not an array", async () => {
-        const broken = await repoWith("{not json");
-        const notArray = await repoWith({ deny: "Bash(cat .env)" });
-        expect(await readDenyList(broken)).toEqual([]);
-        expect(await readDenyList(notArray)).toEqual([]);
-        await rm(broken, { recursive: true, force: true });
-        await rm(notArray, { recursive: true, force: true });
+    it("reads no rules from invalid JSON or a deny that is not an array", () => {
+        const none = { allow: [], deny: [] };
+        expect(parsePermissions("{not json")).toEqual(none);
+        expect(parsePermissions("null")).toEqual(none);
+        expect(
+            parsePermissions(
+                JSON.stringify({ permissions: { deny: "Bash(cat .env)" } })
+            )
+        ).toEqual(none);
+    });
+
+    it("adds the config note to the system prompt only when there is one", () => {
+        const promptOf = (files: typeof FILES & { configNote?: string }) => {
+            const args = buildAgentArgs(
+                jobFixture(),
+                "/r/mcp.json",
+                { mode: "skip" },
+                files
+            );
+            return args[args.indexOf("--append-system-prompt") + 1];
+        };
+        const plain = promptOf(FILES);
+
+        expect(promptOf({ ...FILES, configNote: "nota" })).toBe(
+            `${plain} nota`
+        );
     });
 
     it("passes the repository's deny rules before the next flag in acceptEdits", () => {
@@ -738,9 +736,9 @@ describe("audit session", () => {
     it("accepts an empty slug and sends the hook the audit kind", () => {
         expect(isSafeJob(job)).toBe(true);
         expect(isSafeJob(auditJobFixture({ slug: "x" }))).toBe(false);
-        expect(protectedBranchHookConfig(job, "http://x", null).kind).toBe(
-            "audit"
-        );
+        expect(
+            protectedBranchHookConfig(job, "http://x", null, null).kind
+        ).toBe("audit");
     });
 });
 
@@ -851,8 +849,20 @@ describe("protected branch hook", () => {
         ]);
     });
 
+    it("runs the same hook before complete_stage only on a run that checks the push", () => {
+        const matchers = (checks: boolean) =>
+            (
+                sessionSettings("hook", null, checks) as {
+                    hooks: { PreToolUse: { matcher: string }[] };
+                }
+            ).hooks.PreToolUse.map((entry) => entry.matcher);
+
+        expect(matchers(false)).toEqual(["Bash"]);
+        expect(matchers(true)).toEqual(["Bash", "mcp__kanban__complete_stage"]);
+    });
+
     it("runs the hook before every Bash call and turns hooks back on", () => {
-        expect(sessionSettings("node hook.ts cfg.json", null)).toEqual({
+        expect(sessionSettings("node hook.ts cfg.json", null, false)).toEqual({
             disableAllHooks: false,
             hooks: {
                 PreToolUse: [
@@ -872,7 +882,7 @@ describe("protected branch hook", () => {
     });
 
     it("adds the verification hook only when the stage has one, blocking on failure", () => {
-        const settings = sessionSettings("node hook.ts cfg.json", null, {
+        const settings = sessionSettings("node hook.ts cfg.json", null, true, {
             command: "node gate.ts gate.json",
             timeoutSeconds: 720,
         });
@@ -928,7 +938,7 @@ describe("protected branch hook", () => {
 
     it("tells the hook the card, its branch and the run token", () => {
         expect(
-            protectedBranchHookConfig(job, "http://localhost:3002", null)
+            protectedBranchHookConfig(job, "http://localhost:3002", null, null)
         ).toEqual({
             protectedBranches: [
                 "main",
@@ -943,25 +953,35 @@ describe("protected branch hook", () => {
             cardId: job.cardId,
             stageKey: "analyze",
             secretScan: null,
+            unpushedWork: null,
         });
         expect(
-            protectedBranchHookConfig(discoveryJobFixture(), "http://x", null)
-                .kind
+            protectedBranchHookConfig(
+                discoveryJobFixture(),
+                "http://x",
+                null,
+                null
+            ).kind
         ).toBe("discovery");
     });
 
     it("hands the hook the Gitleaks to run, or nothing when there is none", () => {
         expect(
-            protectedBranchHookConfig(job, "http://x", {
-                gitleaks: "/usr/bin/gitleaks",
-                gitCommonDir: "/work/repo/.git",
-            }).secretScan
+            protectedBranchHookConfig(
+                job,
+                "http://x",
+                {
+                    gitleaks: "/usr/bin/gitleaks",
+                    gitCommonDir: "/work/repo/.git",
+                },
+                null
+            ).secretScan
         ).toEqual({
             gitleaks: "/usr/bin/gitleaks",
             gitCommonDir: "/work/repo/.git",
         });
         expect(
-            protectedBranchHookConfig(job, "http://x", null).secretScan
+            protectedBranchHookConfig(job, "http://x", null, null).secretScan
         ).toBeNull();
     });
 

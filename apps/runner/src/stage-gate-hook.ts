@@ -1,7 +1,7 @@
 import { readFileSync, realpathSync } from "node:fs";
 import { request } from "node:http";
 import { pathToFileURL } from "node:url";
-import { denyOutput } from "./protected-branch-hook.ts";
+import { answerFromConfig, denyOutput } from "./protected-branch-hook.ts";
 import { GATE_TOKEN_HEADER, type GateConfig } from "./stage-gate-server.ts";
 
 const HTTP_OK = 200;
@@ -52,14 +52,31 @@ function askRunner(
     });
 }
 
-/** Answers one PreToolUse call of `complete_stage`: an empty string lets it through. */
+type PushAnswer = {
+    permissionDecision?: string;
+    updatedInput?: { outcome?: unknown };
+};
+
+/**
+ * Answers one PreToolUse call of `complete_stage`: an empty string lets it through. The push
+ * check comes first, because it may refuse the call or change its outcome, and what is left to
+ * verify is the outcome it let through.
+ */
 export async function handleGateInput(
     raw: string,
-    config: GateConfig
+    config: GateConfig,
+    checkPush: (raw: string) => Promise<string> = () => Promise.resolve("")
 ): Promise<string> {
     const input = JSON.parse(raw) as { tool_input?: { outcome?: unknown } };
-    const deny = await askRunner(config, input.tool_input?.outcome);
-    return deny === null ? "" : denyOutput(deny);
+    const pushOutput = await checkPush(raw);
+    const push: PushAnswer | null =
+        pushOutput === "" ? null : JSON.parse(pushOutput).hookSpecificOutput;
+    if (push?.permissionDecision === "deny") {
+        return pushOutput;
+    }
+    const asked = push?.updatedInput ?? input.tool_input;
+    const deny = await askRunner(config, asked?.outcome);
+    return deny === null ? pushOutput : denyOutput(deny);
 }
 
 function isEntryPoint(): boolean {
@@ -80,7 +97,14 @@ async function main(): Promise<void> {
         const config = JSON.parse(
             readFileSync(process.argv[2] ?? "", "utf8")
         ) as GateConfig;
-        const output = await handleGateInput(readFileSync(0, "utf8"), config);
+        const hookConfigFile = process.argv[3];
+        const output = await handleGateInput(
+            readFileSync(0, "utf8"),
+            config,
+            hookConfigFile === undefined
+                ? undefined
+                : (raw) => answerFromConfig(raw, hookConfigFile)
+        );
         await new Promise<void>((resolve) => {
             process.stdout.write(output, () => resolve());
         });

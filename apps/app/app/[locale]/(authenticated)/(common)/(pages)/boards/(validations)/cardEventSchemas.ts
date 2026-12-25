@@ -1,7 +1,9 @@
 import type { globalTranslations } from "@repo/internationalization/translations/global";
 import {
     type Answer,
+    ATTACHMENT_MAX_BYTES,
     effortSchema,
+    isArtifactImageType,
     MAX_ANSWER_TEXT,
     MAX_MARKDOWN,
     modelAliasSchema,
@@ -10,6 +12,7 @@ import {
 } from "@repo/kanban-contract";
 import { z } from "zod";
 import { fillMessage } from "../(components)/boardConfigIssueMessage";
+import { ATTACHMENT_MAX_MB } from "./newSpecSchema";
 
 type Dictionary = (typeof globalTranslations)[keyof typeof globalTranslations];
 
@@ -83,38 +86,79 @@ export function toAnswers(values: CardQuestionsFormValues): Answer[] {
     );
 }
 
-export function buildCardCommentSchema(dictionary: Dictionary) {
+/** `allowEmpty` when the comment has pictures; `canAttach` words the empty error accordingly. */
+export function buildCardCommentSchema(
+    dictionary: Dictionary,
+    { allowEmpty = false, canAttach = false } = {}
+) {
     const timelineCopy =
         dictionary.apps.app.pages.common.boards.cardDetail.timeline;
 
+    const markdown = z
+        .string()
+        .trim()
+        .max(
+            MAX_MARKDOWN,
+            fillMessage(timelineCopy.commentTooLong, { max: MAX_MARKDOWN })
+        );
+
     return z.object({
-        markdown: z
-            .string()
-            .trim()
-            .min(1, timelineCopy.commentRequired)
-            .max(
-                MAX_MARKDOWN,
-                fillMessage(timelineCopy.commentTooLong, { max: MAX_MARKDOWN })
-            ),
+        markdown: allowEmpty
+            ? markdown
+            : markdown.min(
+                  1,
+                  canAttach
+                      ? timelineCopy.commentOrImageRequired
+                      : timelineCopy.commentRequired
+              ),
     });
 }
 
-export function buildStageFeedbackSchema(dictionary: Dictionary) {
+/** Early check of a picked picture; the API checks the bytes again. */
+export function commentImageError(
+    file: Pick<File, "name" | "size" | "type">,
+    dictionary: Dictionary
+): string | null {
+    const boardsCopy = dictionary.apps.app.pages.common.boards;
+    if (!isArtifactImageType(file.type)) {
+        return fillMessage(boardsCopy.imageAttachments.typeNotAllowed, {
+            name: file.name,
+        });
+    }
+    if (file.size > ATTACHMENT_MAX_BYTES) {
+        return fillMessage(boardsCopy.drafts.newSpec.tooLarge, {
+            name: file.name,
+            size: ATTACHMENT_MAX_MB,
+        });
+    }
+    return null;
+}
+
+export function buildStageFeedbackSchema(
+    dictionary: Dictionary,
+    { required = false }: { required?: boolean } = {}
+) {
     const triggerCopy = dictionary.apps.app.pages.common.boards.trigger;
+    const feedback = z
+        .string()
+        .trim()
+        .max(
+            MAX_MARKDOWN,
+            fillMessage(triggerCopy.feedbackTooLong, { max: MAX_MARKDOWN })
+        );
 
     return z.object({
-        feedback: z
-            .string()
-            .trim()
-            .max(
-                MAX_MARKDOWN,
-                fillMessage(triggerCopy.feedbackTooLong, { max: MAX_MARKDOWN })
-            ),
+        feedback: required
+            ? feedback.min(1, triggerCopy.revise.feedbackRequired)
+            : feedback,
     });
 }
 
-export function buildTriggerStageSchema(dictionary: Dictionary) {
-    return buildStageFeedbackSchema(dictionary).extend({
+export function buildTriggerStageSchema(
+    dictionary: Dictionary,
+    options: { required?: boolean } = {}
+) {
+    return buildStageFeedbackSchema(dictionary, options).extend({
         model: modelAliasSchema,
         effort: effortSchema,
     });

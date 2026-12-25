@@ -10,9 +10,11 @@ const {
     findRunMock,
     listRunnersMock,
     pushNotificationsMock,
+    sendChatNoticesMock,
     findEventMock,
 } = vi.hoisted(() => ({
     findEventMock: vi.fn(),
+    sendChatNoticesMock: vi.fn(),
     findBoardMock: vi.fn(),
     listMembersMock: vi.fn(),
     findUsersMock: vi.fn(),
@@ -51,6 +53,9 @@ vi.mock("@/(shared)/repositories/discovery.repository", () => ({
 vi.mock("@/(shared)/repositories/notification.repository", () => ({
     notificationRepository: { emitOnce: emitOnceMock },
 }));
+vi.mock("@/(shared)/lib/chat-webhook/chat-notices", () => ({
+    sendChatNotices: (...args: unknown[]) => sendChatNoticesMock(...args),
+}));
 vi.mock("@/(shared)/lib/push-notifications", () => ({
     pushNotifications: (...args: unknown[]) => pushNotificationsMock(...args),
 }));
@@ -61,6 +66,7 @@ const {
     notifyBoardQuietly,
     notifyCycleFinished,
     notifyDiscoveryFinished,
+    notifyPullRequestReviewed,
     notifyStageResult,
     RUNNER_OFFLINE_NOTICE_WINDOW_MS,
     stageResultType,
@@ -85,7 +91,7 @@ const member = (userId: string | null, overrides = {}) => ({
     ...overrides,
 });
 
-const profile = (id: string, notifications?: Record<string, boolean>) => ({
+const profile = (id: string, notifications?: Record<string, unknown>) => ({
     id,
     preferences: notifications ? { notifications } : null,
 });
@@ -109,7 +115,7 @@ const typesWritten = () =>
     emitOnceMock.mock.calls.map(([record]) => record.type);
 
 function givenProfiles(
-    preferencesOf?: (id: string) => Record<string, boolean> | undefined
+    preferencesOf?: (id: string) => Record<string, unknown> | undefined
 ) {
     findUsersMock.mockImplementation((ids: string[]) =>
         Promise.resolve(ids.map((id) => profile(id, preferencesOf?.(id))))
@@ -131,7 +137,113 @@ const pushedRecipients = () =>
         (written) => written.userId
     );
 
+describe("notifyPullRequestReviewed", () => {
+    const review = (githubId: string | null, login = "Ana") =>
+        notifyPullRequestReviewed(BOARD, CARD, {
+            dedupeKey: "b1__login_12_9",
+            number: 12,
+            state: "approved",
+            reviewer: { login, githubId },
+        });
+    const members = (...list: [string, string | null, string][]) =>
+        listMembersMock.mockResolvedValue(
+            list.map(([userId, githubId, loginLower]) =>
+                member(userId, { githubId, loginLower })
+            )
+        );
+
+    it("leaves the reviewer out by account id, even after a login change", async () => {
+        members(["u1", "1", "old-login"], ["u2", "2", "bia"]);
+
+        await review("1");
+
+        expect(recipientsOf()).toEqual(["u2"]);
+        expect(emitOnceMock).toHaveBeenCalledWith(
+            expect.objectContaining({
+                type: "pr_reviewed",
+                params: expect.objectContaining({
+                    prNumber: 12,
+                    reviewerLogin: "Ana",
+                    reviewState: "approved",
+                }),
+            }),
+            "pr_reviewed_b1__login_12_9_u2"
+        );
+    });
+
+    it("falls back to the login when one side has no account id", async () => {
+        members(["u1", null, "ana"], ["u2", "2", "bia"]);
+
+        await review("1");
+
+        expect(recipientsOf()).toEqual(["u2"]);
+    });
+
+    it("leaves nobody out when the reviewer is not a member", async () => {
+        members(["u1", "1", "bia"], ["u2", "2", "caio"]);
+
+        await review("99");
+
+        expect(recipientsOf()).toEqual(["u1", "u2"]);
+    });
+
+    it("respects the preference, which is on by default", async () => {
+        members(["u1", "1", "bia"], ["u2", "2", "caio"]);
+        givenProfiles((id) =>
+            id === "u2" ? { pr_reviewed: false } : undefined
+        );
+
+        await review("99");
+
+        expect(recipientsOf()).toEqual(["u1"]);
+    });
+});
+
 describe("emitBoardNotifications", () => {
+    it("entrega o lote ao canal do board uma vez, com os parâmetros de cada aviso", async () => {
+        const now = new Date("2026-12-01T10:00:00.000Z");
+
+        await emitBoardNotifications(
+            BOARD,
+            [
+                { type: "stage_failed", dedupeKey: "r1", card: CARD },
+                { type: "card_moved", dedupeKey: "r1", card: CARD },
+            ],
+            now
+        );
+
+        expect(sendChatNoticesMock).toHaveBeenCalledTimes(1);
+        expect(sendChatNoticesMock).toHaveBeenCalledWith(
+            "b1",
+            [
+                expect.objectContaining({
+                    type: "stage_failed",
+                    dedupeKey: "r1",
+                    params: expect.objectContaining({
+                        boardName: "agent-board",
+                        cardTitle: "Login pelo GitHub",
+                    }),
+                }),
+                expect.objectContaining({ type: "card_moved" }),
+            ],
+            now
+        );
+    });
+
+    it("avisa o canal mesmo sem membro nenhum ou quando a leitura deles falha", async () => {
+        const draft = {
+            type: "stage_failed",
+            dedupeKey: "r1",
+            card: CARD,
+        } as const;
+        listMembersMock.mockResolvedValueOnce([]);
+        await emitBoardNotifications(BOARD, [draft]);
+        listMembersMock.mockRejectedValueOnce(new Error("firestore down"));
+        await expect(emitBoardNotifications(BOARD, [draft])).rejects.toThrow();
+
+        expect(sendChatNoticesMock).toHaveBeenCalledTimes(2);
+    });
+
     it("notifica os membros que alcançam o board e aceitam o tipo, com o nome do board e a coluna", async () => {
         listMembersMock.mockResolvedValue([
             member("u1"),
@@ -287,6 +399,59 @@ describe("emitBoardNotifications", () => {
         ]);
 
         expect(pushedRecipients()).toEqual([]);
+    });
+});
+
+describe("push preferences", () => {
+    const NIGHT = new Date("2026-12-10T06:00:00.000Z");
+    const QUIET = {
+        enabled: true,
+        start: "22:00",
+        end: "07:00",
+        timeZone: "America/Sao_Paulo",
+    };
+    const emit = async (
+        type: "pr_opened" | "stage_failed" | "cycle_finished"
+    ) => {
+        await emitBoardNotifications(
+            BOARD,
+            [{ type, dedupeKey: "k1", card: CARD }],
+            NIGHT
+        );
+        await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    };
+
+    it("grava e não envia a quem desligou o push do tipo", async () => {
+        givenProfiles((id) =>
+            id === "u1"
+                ? { push: { pr_opened: false } }
+                : { push: { pr_opened: true } }
+        );
+
+        await emit("pr_opened");
+
+        expect(recipientsOf()).toEqual(["u1", "u2"]);
+        expect(pushedRecipients()).toEqual(["u2"]);
+    });
+
+    it("grava e não envia em silêncio, sem afetar outro membro", async () => {
+        givenProfiles((id) =>
+            id === "u1" ? { quietHours: QUIET } : undefined
+        );
+
+        await emit("stage_failed");
+
+        expect(recipientsOf()).toEqual(["u1", "u2"]);
+        expect(pushedRecipients()).toEqual(["u2"]);
+    });
+
+    it("manda o fim de ciclo a quem salvou antes do push existir, e nada a quem o desligou no sino", async () => {
+        givenProfiles((id) => ({ cycle_finished: id === "u1" }));
+
+        await emit("cycle_finished");
+
+        expect(recipientsOf()).toEqual(["u1"]);
+        expect(pushedRecipients()).toEqual(["u1"]);
     });
 });
 
@@ -843,6 +1008,19 @@ describe("notifyCycleFinished", () => {
             done: 2,
             total: 3,
             failed: true,
+        });
+    });
+
+    it("não conta a tarefa tirada no total", async () => {
+        await notifyCycleFinished(BOARD, {
+            id: "c1",
+            endReason: "completed",
+            items: [...items, { status: "removed" }] as never,
+        });
+
+        expect(emitOnceMock.mock.calls[0]?.[0].params).toMatchObject({
+            done: 2,
+            total: 3,
         });
     });
 

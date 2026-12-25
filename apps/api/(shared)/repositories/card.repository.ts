@@ -6,7 +6,14 @@ import {
     type CardState,
     cardDiscardRefusal,
     cardReopenRefusal,
+    type DeliveryRevert,
+    deliveryRevertStatus,
+    hasPendingSplit,
     type ReopenPlacement,
+    type RunPerson,
+    type SplitDraftsRefusal,
+    splitDiscardReason,
+    splitDraftsRefusal,
 } from "@repo/kanban-contract";
 import type { BoardWaitingDTO } from "@repo/sdk/src/types";
 import { normalizeFirestoreInstant } from "@repo/shared/utils";
@@ -20,11 +27,17 @@ import {
     type CardRecord,
     cardIdFor,
     cardMapper,
+    deliveryRevertDocument,
     discardDocument,
     pullRequestDocument,
 } from "../mappers/card.mapper";
 import { BaseRepository } from "./base.repository";
-import { bumpBoardInBatch, bumpBoardInTransaction } from "./board-revision";
+import {
+    bumpBoardInBatch,
+    bumpBoardInTransaction,
+    releaseQueueEntry,
+} from "./board-revision";
+import { readClaim, type UploadClaim } from "./pending-upload.repository";
 
 /** One write of a backlog sync: a new card, or the fields that changed on an existing one. */
 export type CardSyncWrite =
@@ -49,10 +62,16 @@ export type CardMovePatch = {
 export type CardPullRequestPatch = {
     pullRequest?: CardPullRequest | null;
     pullRequestError?: { code: string; at: Date } | null;
+    deliveryRevert?: DeliveryRevert | null;
     /** The check that the screen shows as "checked at"; moves the board revision with the rest. */
     pullRequestSyncedAt?: Date;
     /** Only the board's own hand-offs on the pull request stage: escalating or releasing the card. */
     state?: Extract<CardState, "waiting_input" | "idle">;
+};
+
+export type CardPullRequestMatch = {
+    card: CardRecord;
+    target: "delivery" | "revert";
 };
 
 export type CardMoveResult =
@@ -80,11 +99,33 @@ export type DraftWriteRefusal =
     | "CARD_RUN_ACTIVE"
     | "CARD_SPEC_NOT_READY";
 
+export type SplitDraftWrite = {
+    id: string;
+    /** The slug the agent suggested, which the other parts point to. */
+    partSlug: string;
+    slug: string;
+    document: Record<string, unknown>;
+};
+
+/** `code: null`: one of the new ids is already taken, so the caller has to pick other slugs. */
+export type SplitDraftResult =
+    | { ok: true }
+    | { ok: false; code: "CARD_NOT_FOUND" | SplitDraftsRefusal | null };
+
 export type BacklogApprovalDecision =
     | { ok: true; patch: Record<string, unknown> }
     | { ok: false; code: string; status: number };
 
 export type BacklogApprovalResult =
+    | { ok: true; card: CardRecord }
+    | { ok: false; code: string; status: number };
+
+/** `patch: null` accepts the request without writing. */
+export type StartOnReleaseDecision =
+    | { ok: true; patch: Record<string, unknown> | null }
+    | { ok: false; code: string; status: number };
+
+export type StartOnReleaseResult =
     | { ok: true; card: CardRecord }
     | { ok: false; code: string; status: number };
 
@@ -130,6 +171,14 @@ function pullRequestPatchFields(
         ...(patch.pullRequestError === undefined
             ? {}
             : { pullRequestError: patch.pullRequestError }),
+        ...(patch.deliveryRevert === undefined
+            ? {}
+            : {
+                  deliveryRevert:
+                      patch.deliveryRevert === null
+                          ? null
+                          : deliveryRevertDocument(patch.deliveryRevert),
+              }),
         ...(patch.pullRequestSyncedAt === undefined
             ? {}
             : { pullRequestSyncedAt: patch.pullRequestSyncedAt }),
@@ -138,6 +187,10 @@ function pullRequestPatchFields(
 }
 
 export type BoardWaitingCounts = Omit<BoardWaitingDTO, "boardId">;
+
+export type CreateDraftResult =
+    | { ok: true; card: CardRecord }
+    | { ok: false; reason: "taken" | "attachments" };
 
 class CardRepository extends BaseRepository<CardRecord> {
     constructor() {
@@ -341,14 +394,43 @@ class CardRepository extends BaseRepository<CardRecord> {
         return card?.boardId === boardId ? card : null;
     }
 
+    /** The delivery pull request wins over a revert one with the same number. */
     async findByPullRequest(
         boardId: string,
         number: number
-    ): Promise<CardRecord | null> {
+    ): Promise<CardPullRequestMatch | null> {
         const cards = await this.listByBoard(boardId);
-        return (
-            cards.find((card) => card.pullRequest?.number === number) ?? null
+        const delivery = cards.find(
+            (card) => card.pullRequest?.number === number
         );
+        if (delivery) {
+            return { card: delivery, target: "delivery" };
+        }
+        const revert = cards.find(
+            (card) => card.deliveryRevert?.pullRequest?.number === number
+        );
+        return revert ? { card: revert, target: "revert" } : null;
+    }
+
+    /** Two equalities, served without a composite index. */
+    async listOpenReverts(boardId: string): Promise<CardRecord[]> {
+        const snapshot = await this.db
+            .collection(this.table)
+            .where("boardId", "==", boardId)
+            .where("deliveryRevert.pullRequest.state", "==", "open")
+            .get();
+        return snapshot.docs
+            .map((docSnap) =>
+                this.toDTO(
+                    docSnap.id,
+                    docSnap.data() as Record<string, unknown>
+                )
+            )
+            .filter(
+                (card) =>
+                    card.deletedAt === null &&
+                    deliveryRevertStatus(card) === "open"
+            );
     }
 
     /**
@@ -369,7 +451,8 @@ class CardRepository extends BaseRepository<CardRecord> {
             if (!(snapshot.exists && data) || data.deletedAt != null) {
                 return false;
             }
-            const patch = update(this.toDTO(snapshot.id, data));
+            const current = this.toDTO(snapshot.id, data);
+            const patch = update(current);
             if (patch === null) {
                 return true;
             }
@@ -377,8 +460,14 @@ class CardRepository extends BaseRepository<CardRecord> {
                 ...pullRequestPatchFields(patch),
                 updatedAt: new Date(),
             });
+            const delivered =
+                current.pullRequest?.state !== "merged" &&
+                patch.pullRequest?.state === "merged";
             bumpBoardInTransaction(transaction, this.db, boardIdOf(data), {
                 now: new Date(),
+                ...(delivered
+                    ? { extra: releaseQueueEntry(current.slug) }
+                    : {}),
             });
             return true;
         });
@@ -465,6 +554,7 @@ class CardRepository extends BaseRepository<CardRecord> {
                 stageKey: null,
                 state: "idle",
                 doneBySync: false,
+                startOnRelease: null,
                 ...(patch.order === undefined ? {} : { order: patch.order }),
                 movedAt: at,
                 movedByUserId: patch.movedByUserId,
@@ -512,6 +602,7 @@ class CardRepository extends BaseRepository<CardRecord> {
                 cycleId: null,
                 pendingAsk: null,
                 doneBySync: false,
+                startOnRelease: null,
                 discard: discardDocument({
                     ...input.discard,
                     pending: false,
@@ -568,6 +659,7 @@ class CardRepository extends BaseRepository<CardRecord> {
                 discard: null,
                 lastRun: null,
                 pendingAsk: null,
+                startOnRelease: null,
                 ...(placement.lane === "tasks" ? { order: input.order } : {}),
                 movedAt: at,
                 movedByUserId: input.movedByUserId,
@@ -646,24 +738,69 @@ class CardRepository extends BaseRepository<CardRecord> {
         return snapshot.exists;
     }
 
-    /** `null` when another request created the same id first. */
+    /**
+     * `taken` when another request created the same id first. The card and the end of its
+     * files' pending state are written together, so the cleanup never takes a linked file.
+     */
     async createDraft(
         id: string,
-        document: Record<string, unknown>
-    ): Promise<CardRecord | null> {
+        document: Record<string, unknown>,
+        claim: UploadClaim
+    ): Promise<CreateDraftResult> {
         const ref = this.db.collection(this.table).doc(id);
-        const created = await this.db.runTransaction(async (transaction) => {
+        const refusal = await this.db.runTransaction(async (transaction) => {
             const snapshot = await transaction.get(ref);
             if (snapshot.exists) {
-                return false;
+                return "taken" as const;
+            }
+            const claimed = await readClaim(transaction, this.db, claim);
+            if (claimed === null) {
+                return "attachments" as const;
             }
             transaction.create(ref, document);
+            for (const upload of claimed) {
+                transaction.delete(upload);
+            }
             bumpBoardInTransaction(transaction, this.db, boardIdOf(document), {
                 now: new Date(),
             });
-            return true;
+            return null;
         });
-        return created ? this.findById(id) : null;
+        if (refusal !== null) {
+            return { ok: false, reason: refusal };
+        }
+        const card = await this.findById(id);
+        return card ? { ok: true, card } : { ok: false, reason: "taken" };
+    }
+
+    /** Drops the marker only while it still points at `eventId`; a newer comment keeps it. */
+    async clearAttachmentMarker(id: string, eventId: string): Promise<void> {
+        const ref = this.db.collection(this.table).doc(id);
+        await this.db.runTransaction(async (transaction) => {
+            const data = (await transaction.get(ref)).data();
+            if (data?.attachmentEventId === eventId) {
+                transaction.update(ref, { attachmentEventId: null });
+            }
+        });
+    }
+
+    /** Whether a card of the board, deleted ones included, asked by this person cites the file. */
+    async citesRequestAttachment(
+        boardId: string,
+        requesterId: string,
+        attachmentId: string
+    ): Promise<boolean> {
+        const snapshot = await this.db
+            .collection(this.table)
+            .where("boardId", "==", boardId)
+            .where("request.requestedBy.userId", "==", requesterId)
+            .get();
+        return snapshot.docs.some((docSnap) =>
+            this.toDTO(
+                docSnap.id,
+                docSnap.data() as Record<string, unknown>
+            ).request?.attachments.some((item) => item.id === attachmentId)
+        );
     }
 
     /**
@@ -689,7 +826,8 @@ class CardRepository extends BaseRepository<CardRecord> {
             if (
                 isLiveRun(data.activeRunId) ||
                 data.pendingAsk != null ||
-                data.state !== "idle"
+                data.state !== "idle" ||
+                hasPendingSplit(this.toDTO(snapshot.id, data))
             ) {
                 return "CARD_SPEC_NOT_READY" as const;
             }
@@ -729,6 +867,9 @@ class CardRepository extends BaseRepository<CardRecord> {
                 transaction.update(ref, result.patch);
                 bumpBoardInTransaction(transaction, this.db, boardIdOf(data), {
                     now: new Date(),
+                    ...(data.startOnRelease == null
+                        ? {}
+                        : { extra: releaseQueueEntry(String(data.slug)) }),
                 });
             }
             return result;
@@ -744,6 +885,134 @@ class CardRepository extends BaseRepository<CardRecord> {
                   code: "CARD_NOT_FOUND",
                   status: HTTP_STATUS.NOT_FOUND,
               };
+    }
+
+    /** `decide` runs on the card read inside the transaction. */
+    async setStartOnRelease(
+        id: string,
+        decide: (card: CardRecord) => StartOnReleaseDecision
+    ): Promise<StartOnReleaseResult> {
+        const ref = this.db.collection(this.table).doc(id);
+        const notFound = {
+            ok: false,
+            code: "CARD_NOT_FOUND",
+            status: HTTP_STATUS.NOT_FOUND,
+        } as const;
+        const decision = await this.db.runTransaction(async (transaction) => {
+            const snapshot = await transaction.get(ref);
+            const data = snapshot.data();
+            if (!(snapshot.exists && data) || data.deletedAt != null) {
+                return notFound;
+            }
+            const result = decide(this.toDTO(snapshot.id, data));
+            if (result.ok && result.patch !== null) {
+                const now = new Date();
+                transaction.update(ref, { ...result.patch, updatedAt: now });
+                bumpBoardInTransaction(transaction, this.db, boardIdOf(data), {
+                    now,
+                });
+            }
+            return result;
+        });
+        if (!decision.ok) {
+            return decision;
+        }
+        const card = await this.findById(id);
+        return card ? { ok: true, card } : notFound;
+    }
+
+    /** Clears the mark only while it is still the one set at `at`. */
+    async clearStartOnRelease(id: string, at: string): Promise<void> {
+        const ref = this.db.collection(this.table).doc(id);
+        await this.db.runTransaction(async (transaction) => {
+            const data = (await transaction.get(ref)).data();
+            const stored = data?.startOnRelease;
+            if (!(data && stored) || toMillis(stored.at) !== Date.parse(at)) {
+                return;
+            }
+            const now = new Date();
+            transaction.update(ref, { startOnRelease: null, updatedAt: now });
+            bumpBoardInTransaction(transaction, this.db, boardIdOf(data), {
+                now,
+            });
+        });
+    }
+
+    /**
+     * Creates every chosen part and takes the split draft to Discarded in one transaction, so
+     * either all the cards exist or none does.
+     */
+    async splitDraft(
+        id: string,
+        input: {
+            runId: string;
+            drafts: SplitDraftWrite[];
+            by: RunPerson;
+            now: Date;
+        }
+    ): Promise<SplitDraftResult> {
+        const ref = this.db.collection(this.table).doc(id);
+        const { now, by } = input;
+        const refs = input.drafts.map((draft) =>
+            this.db.collection(this.table).doc(draft.id)
+        );
+        return await this.db.runTransaction(
+            async (transaction): Promise<SplitDraftResult> => {
+                const snapshot = await transaction.get(ref);
+                const taken = await transaction.getAll(...refs);
+                const data = snapshot.data();
+                if (!(snapshot.exists && data) || data.deletedAt != null) {
+                    return { ok: false, code: "CARD_NOT_FOUND" };
+                }
+                const current = this.toDTO(snapshot.id, data);
+                const refused = splitDraftsRefusal(current, input.runId);
+                if (refused !== null) {
+                    return { ok: false, code: refused };
+                }
+                if (taken.some((draft) => draft.exists)) {
+                    return { ok: false, code: null };
+                }
+                for (const [index, draft] of input.drafts.entries()) {
+                    transaction.create(refs[index], draft.document);
+                }
+                const slugs = new Map(
+                    input.drafts.map((draft) => [draft.partSlug, draft.slug])
+                );
+                transaction.update(ref, {
+                    lane: "discarded",
+                    stageKey: null,
+                    state: "idle",
+                    cycleId: null,
+                    pendingAsk: null,
+                    doneBySync: false,
+                    discard: discardDocument({
+                        reason: splitDiscardReason(input.drafts.length),
+                        stageKey: null,
+                        by: { kind: "person", ...by },
+                        at: now.toISOString(),
+                        pending: false,
+                        recorded: null,
+                    }),
+                    "split.parts": current.split?.parts.map((part) => ({
+                        ...part,
+                        status: slugs.has(part.slug) ? "created" : "dismissed",
+                        draftSlug: slugs.get(part.slug) ?? null,
+                    })),
+                    "split.decidedAt": now,
+                    "split.decidedBy": {
+                        userId: by.userId,
+                        login: by.login,
+                    },
+                    movedAt: now,
+                    movedByUserId: by.userId,
+                    updatedAt: now,
+                });
+                bumpBoardInTransaction(transaction, this.db, boardIdOf(data), {
+                    now,
+                });
+                return { ok: true };
+            }
+        );
     }
 
     async discardDraft(

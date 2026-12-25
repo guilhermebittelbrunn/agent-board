@@ -270,9 +270,9 @@ async function readKeptMark(file: string): Promise<KeptWorktree | null> {
 }
 
 /**
- * A worktree kept after a turn limit waits for its continuation for a while. Past that, or when
- * its mark cannot be read, the folder and the mark are removed; a mark whose folder is already
- * gone (a new run on the same card released it) is just dropped.
+ * A worktree kept for a session to resume stays for a while. Past that, or when its mark
+ * cannot be read, the folder and the mark are removed; a mark whose folder is already gone
+ * (a new run on the same card released it) is just dropped.
  */
 export async function sweepKeptWorktrees(
     paths: { kept: string; worktrees: string },

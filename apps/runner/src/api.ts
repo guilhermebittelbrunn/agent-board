@@ -62,13 +62,19 @@ async function call<T>(
     return payload?.data as T;
 }
 
+export type HeartbeatReport = {
+    turns: number;
+    session?: RunnerSessionBatch | null;
+    permissionDenials?: number;
+    /** Comment ids the session took and the board has not confirmed. */
+    delivered?: string[];
+};
+
 export type RunnerApi = {
     claim(): Promise<RunnerClaimResult>;
     heartbeat(
         runId: string,
-        turns: number,
-        session?: RunnerSessionBatch | null,
-        permissionDenials?: number
+        beat: HeartbeatReport
     ): Promise<RunnerHeartbeatResult>;
     /** Goes through the heartbeat route: only the runner's token can say what it measured. */
     reportVerification(
@@ -119,6 +125,7 @@ export function claimRequest(
         ...(health === null ? {} : { health }),
         slots,
         verifies: true,
+        liveMessages: true,
     };
 }
 
@@ -150,7 +157,10 @@ export function createRunnerApi(
                 token,
                 claimRequest(report.version, report.health(), report.slots ?? 1)
             ),
-        heartbeat: (runId, turns, session, permissionDenials = 0) =>
+        heartbeat: (
+            runId,
+            { turns, session, permissionDenials = 0, delivered = [] }
+        ) =>
             call(
                 fetchImpl,
                 `${base}/runner/runs/${encodeURIComponent(runId)}/heartbeat`,
@@ -159,6 +169,7 @@ export function createRunnerApi(
                     turns,
                     ...(permissionDenials > 0 ? { permissionDenials } : {}),
                     ...(session ? { session } : {}),
+                    ...(delivered.length > 0 ? { delivered } : {}),
                 }
             ),
         reportVerification: (runId, turns, verification) =>

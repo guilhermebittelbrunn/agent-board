@@ -41,6 +41,8 @@ describe("toRunnerJob", () => {
                     sessionId: "sess-1",
                     worktreeId: "r0",
                     number: 1,
+                    runnerName: "laptop",
+                    reason: "turn_limit",
                 },
             }),
             board,
@@ -51,6 +53,7 @@ describe("toRunnerJob", () => {
         expect(resumed.resume).toEqual({
             sessionId: "sess-1",
             worktreeId: "r0",
+            reason: "turn_limit",
         });
     });
 
