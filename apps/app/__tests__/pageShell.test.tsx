@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -185,5 +187,36 @@ describe("PageSkeleton", () => {
         );
 
         expect(screen.getByText("tabela")).toBeTruthy();
+    });
+});
+
+describe("Página que termina no fim da janela", () => {
+    it("publica o atributo que o layout do painel observa", () => {
+        const { container } = render(<Container fill>quadro</Container>);
+        const layout = readFileSync(
+            join(
+                process.cwd(),
+                "app/[locale]/(authenticated)/(common)/layout.tsx"
+            ),
+            "utf8"
+        );
+
+        expect(container.querySelector("[data-fill-viewport]")).not.toBeNull();
+        expect(layout).toContain("has-[[data-fill-viewport]]:h-dvh");
+        expect(layout).toContain("has-[[data-fill-viewport]]:min-h-0");
+    });
+
+    it("não publica o atributo nas demais páginas", () => {
+        const { container } = render(<Container>lista</Container>);
+
+        expect(container.querySelector("[data-fill-viewport]")).toBeNull();
+    });
+
+    it("o esqueleto sem título desenha só a linha de ações", () => {
+        const { container } = render(<PageSkeleton title={false} />);
+
+        expect(
+            container.querySelectorAll('[data-slot="skeleton"]')
+        ).toHaveLength(2);
     });
 });

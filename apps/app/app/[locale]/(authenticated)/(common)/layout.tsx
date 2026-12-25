@@ -36,7 +36,7 @@ const AppLayout = async ({ children, params }: AppLayoutProperties) => {
     const dictionary = await getTranslations(resolveLocale(locale));
 
     return (
-        <div className="flex min-h-dvh flex-col">
+        <div className="flex min-h-dvh flex-col has-[[data-fill-viewport]]:h-dvh">
             <a
                 className="sr-only rounded-md bg-background px-3 py-2 font-medium text-sm shadow-float focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50"
                 href={`#${MAIN_CONTENT_ID}`}
@@ -44,7 +44,10 @@ const AppLayout = async ({ children, params }: AppLayoutProperties) => {
                 {dictionary.apps.app.pages.navbar.skipToContent}
             </a>
             <Navbar />
-            <main className="flex flex-1 flex-col" id={MAIN_CONTENT_ID}>
+            <main
+                className="flex flex-1 flex-col has-[[data-fill-viewport]]:min-h-0"
+                id={MAIN_CONTENT_ID}
+            >
                 {children}
             </main>
         </div>
