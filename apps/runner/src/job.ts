@@ -15,6 +15,9 @@ export const RUN_KINDS: readonly string[] = [
     "audit",
     "setup",
 ];
+/** Copies of the `verify` limits in `@repo/kanban-contract`. */
+export const MAX_VERIFY_COMMAND_LENGTH = 500;
+export const MAX_VERIFY_TIMEOUT_MINUTES = 60;
 const MODELS = ["opus", "sonnet", "haiku"];
 const EFFORTS = ["low", "medium", "high", "xhigh", "max"];
 
@@ -65,6 +68,25 @@ function isSafeResume(value: unknown): boolean {
     );
 }
 
+/** Absent from an older API. Only a card stage has one. */
+function isSafeVerify(job: RunnerJob): boolean {
+    const value: unknown = job.verify;
+    if (value === undefined || value === null) {
+        return true;
+    }
+    const { command, timeoutMinutes } = value as Record<string, unknown>;
+    return (
+        job.kind === "card" &&
+        typeof command === "string" &&
+        command.length > 0 &&
+        command.length <= MAX_VERIFY_COMMAND_LENGTH &&
+        typeof timeoutMinutes === "number" &&
+        Number.isInteger(timeoutMinutes) &&
+        timeoutMinutes >= 1 &&
+        timeoutMinutes <= MAX_VERIFY_TIMEOUT_MINUTES
+    );
+}
+
 /** Owner and name become folders under the runner's home, so `.` and `..` are refused. */
 function isRepoPart(value: string): boolean {
     return REPO_PART.test(value) && value !== "." && value !== "..";
@@ -93,6 +115,7 @@ export function isSafeJob(job: RunnerJob): boolean {
         isSafeSandbox(job.sandbox) &&
         isSafeSecretScan(job.secretScan) &&
         isSafeResume(job.resume) &&
+        isSafeVerify(job) &&
         (job.resume == null || job.kind === "card") &&
         isRepoPart(job.repository.owner) &&
         isRepoPart(job.repository.name) &&

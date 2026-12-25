@@ -4,9 +4,14 @@ import {
     type AgentCompleteResult,
     type AgentContractTool,
     type AgentEventResult,
+    type CompleteStageInput,
     type GetAttachmentInput,
     isAgentContractTool,
+    reportedCliError,
     SPEC_STAGE_KEY,
+    type SplitPart,
+    splitProblem,
+    verificationVerdict,
 } from "@repo/kanban-contract";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
 import { logEvent } from "@repo/shared/utils/helpers/log";
@@ -22,6 +27,7 @@ import {
 import { completeRun } from "@/(shared)/lib/orchestrator/orchestrator";
 import { holdRunnersOnUsageLimit } from "@/(shared)/lib/runner/usage-hold";
 import { checkSpecDraft, specDraftRef } from "@/(shared)/lib/spec-draft-check";
+import { liveSplitDependencies } from "@/(shared)/lib/split-dependencies";
 import { isStorageConfigured, readObject } from "@/(shared)/lib/storage";
 import { cardEventRepository } from "@/(shared)/repositories/card-event.repository";
 import { buildAgentCardView } from "./agent-card-view";
@@ -31,6 +37,10 @@ import { checkToolScope } from "./agent-scope";
 import { callAuditTool } from "./audit-tools";
 import { callDiscoveryTool, isDiscoveryTool } from "./discovery-tools";
 import { callSetupTool } from "./setup-tools";
+import {
+    asFailedVerification,
+    verificationReportOf,
+} from "./stage-verification";
 
 export type AgentToolOutcome =
     | { ok: true; data: unknown }
@@ -60,6 +70,14 @@ async function recordEvent(
     }
     const stored = await cardEventRepository.appendAgentEvent(ctx.card, {
         ...written.write,
+        ...(event.tool === "complete_stage"
+            ? {
+                  verification: verificationReportOf(
+                      ctx.run,
+                      event.input.outcome
+                  ),
+              }
+            : {}),
         runId: ctx.run.id,
         cycleId: ctx.run.cycleId,
     });
@@ -134,7 +152,23 @@ async function refuseUnapprovableDraft(
     }
     const checked = checkSpecDraft(ctx.card.slug, file);
     if (checked.ok) {
-        return null;
+        const required = await liveSplitDependencies(ctx.card);
+        const slugs = required
+            .map(({ slug }) => slug)
+            .filter((slug) => !checked.spec.dependsOn.includes(slug));
+        return slugs.length === 0
+            ? null
+            : {
+                  ok: false,
+                  code: "AGENT_SPEC_DRAFT_INVALID",
+                  status: HTTP_STATUS.UNPROCESSABLE_ENTITY,
+                  detail: {
+                      path,
+                      ref,
+                      reason: "depends_on_missing",
+                      slugs,
+                  },
+              };
     }
     return {
         ok: false,
@@ -147,18 +181,82 @@ async function refuseUnapprovableDraft(
     };
 }
 
+function splitPlacementProblem(
+    input: CompleteStageInput,
+    ctx: AgentContext
+): "outcome" | "stage" | "cycle" | "unrefined_proposal" | null {
+    if (input.outcome !== "success") {
+        return "outcome";
+    }
+    if (ctx.run.stageKey !== SPEC_STAGE_KEY || ctx.card.lane !== "drafts") {
+        return "stage";
+    }
+    if (ctx.run.cycleId !== null) {
+        return "cycle";
+    }
+    return ctx.card.request?.proposal?.refine === false
+        ? "unrefined_proposal"
+        : null;
+}
+
+/** Why the parts cannot end this round; the run stays open so the agent can fix the call. */
+async function refuseSplit(
+    input: CompleteStageInput,
+    parts: SplitPart[],
+    ctx: AgentContext
+): Promise<AgentToolOutcome | null> {
+    const reason = splitPlacementProblem(input, ctx);
+    if (reason !== null) {
+        return {
+            ok: false,
+            code: "AGENT_SPLIT_NOT_ALLOWED",
+            status: HTTP_STATUS.CONFLICT,
+            detail: { reason },
+        };
+    }
+    const problem = splitProblem(parts);
+    if (problem !== null) {
+        return {
+            ok: false,
+            code: "AGENT_SPLIT_INVALID",
+            status: HTTP_STATUS.UNPROCESSABLE_ENTITY,
+            detail: problem,
+        };
+    }
+    const events = await cardEventRepository.listByCard(ctx.card.id);
+    return events.some(
+        (event) => event.type === "answer" && event.stageKey === SPEC_STAGE_KEY
+    )
+        ? null
+        : refuse("AGENT_SPLIT_NOT_CONFIRMED", HTTP_STATUS.CONFLICT);
+}
+
 async function completeStage(
     event: Extract<AgentEventInput, { tool: "complete_stage" }>,
     ctx: AgentContext
 ): Promise<AgentToolOutcome> {
-    if (
+    const { split } = event.input;
+    const endsWriting =
         event.input.outcome === "success" &&
         ctx.run.stageKey === SPEC_STAGE_KEY &&
-        ctx.card.lane === "drafts"
-    ) {
-        const refusal = await refuseUnapprovableDraft(ctx);
+        ctx.card.lane === "drafts";
+    if (split !== undefined || endsWriting) {
+        const refusal =
+            split === undefined
+                ? await refuseUnapprovableDraft(ctx)
+                : await refuseSplit(event.input, split, ctx);
         if (refusal !== null) {
             return refusal;
+        }
+    }
+    let accepted = event;
+    if (event.input.outcome === "success") {
+        const verdict = verificationVerdict(ctx.run);
+        if (verdict === "pending") {
+            return refuse("AGENT_VERIFICATION_PENDING", HTTP_STATUS.CONFLICT);
+        }
+        if (verdict === "exhausted") {
+            accepted = asFailedVerification(event, ctx);
         }
     }
     if (event.input.outcome === "discarded") {
@@ -171,7 +269,7 @@ async function completeStage(
             return await refuseDiscard(event, ctx, refusal);
         }
     }
-    const report = await recordEvent(event, ctx);
+    const report = await recordEvent(accepted, ctx);
     if (!report.ok) {
         return report;
     }
@@ -184,12 +282,17 @@ async function completeStage(
     const result = await completeRun({
         board: ctx.board,
         runId: ctx.run.id,
-        outcome: event.input.outcome,
+        outcome: accepted.input.outcome,
         endReason: closing.endReason,
         usageResetAt: closing.usageResetAt,
-        summary: event.input.summary,
+        cliError: reportedCliError(event.input),
+        summary: accepted.input.summary,
         checksReport: event.input.checksReport,
-        stageResult: event.input.result,
+        stageResult: accepted.input.result,
+        split:
+            endsWriting && accepted.input.outcome === "success"
+                ? (split ?? null)
+                : undefined,
         trigger: ctx.run.trigger,
         now: ctx.now,
     });
@@ -204,10 +307,15 @@ async function readAttachment(
     input: GetAttachmentInput,
     ctx: AgentContext
 ): Promise<AgentToolOutcome> {
-    const attachment = ctx.card.request?.attachments.find(
-        (candidate) => candidate.id === input.attachmentId
-    );
-    if (attachment === undefined) {
+    const attachment =
+        ctx.card.request?.attachments.find(
+            (candidate) => candidate.id === input.attachmentId
+        ) ??
+        (await cardEventRepository.findAttachment(
+            ctx.card.id,
+            input.attachmentId
+        ));
+    if (!attachment) {
         return refuse("AGENT_ATTACHMENT_NOT_FOUND", HTTP_STATUS.NOT_FOUND);
     }
     if (!isStorageConfigured()) {

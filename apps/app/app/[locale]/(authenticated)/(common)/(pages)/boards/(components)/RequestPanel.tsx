@@ -7,6 +7,7 @@ import type { BoardsDictionary } from "./boardConfigIssueMessage";
 import { DraftAttachmentList } from "./DraftAttachmentList";
 import { FollowupOrigin } from "./FollowupOrigin";
 import { type SpecLinkBase, SpecMarkdown } from "./SpecMarkdown";
+import { SplitOrigin } from "./SplitOrigin";
 
 export function RequestPanel({
     card,
@@ -33,6 +34,13 @@ export function RequestPanel({
                     boardId={card.boardId}
                     boardsDictionary={boardsDictionary}
                     followup={request.followup}
+                />
+            ) : null}
+            {request.split ? (
+                <SplitOrigin
+                    boardId={card.boardId}
+                    boardsDictionary={boardsDictionary}
+                    split={request.split}
                 />
             ) : null}
             <SpecMarkdown content={request.text} links={links} />

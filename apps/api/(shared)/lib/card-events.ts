@@ -9,6 +9,7 @@ import {
     type PostUpdateInput,
     type ResolvedAnswer,
     resolveAnswers,
+    type UnpushedWork,
 } from "@repo/kanban-contract";
 import type { CardDTO, CardEventDTO, UserDTO } from "@repo/sdk/src/types";
 import type { CardEventWrite } from "@/(shared)/mappers/card-event.mapper";
@@ -43,6 +44,23 @@ export function normalizeArtifactPath(path: string): string | null {
         return null;
     }
     return segments.join("/");
+}
+
+const INVISIBLE_CHARS = /[\p{Cc}\p{Cf}]/gu;
+
+/** File names come from a worktree the agent wrote to, so control and bidi characters never get stored. */
+function cleanUnpushedWork(
+    work: UnpushedWork | undefined
+): UnpushedWork | null {
+    if (work?.state !== "pending") {
+        return work ?? null;
+    }
+    return {
+        ...work,
+        files: work.files
+            .map((file) => file.replace(INVISIBLE_CHARS, ""))
+            .filter((file) => file !== ""),
+    };
 }
 
 /**
@@ -114,6 +132,7 @@ export function agentEventFromTool(
                     type: "report",
                     markdown: event.input.summary,
                     outcome: event.input.outcome,
+                    unpushedWork: cleanUnpushedWork(event.input.unpushedWork),
                     decisions: event.input.decisions ?? [],
                     infraPending: event.input.infraPending ?? [],
                     suggestions: event.input.suggestions ?? [],
@@ -122,7 +141,9 @@ export function agentEventFromTool(
     }
 }
 
-export function personAuthor(profile: UserDTO): CardEventAuthor {
+export function personAuthor(
+    profile: UserDTO
+): Extract<CardEventAuthor, { kind: "person" }> {
     return {
         kind: "person",
         userId: profile.id,

@@ -11,6 +11,7 @@ const {
     pauseMock,
     resumeMock,
     reviewMock,
+    editQueueMock,
     pushMock,
     successAlertMock,
     errorAlertMock,
@@ -20,6 +21,7 @@ const {
     pauseMock: vi.fn(),
     resumeMock: vi.fn(),
     reviewMock: vi.fn(),
+    editQueueMock: vi.fn(),
     pushMock: vi.fn(),
     successAlertMock: vi.fn(),
     errorAlertMock: vi.fn(),
@@ -33,6 +35,7 @@ vi.mock("@/shared/lib/client", () => ({
             pause: (...args: unknown[]) => pauseMock(...args),
             resume: (...args: unknown[]) => resumeMock(...args),
             reviewDecision: (...args: unknown[]) => reviewMock(...args),
+            editQueue: (...args: unknown[]) => editQueueMock(...args),
         },
     },
 }));
@@ -86,6 +89,7 @@ beforeEach(() => {
         pauseMock,
         resumeMock,
         reviewMock,
+        editQueueMock,
         pushMock,
         successAlertMock,
         errorAlertMock,
@@ -245,5 +249,58 @@ describe("useBoardCycleCrud", () => {
         expect(errorAlertMock).toHaveBeenCalledWith(
             "A mudança desta decisão já foi aplicada."
         );
+    });
+});
+
+describe("editCycleQueueMutation", () => {
+    const detailKey = queryKeys.boards.cycle(BOARD_ID, "c1");
+    const variables = {
+        cycleId: "c1",
+        edit: { action: "remove" as const, slug: "alpha" },
+    };
+
+    it("writes the answer into the cached detail", async () => {
+        queryClient.setQueryData(detailKey, {
+            cycle: { id: "c1", items: [] },
+            cards: [],
+        });
+        const updated = { id: "c1", items: [{ slug: "beta" }] };
+        editQueueMock.mockResolvedValue(updated);
+        const { result } = renderHook(() => useBoardCycleCrud(BOARD_ID), {
+            wrapper,
+        });
+
+        await act(() =>
+            result.current.editCycleQueueMutation.mutateAsync(variables)
+        );
+
+        expect(editQueueMock).toHaveBeenCalledWith(
+            BOARD_ID,
+            "c1",
+            variables.edit
+        );
+        expect(queryClient.getQueryData(detailKey)).toEqual({
+            cycle: updated,
+            cards: [],
+        });
+    });
+
+    it("shows the refusal and reads the board again", async () => {
+        queryClient.setQueryData(detailKey, { cycle: { id: "c1" } });
+        editQueueMock.mockRejectedValue(apiError("CYCLE_ITEM_STARTED"));
+        const { result } = renderHook(() => useBoardCycleCrud(BOARD_ID), {
+            wrapper,
+        });
+
+        await act(async () => {
+            await expect(
+                result.current.editCycleQueueMutation.mutateAsync(variables)
+            ).rejects.toThrow();
+        });
+
+        expect(errorAlertMock).toHaveBeenCalledWith(
+            "Esta tarefa já começou a rodar."
+        );
+        expect(queryClient.getQueryState(detailKey)?.isInvalidated).toBe(true);
     });
 });

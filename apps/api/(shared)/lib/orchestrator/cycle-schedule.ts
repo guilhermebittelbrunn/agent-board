@@ -1,7 +1,7 @@
 import {
     type CycleScheduleOutcome,
     canEditCycleSchedule,
-    canTriggerStages,
+    cycleBusySlugs,
     dueScheduleSlot,
     isCycleActive,
 } from "@repo/kanban-contract";
@@ -9,7 +9,6 @@ import type { BoardDTO } from "@repo/sdk/src/types";
 import { notifyBoardQuietly } from "@/(shared)/lib/board-notifications";
 import { sortCards } from "@/(shared)/lib/card-order";
 import type { CycleScheduleOwner } from "@/(shared)/mappers/board.mapper";
-import { effectiveRoleOf } from "@/(shared)/mappers/board-member.mapper";
 import {
     boardRepository,
     type ScheduleRunResult,
@@ -17,8 +16,7 @@ import {
 import { boardMemberRepository } from "@/(shared)/repositories/board-member.repository";
 import { cardRepository } from "@/(shared)/repositories/card.repository";
 import { cycleRepository } from "@/(shared)/repositories/cycle.repository";
-import { getGithubClient } from "../github/github-client";
-import { GithubApiError, githubErrorCode } from "../github/github-errors";
+import { checkAbsentTrigger } from "./absent-trigger";
 import { createCycle, isCycleCandidate } from "./cycle";
 
 export type CycleScheduleBoard = Pick<
@@ -76,48 +74,20 @@ type OwnerCheck =
     | { ok: true; login: string }
     | { ok: false; result: ScheduleRunResult };
 
-/** No session at the scheduled time, so the owner's role is read from the member and from GitHub again. */
 async function checkOwner(
     board: CycleScheduleBoard,
     owner: CycleScheduleOwner,
     slot: Date,
     now: Date
 ): Promise<OwnerCheck> {
-    const member = await boardMemberRepository.findActive(
-        board.id,
-        owner.githubId
-    );
-    const client = getGithubClient();
-    if (member && !client) {
-        return refused("GITHUB_APP_NOT_CONFIGURED");
+    const checked = await checkAbsentTrigger(board, owner.githubId, now);
+    if (checked.ok) {
+        return checked;
     }
-    if (!(member && client)) {
-        return { ok: false, result: await ownerLost(board, owner, slot, now) };
-    }
-    try {
-        const githubRole = await client.getCollaboratorRole(
-            board.repository,
-            member.login
-        );
-        await boardMemberRepository.recordCheck(member.id, {
-            githubRole,
-            checkedAt: now,
-        });
-        return canTriggerStages(effectiveRoleOf(member.role, githubRole))
-            ? { ok: true, login: member.login }
-            : { ok: false, result: await ownerLost(board, owner, slot, now) };
-    } catch (error) {
-        if (error instanceof GithubApiError) {
-            return refused(githubErrorCode(error).code);
-        }
-        throw error;
-    }
+    return checked.reason === "unavailable"
+        ? { ok: false, result: { outcome: "refused", code: checked.code } }
+        : { ok: false, result: await ownerLost(board, owner, slot, now) };
 }
-
-const refused = (code: string): OwnerCheck => ({
-    ok: false,
-    result: { outcome: "refused", code },
-});
 
 async function ownerLost(
     board: CycleScheduleBoard,
@@ -161,11 +131,7 @@ async function startScheduledCycle(input: {
     ) {
         return { outcome: "previous_active" };
     }
-    const busy = new Set(
-        cycles
-            .filter((cycle) => isCycleActive(cycle.status))
-            .flatMap((cycle) => cycle.items.map((item) => item.slug))
-    );
+    const busy = cycleBusySlugs(cycles);
     const slugs = sortCards(await cardRepository.listByBoard(board.id))
         .filter((card) => isCycleCandidate(card) && !busy.has(card.slug))
         .slice(0, schedule.specCount)

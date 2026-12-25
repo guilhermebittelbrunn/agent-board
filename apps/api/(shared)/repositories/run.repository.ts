@@ -10,10 +10,12 @@ import {
     isBacklogAuditLive,
     REPO_SETUP_ADAPT_STAGE,
     RUN_TRIGGERS,
+    type RunEndReason,
     type RunPerson,
     type RunTrigger,
     retryBackoffMs,
     SPEC_STAGE_KEY,
+    type SplitPart,
     type StageExecutorKind,
     type StageResult,
 } from "@repo/kanban-contract";
@@ -24,6 +26,11 @@ import type {
     DocumentSnapshot,
     Transaction,
 } from "firebase-admin/firestore";
+import {
+    type AutomaticResume,
+    automaticResume,
+    continuesOnOf,
+} from "@/(shared)/lib/orchestrator/automatic-resume";
 import {
     type CompletionPlan,
     lastRunOf,
@@ -53,10 +60,12 @@ import {
     cardMapper,
     discardDocument,
     pullRequestDocument,
+    splitDocument,
     stageResultDocument,
 } from "../mappers/card.mapper";
 import {
     CARD_EVENT_TABLE,
+    type CardEventAttachment,
     cardEventDocument,
 } from "../mappers/card-event.mapper";
 import {
@@ -79,6 +88,7 @@ import {
     type NewRun,
     newRunDocument,
     RUN_TABLE,
+    type RunContinuation,
     type RunRecord,
     type RunTokenState,
     runMapper,
@@ -86,6 +96,14 @@ import {
 } from "../mappers/run.mapper";
 import { BaseRepository } from "./base.repository";
 import { bumpBoardInTransaction } from "./board-revision";
+import { markPendingUndelivered } from "./comment-delivery";
+import { readClaim } from "./pending-upload.repository";
+
+export type StageFeedbackWrite = {
+    markdown: string;
+    attachments: CardEventAttachment[];
+    author: CardEventAuthor;
+};
 
 export type EnqueueResult =
     | OrchestratorRefusal
@@ -119,6 +137,8 @@ export type FinishResult =
           next: FinishedNextRun | null;
           /** When a retry may start; `null` or absent when the next run is not a retry. */
           nextNotBefore?: Date | null;
+          /** Whether the next run continues the session; `null` when the runner had not reported yet. */
+          resume?: AutomaticResume | null;
           cycle: FinishedCycleItem | null;
           discard?: FinishedDiscard | null;
       };
@@ -174,6 +194,7 @@ const queuedRun = (
 });
 
 const promotedRun = (run: RunRecord): CardActiveRun => ({
+    ...continuesOnOf(run.continuation),
     id: run.id,
     phase: promotedPhase(run.executor),
     runnerName: null,
@@ -223,11 +244,46 @@ function nextRunStart(
 const queuedRunDocument = (
     runId: string | null,
     notBefore: Date | null,
-    waitsForUsageLimit: boolean
+    waitsForUsageLimit: boolean,
+    continuation: RunContinuation | null = null
 ): Record<string, unknown> | null =>
     runId === null
         ? null
-        : activeRunDocument(queuedRun(runId, notBefore, waitsForUsageLimit));
+        : activeRunDocument({
+              ...queuedRun(runId, notBefore, waitsForUsageLimit),
+              ...continuesOnOf(continuation),
+          });
+
+/**
+ * What the run queued by a result takes from the one it closes. Only what the runner already
+ * reported counts; otherwise its finish links the next run.
+ */
+function resumeForNext(
+    run: RunRecord,
+    input: {
+        next: CompletionPlan["next"];
+        endReason: RunEndReason;
+        nextNotBefore: Date | null;
+        now: Date;
+    }
+) {
+    const trigger = input.next?.trigger;
+    const inherits = trigger === "retry" || trigger === "usage_limit";
+    const resume =
+        inherits && run.runnerFinishedAt !== null
+            ? automaticResume(run, {
+                  endReason: input.endReason,
+                  startsAt: input.nextNotBefore ?? input.now,
+                  keptAt: new Date(run.runnerFinishedAt),
+              })
+            : null;
+    const carried = inherits ? run.timeoutResumes : 0;
+    return {
+        resume,
+        continuation: resume?.ok ? resume.continuation : null,
+        timeoutResumes: resume?.ok ? resume.timeoutResumes : carried,
+    };
+}
 
 const refuse = (code: string, status: number): OrchestratorRefusal => ({
     ok: false,
@@ -274,6 +330,14 @@ const cyclePlanOf = (
     card.cycleId !== null && !leavesCycle && cycle !== null
         ? cycle.executorPlan
         : null;
+
+/** Absent leaves the card's split as it is; `null` clears the previous proposal. */
+const splitPatch = (runId: string, parts: SplitPart[] | null | undefined) => {
+    if (parts === undefined) {
+        return {};
+    }
+    return { split: parts === null ? null : splitDocument(runId, parts) };
+};
 
 /** Replaces the stage's own entry of the result map; the other stages' entries stay as they are. */
 const stageResultPatch = (
@@ -494,10 +558,53 @@ class RunRepository extends BaseRepository<RunRecord> {
         await this.update({ id: runId, sessionUrl });
     }
 
+    /** The pictures of a stage request, still free to be linked; an empty list without any. */
+    private claimFeedback(
+        transaction: Transaction,
+        boardId: string,
+        feedback: StageFeedbackWrite | null
+    ): Promise<DocumentReference[] | null> {
+        return readClaim(transaction, this.db, {
+            ownerId:
+                feedback?.author.kind === "person"
+                    ? feedback.author.userId
+                    : "",
+            boardId,
+            ids: feedback?.attachments.map((item) => item.id) ?? [],
+        });
+    }
+
+    private writeFeedback(
+        transaction: Transaction,
+        feedback: StageFeedbackWrite,
+        target: { run: NewRun; runId: string; cardId: string; now: Date }
+    ): DocumentReference {
+        const ref = this.db.collection(CARD_EVENT_TABLE).doc();
+        transaction.set(ref, {
+            ...cardEventDocument({
+                boardId: target.run.boardId,
+                cardId: target.cardId,
+                stageKey: target.run.stageKey,
+                lane:
+                    target.run.stageKey === SPEC_STAGE_KEY ? "drafts" : "stage",
+                type: "comment",
+                author: feedback.author,
+                markdown: feedback.markdown,
+                attachments: feedback.attachments,
+                runId: target.runId,
+                cycleId: null,
+            }),
+            createdAt: target.now,
+            updatedAt: target.now,
+            deletedAt: null,
+        });
+        return ref;
+    }
+
     async enqueueOnCard(
         cardId: string,
         plan: (card: CardRecord | null) => TriggerPlan,
-        feedback: { markdown: string; author: CardEventAuthor } | null = null
+        feedback: StageFeedbackWrite | null = null
     ): Promise<EnqueueResult> {
         if (!isUsableDocumentId(cardId)) {
             return {
@@ -514,37 +621,39 @@ class RunRepository extends BaseRepository<RunRecord> {
                 if (!decided.ok) {
                     return decided;
                 }
+                const claimed = await this.claimFeedback(
+                    transaction,
+                    decided.run.boardId,
+                    feedback
+                );
+                if (claimed === null) {
+                    return {
+                        ok: false,
+                        code: "CARD_COMMENT_ATTACHMENT_INVALID",
+                        status: HTTP_STATUS.UNPROCESSABLE_ENTITY,
+                    };
+                }
                 const now = decided.card.updatedAt as Date;
                 transaction.set(runRef, newRunDocument(decided.run, now));
-                if (feedback !== null) {
-                    transaction.set(
-                        this.db.collection(CARD_EVENT_TABLE).doc(),
-                        {
-                            ...cardEventDocument({
-                                boardId: decided.run.boardId,
-                                cardId,
-                                stageKey: decided.run.stageKey,
-                                lane:
-                                    decided.run.stageKey === SPEC_STAGE_KEY
-                                        ? "drafts"
-                                        : "stage",
-                                type: "comment",
-                                author: feedback.author,
-                                markdown: feedback.markdown,
-                                runId: runRef.id,
-                                cycleId: null,
-                            }),
-                            createdAt: now,
-                            updatedAt: now,
-                            deletedAt: null,
-                        }
-                    );
-                }
+                const eventRef = feedback
+                    ? this.writeFeedback(transaction, feedback, {
+                          run: decided.run,
+                          runId: runRef.id,
+                          cardId,
+                          now,
+                      })
+                    : null;
                 transaction.update(cardRef, {
                     ...decided.card,
                     activeRunId: runRef.id,
                     activeRun: activeRunDocument(queuedRun(runRef.id, null)),
+                    ...(eventRef && feedback?.attachments.length
+                        ? { attachmentEventId: eventRef.id }
+                        : {}),
                 });
+                for (const upload of claimed) {
+                    transaction.delete(upload);
+                }
                 bumpBoardInTransaction(
                     transaction,
                     this.db,
@@ -853,6 +962,7 @@ class RunRepository extends BaseRepository<RunRecord> {
                         cycleId: null,
                         requestedExecutor: "local",
                         modelOverride: null,
+                        verify: null,
                     },
                     now
                 ),
@@ -922,6 +1032,7 @@ class RunRepository extends BaseRepository<RunRecord> {
         /** The stage report; the card keeps it, cut short, to say why the run ended. */
         summary?: string | null;
         stageResult?: StageResult | null;
+        split?: SplitPart[] | null;
         plan: (
             card: CardRecord,
             run: RunRecord,
@@ -958,6 +1069,10 @@ class RunRepository extends BaseRepository<RunRecord> {
                     lastAction: null,
                     updatedAt: now,
                 });
+                markPendingUndelivered(transaction, this.db, {
+                    pendingMessages: run.pendingMessages,
+                    now,
+                });
                 if (card === null || card.activeRunId !== run.id) {
                     bumpBoardInTransaction(transaction, this.db, run.boardId, {
                         now,
@@ -984,6 +1099,7 @@ class RunRepository extends BaseRepository<RunRecord> {
                     close,
                     summary: input.summary ?? null,
                     stageResult: input.stageResult ?? null,
+                    split: input.split,
                     config: input.config,
                     nextRef,
                     now,
@@ -1003,6 +1119,7 @@ class RunRepository extends BaseRepository<RunRecord> {
             close: RunClose;
             summary: string | null;
             stageResult: StageResult | null;
+            split?: SplitPart[] | null;
             config: BoardDTO["config"];
             nextRef: DocumentReference;
             now: Date;
@@ -1016,6 +1133,12 @@ class RunRepository extends BaseRepository<RunRecord> {
             (cycle === null || planned.cycleItem !== null);
         const next = planned.next;
         const nextNotBefore = nextRunStart(planned, position.retries, now);
+        const { resume, continuation, timeoutResumes } = resumeForNext(run, {
+            next,
+            endReason: input.close.endReason,
+            nextNotBefore,
+            now,
+        });
         if (next !== null) {
             transaction.set(
                 input.nextRef,
@@ -1039,6 +1162,9 @@ class RunRepository extends BaseRepository<RunRecord> {
                             run.modelOverride
                         ),
                         command: next.command,
+                        continuation,
+                        timeoutResumes,
+                        previousRunId: run.id,
                     }),
                     now,
                     nextNotBefore
@@ -1054,11 +1180,13 @@ class RunRepository extends BaseRepository<RunRecord> {
             activeRun: queuedRunDocument(
                 nextRunId,
                 nextNotBefore,
-                next?.trigger === "usage_limit"
+                next?.trigger === "usage_limit",
+                continuation
             ),
             ...(nextRunId === null ? {} : { pendingAsk: null }),
             lastRun: lastRunOf(run, input.close, now, input.summary),
             ...stageResultPatch(run.stageKey, input.stageResult, now),
+            ...splitPatch(run.id, input.split),
             ...(moved ? { movedAt: now } : {}),
             ...pullRequestPatch(pullRequest),
             ...discardPatch(discard, position.lane),
@@ -1077,6 +1205,7 @@ class RunRepository extends BaseRepository<RunRecord> {
             nextRunId,
             next: finishedNextRun(next, nextRunId, run),
             nextNotBefore,
+            resume,
             cycle:
                 cycle !== null && planned.cycleItem !== null
                     ? { id: cycle.id, result: planned.cycleItem }
@@ -1130,6 +1259,16 @@ class RunRepository extends BaseRepository<RunRecord> {
                     stoppedBy: by,
                 };
                 const closesLiveRun = runSnap.data()?.active === true;
+                if (closesLiveRun) {
+                    const { pendingMessages } = this.toDTO(
+                        runSnap.id,
+                        runSnap.data() ?? {}
+                    );
+                    markPendingUndelivered(transaction, this.db, {
+                        pendingMessages,
+                        now,
+                    });
+                }
                 if (runSnap.exists) {
                     transaction.update(runRef, {
                         ...close,
@@ -1202,8 +1341,9 @@ class RunRepository extends BaseRepository<RunRecord> {
             const deadlineAt = new Date(
                 now.getTime() + input.stageTimeoutMinutes * MS_PER_MINUTE
             );
+            // A resumed run is released to other runners counting from when it may start.
             transaction.update(runRef, {
-                notBefore: null,
+                notBefore: now,
                 ...(run.status === "running" ? { deadlineAt } : {}),
                 updatedAt: now,
             });

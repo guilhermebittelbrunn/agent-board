@@ -14,7 +14,8 @@ import type {
     RepositoryBoardLink,
 } from "@repo/sdk/src/types";
 import { normalizeFirestoreInstant } from "@repo/shared/utils";
-import type { Query } from "firebase-admin/firestore";
+import { logEvent } from "@repo/shared/utils/helpers/log";
+import { FieldValue, type Query } from "firebase-admin/firestore";
 import { isUsableDocumentId } from "@/(shared)/lib/pagination";
 import db from "../infra/database";
 import { isAlreadyExistsError } from "../infra/firestore-errors";
@@ -24,15 +25,19 @@ import {
     type BoardSyncState,
     boardMapper,
     type CycleScheduleOwner,
+    isReleaseDue,
+    RELEASE_MAX_ATTEMPTS,
     toBoardSyncState,
     toCycleSchedule,
     toCycleScheduleOwner,
+    toReleaseQueue,
 } from "../mappers/board.mapper";
 import {
     BOARD_MEMBER_TABLE,
     type MemberWrite,
 } from "../mappers/board-member.mapper";
 import { BaseRepository } from "./base.repository";
+import { releaseQueueEntry } from "./board-revision";
 
 export type BoardReloadPatch = Pick<
     BoardRecordInput,
@@ -48,6 +53,15 @@ export type ScheduleRunResult = {
 export type ClaimedCycleSchedule = {
     schedule: CycleScheduleDTO;
     owner: CycleScheduleOwner;
+};
+
+/** Long enough for one backlog read and its triggers; a dead process frees the queue after it. */
+const RELEASE_LEASE_MS = 120_000;
+
+export type ReleaseClaim = {
+    board: BoardDTO;
+    slugs: string[];
+    attempt: number;
 };
 
 const asRecord = (value: unknown): Record<string, unknown> =>
@@ -489,6 +503,111 @@ class BoardRepository extends BaseRepository<BoardDTO> {
             "cycleSchedule.disabledReason": reason,
             "cycleSchedule.updatedAt": now,
         });
+    }
+
+    /**
+     * Takes the lease and counts one attempt. `null` when the queue is empty, another process
+     * holds it, its wait is not over or the attempts ran out; in that last case it is dropped.
+     */
+    async claimReleaseQueue(
+        boardId: string,
+        now: Date
+    ): Promise<ReleaseClaim | null> {
+        if (!isUsableDocumentId(boardId)) {
+            return null;
+        }
+        const ref = this.db.collection(this.table).doc(boardId);
+        return await this.db.runTransaction(async (transaction) => {
+            const snapshot = await transaction.get(ref);
+            const data = snapshot.data();
+            if (!(snapshot.exists && data) || data.deletedAt != null) {
+                return null;
+            }
+            const queue = toReleaseQueue(data.releaseQueue);
+            if (queue === null || !isReleaseDue(queue, now)) {
+                return null;
+            }
+            if (queue.attempts >= RELEASE_MAX_ATTEMPTS) {
+                transaction.update(ref, { releaseQueue: FieldValue.delete() });
+                logEvent("orchestrator", "release_gave_up", { boardId });
+                return null;
+            }
+            const attempt = queue.attempts + 1;
+            transaction.update(ref, {
+                releaseQueue: {
+                    slugs: queue.slugs,
+                    attempts: attempt,
+                    leaseUntil: new Date(now.getTime() + RELEASE_LEASE_MS),
+                    nextAttemptAt: null,
+                },
+            });
+            return {
+                board: this.toDTO(snapshot.id, data),
+                slugs: queue.slugs,
+                attempt,
+            };
+        });
+    }
+
+    /** Drops the done slugs and frees the lease. Answers whether others arrived meanwhile. */
+    async finishReleaseQueue(
+        boardId: string,
+        slugs: string[]
+    ): Promise<boolean> {
+        const ref = this.db.collection(this.table).doc(boardId);
+        return await this.db.runTransaction(async (transaction) => {
+            const data = (await transaction.get(ref)).data();
+            const queue = toReleaseQueue(data?.releaseQueue);
+            if (queue === null) {
+                return false;
+            }
+            const left = queue.slugs.filter((slug) => !slugs.includes(slug));
+            transaction.update(ref, {
+                releaseQueue:
+                    left.length === 0
+                        ? FieldValue.delete()
+                        : {
+                              slugs: left,
+                              attempts: 0,
+                              leaseUntil: null,
+                              nextAttemptAt: null,
+                          },
+            });
+            return left.length > 0;
+        });
+    }
+
+    /**
+     * Frees the lease and waits until `nextAttemptAt`. A delivery that arrived meanwhile does
+     * not wait: the answer is `true` and the queue is due right away.
+     */
+    async postponeReleaseQueue(
+        boardId: string,
+        claimed: string[],
+        nextAttemptAt: Date
+    ): Promise<boolean> {
+        const ref = this.db.collection(this.table).doc(boardId);
+        return await this.db.runTransaction(async (transaction) => {
+            const data = (await transaction.get(ref)).data();
+            const queue = toReleaseQueue(data?.releaseQueue);
+            if (queue === null) {
+                return false;
+            }
+            const arrived = queue.slugs.some((slug) => !claimed.includes(slug));
+            transaction.update(ref, {
+                "releaseQueue.leaseUntil": null,
+                "releaseQueue.nextAttemptAt": arrived ? null : nextAttemptAt,
+            });
+            return arrived;
+        });
+    }
+
+    /** Queues a card for another try, for a sync that could not check the role. */
+    async requestRelease(boardId: string, slug: string): Promise<void> {
+        await this.db
+            .collection(this.table)
+            .doc(boardId)
+            .set(releaseQueueEntry(slug), { merge: true });
     }
 
     /** The link each id has for `userId`: their own board, someone else's, or none. */

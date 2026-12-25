@@ -1,3 +1,9 @@
+import { globalTranslations } from "@repo/internationalization/translations/global";
+import {
+    describeNotification,
+    NOTIFICATION_TYPES,
+    notificationPath,
+} from "@repo/sdk/src/types";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { listByUsersMock, deleteManyMock, sendMock, issueMock } = vi.hoisted(
@@ -32,6 +38,7 @@ const { webPushKeys } = await import("@/(shared)/lib/web-push/web-push-config");
 
 const PRIVATE_KEY = "QhDGPjk6jtX0FKUg8KdGG_I9agSldQFdKcLNRUVm_sU";
 const NOW = new Date("2026-12-02T12:00:00.000Z");
+const copy = globalTranslations["pt-br"].apps.app.shared.notifications;
 const PREVIEW_MAX = 160;
 const LONG_QUESTION = 400;
 const CURRENT_VAPID = webPushKeys({
@@ -84,19 +91,74 @@ afterEach(() => {
 });
 
 describe("pushNotifications", () => {
-    it("reads and sends nothing for the types outside the cut", async () => {
-        await pushNotifications(
-            [
-                notice("stage_finished"),
-                notice("card_moved"),
-                notice("pr_opened"),
-                notice("retry_scheduled"),
-            ] as never,
-            NOW
-        );
+    it("reads nothing for an empty list", async () => {
+        await pushNotifications([], NOW);
 
         expect(listByUsersMock).not.toHaveBeenCalled();
         expect(sendMock).not.toHaveBeenCalled();
+    });
+
+    it.each(NOTIFICATION_TYPES)(
+        "sends %s with the bell's own words and link",
+        async (type) => {
+            const written = notice(type, "u1", {
+                prNumber: 7,
+                cycleId: "c1",
+                discoveryId: "d1",
+            });
+
+            await pushNotifications([written] as never, NOW);
+
+            const bell = describeNotification(copy, written);
+            expect(payloadOf(0)).toMatchObject({
+                title: bell.title,
+                body: bell.body,
+                url: `/pt-br${notificationPath(written)}`,
+            });
+        }
+    );
+
+    it.each([
+        [
+            "cycle_finished",
+            { cycleId: "c1", done: 1, total: 3, failed: true },
+            "failedBody",
+            "/pt-br/boards/b1/cycles/c1",
+        ],
+        [
+            "discovery_finished",
+            { discoveryId: "d1", proposals: 0, failed: true },
+            "failedBody",
+            "/pt-br/boards/b1/discoveries/d1",
+        ],
+        [
+            "cycle_schedule_failed",
+            { reason: "owner_lost", ownerLogin: "octocat", cardSlug: null },
+            "ownerLostBody",
+            "/pt-br/boards/b1/settings",
+        ],
+    ] as const)(
+        "picks the special text of %s",
+        async (type, params, key, url) => {
+            await pushNotifications([notice(type, "u1", params)] as never, NOW);
+
+            const variant = (copy.types[type] as Record<string, string>)[key];
+            const { body } = payloadOf(0);
+            expect(body.startsWith(variant?.split("{")[0] as string)).toBe(
+                true
+            );
+            expect(body).not.toContain("{");
+            expect(payloadOf(0).url).toBe(url);
+        }
+    );
+
+    it("never shows a raw marker for a runner nobody can name", async () => {
+        await pushNotifications(
+            [notice("runner_offline", "u1", { runnerName: null })] as never,
+            NOW
+        );
+
+        expect(payloadOf(0).body).not.toContain("{");
     });
 
     it("reads nothing without a VAPID key", async () => {

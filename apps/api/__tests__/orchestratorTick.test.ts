@@ -261,6 +261,8 @@ describe("tick with local and fake runs", () => {
                     sessionId: "sess-1",
                     worktreeId: "prev",
                     number: 1,
+                    runnerName: "laptop",
+                    reason: "turn_limit",
                 },
             });
 
@@ -609,6 +611,7 @@ describe("tick with the board counters", () => {
             activeRunCount: 0,
             pullRequestCheckedAt: null,
             clockMovedAt: null,
+            releaseQueue: null,
         });
 
         expect(listActiveMock).not.toHaveBeenCalled();
@@ -623,6 +626,7 @@ describe("tick with the board counters", () => {
             activeRunCount: 1,
             pullRequestCheckedAt: null,
             clockMovedAt: null,
+            releaseQueue: null,
         });
 
         expect(listActiveMock).toHaveBeenCalledTimes(1);
@@ -637,6 +641,7 @@ describe("tick with the board counters", () => {
             activeRunCount: null,
             pullRequestCheckedAt: null,
             clockMovedAt: null,
+            releaseQueue: null,
         });
 
         expect(listActiveMock).toHaveBeenCalledTimes(1);
@@ -651,6 +656,7 @@ describe("tick with the board counters", () => {
             activeRunCount: 1,
             pullRequestCheckedAt: null,
             clockMovedAt: null,
+            releaseQueue: null,
         });
 
         expect(reconcileMock).toHaveBeenCalledWith(board.id);

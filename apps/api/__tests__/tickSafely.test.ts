@@ -30,6 +30,12 @@ vi.mock("@/(shared)/repositories/board.repository", () => ({
     },
 }));
 
+const { releaseMock } = vi.hoisted(() => ({
+    releaseMock: vi.fn(() => Promise.resolve()),
+}));
+vi.mock("@/(shared)/lib/orchestrator/release", () => ({
+    processReleaseQueue: releaseMock,
+}));
 vi.mock("@/(shared)/lib/orchestrator/orchestrator", () => ({
     tick: (...args: unknown[]) => tickMock(...args),
     liveRunsOf: (...args: unknown[]) => liveRunsMock(...args),
@@ -59,6 +65,7 @@ const sync = {
     activeRunCount: 0,
     pullRequestCheckedAt: null,
     clockMovedAt: null,
+    releaseQueue: null,
 };
 
 beforeEach(() => {
@@ -72,6 +79,7 @@ beforeEach(() => {
         liveRunsMock,
         claimClockMock,
         emulatedMock,
+        releaseMock,
     ]) {
         mock.mockReset();
     }
@@ -80,6 +88,22 @@ beforeEach(() => {
 });
 
 describe("tickSafely", () => {
+    it("processes a release queue that is due, and nothing without one", async () => {
+        await tickSafely(board, sync);
+        expect(releaseMock).not.toHaveBeenCalled();
+
+        await tickSafely(board, {
+            ...sync,
+            releaseQueue: {
+                slugs: ["a"],
+                attempts: 1,
+                leaseUntil: null,
+                nextAttemptAt: null,
+            },
+        });
+        expect(releaseMock).toHaveBeenCalledWith("b1");
+    });
+
     it("checks the pull requests with the counters of the guard after the tick", async () => {
         await tickSafely(board, sync);
 
@@ -195,6 +219,7 @@ describe("tickSafely and the board clock", () => {
         activeRunCount: 1,
         pullRequestCheckedAt: null,
         clockMovedAt,
+        releaseQueue: null,
     });
     const movedAgo = (ms: number) => counted(new Date(AT.getTime() - ms));
     const localRun = [{ id: "r1", executor: "local", status: "running" }];

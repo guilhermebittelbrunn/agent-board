@@ -30,6 +30,7 @@ const {
     claimBoardMock,
     claimClockMock,
     listByStageMock,
+    listOpenRevertsMock,
     markCheckedMock,
     updatePullRequestMock,
     githubRef,
@@ -38,6 +39,7 @@ const {
     claimBoardMock: vi.fn(),
     claimClockMock: vi.fn(),
     listByStageMock: vi.fn(),
+    listOpenRevertsMock: vi.fn(),
     markCheckedMock: vi.fn(),
     updatePullRequestMock: vi.fn(),
     githubRef: { current: null as unknown },
@@ -52,6 +54,9 @@ const {
     memberStore: { current: null as FakeBoardMemberRepository | null },
 }));
 
+vi.mock("@/(shared)/lib/orchestrator/release", () => ({
+    processReleaseQueue: vi.fn(() => Promise.resolve()),
+}));
 vi.mock("@/(shared)/lib/board-notifications", () => ({
     notifyStageResult: vi.fn(),
     notifyDiscoveryFinished: vi.fn(),
@@ -117,6 +122,7 @@ vi.mock("@/(shared)/repositories/card.repository", () => ({
         findBySlug: (...args: unknown[]) => findBySlugMock(...args),
         findById: () => Promise.resolve(null),
         listByStage: (...args: unknown[]) => listByStageMock(...args),
+        listOpenReverts: (...args: unknown[]) => listOpenRevertsMock(...args),
         markPullRequestChecked: (...args: unknown[]) =>
             markCheckedMock(...args),
         updatePullRequest: (...args: unknown[]) =>
@@ -267,6 +273,7 @@ beforeEach(() => {
         claimBoardMock,
         claimClockMock,
         listByStageMock,
+        listOpenRevertsMock,
         markCheckedMock,
         updatePullRequestMock,
     ]) {
@@ -276,6 +283,7 @@ beforeEach(() => {
     claimBoardMock.mockResolvedValue(true);
     claimClockMock.mockResolvedValue(true);
     listByStageMock.mockResolvedValue([]);
+    listOpenRevertsMock.mockResolvedValue([]);
     findByReferenceIdMock.mockResolvedValue(OWNER_PROFILE);
     listByBoardMock.mockResolvedValue([card("a"), card("b")]);
     listChangedSinceMock.mockResolvedValue({

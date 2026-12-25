@@ -501,3 +501,65 @@ describe("completeStageInputSchema result", () => {
         expect(parse({ label: "Ok", tone: "great" }).success).toBe(false);
     });
 });
+
+describe("completeStageInputSchema unpushedWork", () => {
+    const base = {
+        cardId: "b1__a",
+        stage: "develop",
+        outcome: "success",
+        summary: "ok",
+    };
+    const parse = (unpushedWork?: unknown) =>
+        completeStageInputSchema.parse({ ...base, unpushedWork });
+
+    it("accepts both states and keeps the field optional", () => {
+        const pending = {
+            state: "pending",
+            commits: 2,
+            fileCount: 1,
+            files: ["a.ts"],
+        };
+
+        expect(parse(pending).unpushedWork).toEqual(pending);
+        expect(parse({ state: "unchecked" }).unpushedWork).toEqual({
+            state: "unchecked",
+        });
+        expect(parse().unpushedWork).toBeUndefined();
+    });
+
+    it("drops a malformed value without refusing the stage", () => {
+        const parsed = parse({ state: "pending", commits: -1 });
+
+        expect(parsed.unpushedWork).toBeUndefined();
+        expect(parsed.outcome).toBe("success");
+    });
+});
+
+describe("completeStageInputSchema cliError", () => {
+    const LONG_CODE_LENGTH = 65;
+    const base = {
+        cardId: "b1__a",
+        stage: "analyze",
+        outcome: "failed",
+        summary: "ok",
+        runnerExit: "error",
+    };
+
+    it("keeps a short identifier and drops anything else without refusing the stage", () => {
+        expect(
+            completeStageInputSchema.parse({
+                ...base,
+                cliError: "server_error",
+            }).cliError
+        ).toBe("server_error");
+        const tooLong = "a".repeat(LONG_CODE_LENGTH);
+        for (const cliError of ["API Error: 500", "", tooLong, { code: 1 }]) {
+            const parsed = completeStageInputSchema.parse({
+                ...base,
+                cliError,
+            });
+            expect(parsed.cliError).toBeUndefined();
+            expect(parsed.runnerExit).toBe("error");
+        }
+    });
+});

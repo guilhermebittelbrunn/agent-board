@@ -36,6 +36,8 @@ export type StageEstimateRun = {
     claimedAt: string | null;
     startedAt: string | null;
     finishedAt: string | null;
+    /** A resumed session is only the tail of the stage. */
+    resumed?: boolean;
 };
 
 export type StageDurationEstimate = {
@@ -65,6 +67,7 @@ function isStageSample(run: StageEstimateRun): boolean {
     return (
         run.kind === "card" &&
         run.outcome === "success" &&
+        run.resumed !== true &&
         !NOT_A_STAGE_RUN.has(run.trigger) &&
         runDurationMs(run) !== null
     );

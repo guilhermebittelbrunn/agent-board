@@ -1005,6 +1005,256 @@ Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `doc
   painel do Firebase, cota esgotada) ficam 🔒.
 - **Deriva:** um runner ocioso faz 3 leituras por consulta, uma acima do teto de 2 da `firestore-read-budget`, feita
   depois da resposta (2.160 por dia, calculado).
+### `stage-verify-command` — 2026-12-25
+
+- **Como:** pipeline em modo board na branch `feat/stage-verify-command`; arquivada com `git mv` em
+  [`docs/features/stage-verify-command/spec.md`](../../docs/features/stage-verify-command/spec.md). PR ainda não aberta.
+- **Corte conferido no código:** `verify` opcional por etapa (`packages/kanban-contract/src/boardConfig.ts:155`), comando
+  congelado na execução pelo orquestrador (`apps/api/(shared)/lib/orchestrator/decide.ts:177`), rodado pelo runner no
+  `complete_stage` (`apps/runner/src/stage-gate.ts`), com duas falhas virando `needs_rework` ou `failed`
+  (`apps/api/(shared)/lib/agent-contract/stage-verification.ts:19`), resultado no relatório
+  (`CardEventItem.tsx:329`) e comando na tabela de etapas (`BoardStagesTable.tsx:58`). Os sete itens estão no código.
+- **Placar do `/test`:** 14 de 14 critérios; app 2178, api 2782, runner 494, kanban-contract 979, i18n 33,
+  `test:emulator` 221 e e2e 25. Os critérios de 1 a 9 se apoiam na medição da primeira passada com runner e `claude -p`
+  reais; o mascaramento de segredo só tem teste unitário.
+- **🔒 sem medição:** nenhum critério. A duração do gate com duas vagas no mesmo runner não foi medida.
+- **Deriva:** nenhuma no corte. A spec declarava `depends_on: [stage-push-check]`; a entrega não precisou dela, e ela
+  segue sem construção.
+### `stage-push-check` — 2026-12-25
+
+- **Como:** pipeline em modo board na branch `feat/stage-push-check`; arquivada com `git mv` em
+  [`docs/features/stage-push-check/spec.md`](../../docs/features/stage-push-check/spec.md). PR ainda não aberta.
+- **Corte conferido no código e no `/test`:** o hook de `complete_stage` recusa `success` com commit ou arquivo fora do
+  remoto e diz o que falta; depois de três recusas fecha com aviso, ou como `failed` em ciclo
+  (`apps/runner/src/protected-branch-hook.ts:218`, `apps/runner/src/unpushed-work.ts:88`); só execução de card entra
+  (`apps/runner/src/run-job.ts:470`); o aviso é guardado pela API (`apps/api/(shared)/lib/card-events.ts:135`) e
+  aparece no relatório (`apps/app/.../boards/(components)/UnpushedWorkNotice.tsx`).
+- **Placar do `/test`:** 20 critérios aprovados e nenhum reprovado; runner 492, api 2764, app 2175, kanban-contract
+  967, `test:emulator` 221. `updatedInput` por HTTP e push com sandbox medidos com o CLI real.
+- **🔒 sem medição:** runner novo com API antiga; sandbox em Linux.
+- **Deriva:** o escopo ganhou `apps/app`, `packages/sdk` e `packages/internationalization`, já refletidos no `area` da
+  spec. Fora do corte: o aviso aparece só no relatório, sem selo no quadro nem no painel da PR.
+### `agent-config-from-base` — 2026-12-24
+
+- **Como:** pipeline em modo board, dentro de um ciclo, na branch `feat/agent-config-from-base`; arquivada com `git mv`
+  em [`docs/features/agent-config-from-base/spec.md`](../../docs/features/agent-config-from-base/spec.md). PR ainda não
+  aberta.
+- **Corte conferido no código, 6 de 6:** `allow` da base e `deny` somado dos dois lados (`resolvePermissions`,
+  `apps/runner/src/run-job.ts`); `settings.json`, hooks e `.mcp.json` repostos da base e citados no log
+  (`restoreAgentConfig`, `apps/runner/src/agent-config.ts`); lista de caminhos em
+  `packages/kanban-contract/src/sensitivePaths.ts`; marca `sensitive` em
+  `apps/api/(shared)/lib/branch-changes/branch-changes-present.ts`; aviso no card (`CardSensitiveChanges.tsx`) e na
+  confirmação do merge (`CardPullRequest.tsx`).
+- **Placar do `/test`, rodada 2:** 20 critérios aprovados, 0 reprovados; app 2197, api 2762, emulador 221, runner 493,
+  kanban-contract 982, i18n 33, e2e 25. A rodada 1 reprovou a confirmação do merge em 390x667, corrigida antes desta.
+- **🔒 sem medição:** rolagem por toque na confirmação do merge.
+- **Deriva:** os arquivos são repostos a partir do merge-base, enquanto `allow` e `deny` são lidos da ponta da base.
+- **Aberto:** com a confirmação rolada até o fim, a volta do Tab deixa o link focado fora da vista
+  (`CardPullRequest.tsx`); o contorno de foco dos links sensíveis aparece cortado (`SensitiveChangesNotice.tsx`). Fora
+  do corte: um comando do projeto com `allowed-tools: Bash` libera o Bash na sessão.
+### `draft-revision-request` — 2026-12-24
+
+- **Como:** pipeline em modo board, dentro de um ciclo, na branch `feat/draft-revision-request`; arquivada com `git mv` em
+  [`docs/features/draft-revision-request/spec.md`](../../docs/features/draft-revision-request/spec.md). PR ainda não aberta.
+- **Corte conferido no código e no `/test`:** "Pedir mudança" no rascunho pronto, só para quem dispara etapas
+  (`cardRunActions.revise` em `packages/kanban-contract/src/run.ts`, `SpecDraftDetail.tsx`); texto obrigatório no diálogo
+  de disparo (`TriggerStageDialog.tsx`); recusa `CARD_DRAFT_FEEDBACK_REQUIRED` (`draftFeedbackRefusal` em
+  `apps/api/(shared)/lib/orchestrator/decide.ts`); trecho "Spec que já existe na branch" em `kit/commands/spec.md`.
+- **Placar do `/test`:** api 2772, app 2179, kanban-contract 973, emulador 221, runner 466, e2e 25; typecheck e
+  `pnpm check` sem erro. 16 critérios: 13 aprovados e 3 parciais, sem reprovado. A primeira passada reprovou o rótulo do
+  Aprovar cortado no detalhe sobre o quadro; corrigido e medido de novo.
+- **🔒 sem medição:** agente real editando a spec e seguindo a precedência do pedido; pedido herdado em rodada de limite
+  de uso e "Continuar", aceite de proposta e rascunho de sugestão (só teste unitário).
+- **Deriva:** além do corte, o pedido acompanha a rodada que volta do limite de uso ou continua a sessão. O "Rodar de
+  novo" sem texto depois de uma rodada de pedido não leva o pedido anterior, por decisão do plano.
+### `unblock-on-delivery` — 2026-12-24
+
+- **Como:** pipeline em modo board, dentro de um ciclo, na branch `feat/unblock-on-delivery`; arquivada com `git mv` em
+  [`docs/features/unblock-on-delivery/spec.md`](../../docs/features/unblock-on-delivery/spec.md). PR ainda não aberta.
+- **Corte conferido no código e no `/test`:** o merge enfileira a entrega na mesma transação
+  (`apps/api/(shared)/repositories/card.repository.ts`, `updatePullRequest`) e a fila relê o backlog, avisa
+  `card_released` e dispara os cards marcados com o gatilho `dependency`
+  (`apps/api/(shared)/lib/orchestrator/release.ts`); a aprovação também processa a fila
+  (`apps/api/app/(routes)/boards/[id]/cards/[slug]/spec/approve/route.ts`); a marca exige a permissão de disparo
+  (`apps/api/app/(routes)/boards/[id]/cards/[slug]/start-on-release/route.ts`) e a tela mostra quem marcou
+  (`StartOnReleaseControl.tsx`, em `apps/app`).
+- **Placar do `/test`:** api 2806, app 2190, kanban-contract 980, i18n 33, `test:emulator` 224, e2e 25; typecheck e
+  `pnpm check` sem erro. Fluxo percorrido no produto em claro, escuro e 390 px.
+- **🔒 sem medição:** evento `Pull request` do GitHub App em produção (`docs/PRE-PRODUCTION.md`), tempo da função na
+  Vercel e a limpeza da marca ao mover, descartar ou reabrir.
+- **Deriva:** nenhuma no corte. Aberto fora do corte: o quadro sem execução ativa não mostra mudança externa sem
+  recarregar (`useListBoardCards.tsx`).
+### `request-split-into-specs` — 2026-12-24
+
+- **Como:** pipeline em modo board na branch `feat/request-split-into-specs`; arquivada com `git mv` em
+  [`docs/features/request-split-into-specs/spec.md`](../../docs/features/request-split-into-specs/spec.md). PR ainda não
+  aberta.
+- **Corte conferido no código e no `/test`:** o critério de divisão está em `kit/commands/spec.md:66` (kit 10); o
+  `complete_stage` recebe de 2 a 6 partes (`packages/kanban-contract/src/requestSplit.ts:13`,
+  `apps/api/(shared)/lib/agent-contract/agent-tools.ts:203`); os rascunhos ligados saem de
+  `apps/api/(shared)/lib/split-drafts.ts:180`, pela rota
+  `apps/api/app/(routes)/boards/[id]/cards/[slug]/split/route.ts:24`, que exige `trigger`; o `depends_on` das partes é
+  conferido com `apps/api/(shared)/lib/split-dependencies.ts:9`.
+- **Placar do `/test`:** 19 critérios aprovados e 1 não verificado; api 2793, app 2189, emulador 223,
+  kanban-contract 985, runner 466, i18n 33, sdk 16; e2e 25 de 25.
+- **🔒:** o julgamento do agente sobre quando dividir (pedido pequeno sem pergunta) só se confere com um `claude -p`
+  real.
+- **Deriva:** nenhuma encontrada.
+### `comment-attachments` — 2026-12-24
+
+- **Como:** pipeline em modo board, dentro de um ciclo, na branch `feat/comment-attachments`; arquivada com `git mv` em
+  [`docs/features/comment-attachments/spec.md`](../../docs/features/comment-attachments/spec.md). PR ainda não aberta.
+- **Corte conferido no código e no `/test`:** até três imagens por comentário e por pedido de refazer
+  (`packages/kanban-contract/src/commentAttachments.ts:5`); a rota de comentário exige a permissão de disparo para
+  anexar e aceita só imagem (`apps/api/app/(routes)/boards/[id]/cards/[slug]/comments/route.ts:34-55`); `get_card`
+  lista os anexos não expirados (`apps/api/(shared)/lib/agent-contract/agent-card-view.ts:145`) e `get_attachment`
+  só acha os do card da execução (`apps/api/(shared)/lib/agent-contract/agent-tools.ts:203`); apagar o comentário
+  apaga as imagens (`.../cards/[slug]/events/[eventId]/route.ts:105`); a retenção alcança card sem capa
+  (`apps/api/(shared)/lib/artifact-retention.ts:97`); arquivo nunca ligado é removido pela rotina diária
+  (`apps/api/(shared)/lib/upload-cleanup.ts:57`).
+- **Placar do `/test`:** 20 de 20 critérios; api 2801, app 2189, `test:emulator` 223, i18n 33; typecheck e
+  `pnpm check` sem erro; e2e 25 de 25 na segunda rodada (a primeira teve uma falha instável em
+  `apps/e2e/tests/boardFlow.spec.ts:245`).
+- **🔒 sem medição:** URL assinada e CSP do Storage real, colar e arrastar do sistema operacional, toque em aparelho
+  físico.
+- **Deriva:** a linha `kit/` do impacto por camada não foi entregue: a regra do modo board do kit e a deste
+  repositório não citam as imagens do `feedback`, e o `KIT_VERSION` não subiu. O `docs/board/CONTRACT.md` foi
+  atualizado. Não faz parte do corte.
+### `pr-review-turn` — 2026-12-24
+
+- **Como:** pipeline em modo board, dentro de um ciclo, na branch `feat/pr-review-turn`; arquivada com `git mv` em
+  [`docs/features/pr-review-turn/spec.md`](../../docs/features/pr-review-turn/spec.md). PR ainda não aberta.
+- **Corte conferido no código e no `/test`:** selo de review no quadro e na Lista (`PullRequestReviewBadge.tsx`, usado em
+  `BoardCardItem.tsx:242` e `BoardListView.tsx:146`); vez da pessoa com mudanças pedidas
+  (`packages/kanban-contract/src/run.ts`, `hasRequestedChanges`; `cardTurnStatus.ts`, motivo `review`); confirmação do
+  merge nomeia quem pediu (`CardPullRequest.tsx`); aviso `pr_reviewed` sem o autor e sem bot, com preferência
+  (`board-notifications.ts`, `notifyPullRequestReviewed`); linha do tempo uma vez por review
+  (`pull-request-reviews.ts`, `recordPullRequestReview`).
+- **Placar do `/test`:** 15 critérios verificados, nenhum falho; contrato 978, api 2776, app 2193, `test:emulator` 222,
+  i18n 33, e2e 25. Claro, escuro e 390 px conferidos.
+- **🔒 sem medição:** entrega real do GitHub (formato do payload) e app antigo com API nova. O evento
+  `Pull request review` segue por assinar no GitHub App (`docs/PRE-PRODUCTION.md`, T4).
+- **Deriva:** nenhuma no corte. Abertos, médios: na Lista o selo da spec "Aprovada" fica ao lado do selo da review
+  "Aprovada"; os nomes da confirmação do merge ficam fora da descrição do diálogo.
+### `cycle-queue-edit` — 2026-12-24
+
+- **Como:** pipeline em modo board, dentro de um ciclo, na branch `feat/cycle-queue-edit`; arquivada com `git mv` em
+  [`docs/features/cycle-queue-edit/spec.md`](../../docs/features/cycle-queue-edit/spec.md). PR ainda não aberta.
+- **Corte conferido no código e no `/test`:** estado `removed` e regras de mover e tirar em
+  `packages/kanban-contract/src/cycle.ts` (`editCycleQueue`, `keptCycleItems`, `cycleBusySlugs`); rota
+  `POST /boards/:id/cycles/:cycleId/queue` com a permissão `trigger`
+  (`apps/api/app/(routes)/boards/[id]/cycles/[cycleId]/queue/route.ts`), gravada na mesma transação do avanço
+  (`apps/api/(shared)/repositories/cycle.repository.ts`); coluna "Fila" e confirmação com aviso de dependentes
+  (`CycleQueue.tsx`, `RemoveCycleItemDialog.tsx`); atividade em `apps/api/(shared)/lib/cycle-detail.ts`; contadores e
+  checagem de ocupado ignoram a tarefa tirada. Os oito itens do corte estão implementados.
+- **Placar do `/test`:** 16 critérios aprovados; `pnpm test` do root verde (api 2775, emulador 224, app 2190,
+  kanban-contract 975, runner 466, i18n 33, sdk 16); e2e com 25 cenários; claro, escuro e 390 px conferidos.
+- **🔒 sem medição:** nenhum critério. Safari, Firefox, toque real e leitor de tela real ficaram sem conferência.
+- **Deriva:** nenhuma no corte.
+### `push-preferences` — 2026-12-24
+
+- **Como:** pipeline em modo board, dentro de um ciclo, na branch `feat/push-preferences`; arquivada com `git mv` em
+  [`docs/features/push-preferences/spec.md`](../../docs/features/push-preferences/spec.md). PR ainda não aberta.
+- **Corte conferido no código e no `/test`:** preferência `push` por tipo e `quietHours` com fuso pelo nome
+  (`packages/sdk/src/types/notification/notification.ts`); filtro por tipo e horário antes do envio
+  (`apps/api/(shared)/lib/push-preferences.ts`, `board-notifications.ts`); título, corpo e link do push pelo mesmo
+  `describeNotification` e `notificationPath` do sino (`push-notifications.ts`); início igual ao fim recusado
+  (`apps/api/(shared)/validation/account.schema.ts`); duas chaves por tipo e os três estados da coluna na conta
+  (`NotificationTypeSwitches.tsx`). Os sete itens estão implementados.
+- **Placar do `/test`:** api 2815 e 221 de emulador, app 2189, kanban-contract 965, sdk 22, i18n 33, e2e 25, typecheck
+  e `pnpm check` limpos. 26 critérios passaram.
+- **🔒 sem medição:** push chegando num aparelho real e o toque abrindo o endereço.
+- **Deriva:** nenhuma no corte. Aberto fora do corte: sem dispositivo, a descrição da seção de push cita uma coluna que
+  ainda não está na tela.
+### `delivery-revert` — 2026-12-24
+
+- **Como:** pipeline em modo board, dentro de um ciclo, na branch `feat/delivery-revert`; arquivada com `git mv` em
+  [`docs/features/delivery-revert/spec.md`](../../docs/features/delivery-revert/spec.md). PR ainda não aberta.
+- **Corte conferido no código e no `/test`:** regra de quando a ação é oferecida, pedido repetido, motivo de até 300
+  caracteres e dependentes declarados (`packages/kanban-contract/src/deliveryRevert.ts`); mutation `revertPullRequest`
+  (`apps/api/(shared)/lib/github/github-rest-client.ts`); rotas `pull-request/revert`, `/merge` e `/sync`; painel da PR
+  de revert, confirmação e selo "Revertida" no app; entrega revertida continua contada e marcada nos Números do fluxo
+  (`packages/kanban-contract/src/flowMetrics.ts`); sync do backlog não move o card revertido.
+- **Placar do `/test`:** api 2792, app 2190, kanban-contract 991, `test:emulator` 222, i18n 33, e2e 25/25; typecheck e
+  `pnpm check` sem erro. 17 critérios aprovados.
+- **🔒 sem medição:** permissões do App, erro de conflito e PR com `.github/workflows/` no GitHub real; segundo revert
+  com a branch antiga. Pendência em `docs/PRE-PRODUCTION.md`.
+- **Deriva:** nenhuma no corte. Aberto: o foco cai no `body` ao fechar o diálogo de confirmação.
+### `run-steering` — 2026-12-23
+
+- **Como:** pipeline em modo board na branch `feat/run-steering`; arquivada com `git mv` em
+  [`docs/features/run-steering/spec.md`](../../docs/features/run-steering/spec.md). PR ainda não aberta.
+- **Corte conferido no código:** os cinco itens estão implementados. Ação "Enviar ao agente agora" e selo de entrega
+  (`CardActivityPanel.tsx:78-99`, `CommentDeliveryBadge.tsx`); heartbeat devolve as mensagens pendentes
+  (`runner/runs/[runId]/heartbeat/route.ts:15-66`) e o runner as escreve na entrada da sessão
+  (`apps/runner/src/live-messages.ts`, `session.ts:157-159`); o registro da sessão ganhou o evento `message`
+  (`session-log.ts:235-242`); o envio ao vivo exige papel que dispara etapa
+  (`boards/[id]/cards/[slug]/comments/route.ts:48-54`); o não entregue volta no `feedback.comments`
+  (`agent-card-view.ts`, `feedbackOf`).
+- **Placar do `/test`:** 17 de 17 critérios; api 2794, emulador 223, app 2185, runner 487, kanban-contract 965;
+  e2e 25 de 25; envio real medido com `claude` 2.1.356.
+- **🔒:** botão "Continuar" depois do limite de turnos com CLI real; envio por `viewer` e execução na nuvem ao vivo;
+  anúncio por leitor de tela; contraste dos selos em número.
+- **Deriva:** nenhuma no corte.
+### `spec-overlap-warning` — 2026-12-23
+
+- **Como:** pipeline em modo board, dentro de um ciclo, na branch `feat/spec-overlap-warning`; arquivada com `git mv` em
+  [`docs/features/spec-overlap-warning/spec.md`](../../docs/features/spec-overlap-warning/spec.md). PR ainda não aberta.
+- **Corte conferido no código e no `/test`:** `findSimilarSpecs` compara termos do título e do pedido
+  (`packages/kanban-contract/src/similarSpecs.ts`, com teste em `packages/kanban-contract/__tests__/similarSpecs.test.ts`);
+  o diálogo de nova tarefa lista até três cards com link em nova aba e não bloqueia a criação
+  (`SimilarSpecs.tsx` e `NewSpecDialog.tsx` em `apps/app`).
+- **Placar do `/test`:** app 2179, api 2761, kanban-contract 977, i18n 33, `test:emulator` 221; typecheck e `pnpm check`
+  sem erro; e2e 25 de 25 na segunda rodada (a primeira teve uma falha em `boardFlow.spec.ts`, fora do diff). Claro,
+  escuro e 390 px conferidos.
+- **🔒 sem medição:** diálogo escondido para quem não pode disparar etapas, fala do leitor de tela, requisições com
+  execução ativa.
+- **Deriva:** a comparação é contra os cards do board, que já cobrem as specs do índice. Arquivo que o sync pulou não
+  tem card e fica fora da lista.
+### `failure-diagnosis` — 2026-12-23
+
+- **Como:** pipeline em modo board, dentro de um ciclo, na branch `feat/failure-diagnosis`; arquivada com `git mv` em
+  [`docs/features/failure-diagnosis/spec.md`](../../docs/features/failure-diagnosis/spec.md). PR ainda não aberta.
+- **Corte conferido no código e no `/test`:** `describeFailure` mapeia motivo de fim e erro da CLI para causa e ação
+  (`packages/kanban-contract/src/failure.ts`); o runner envia `cliError` no `complete_stage` (`apps/runner/src/run-job.ts`)
+  e a API guarda o campo na execução e no `lastRun` (`apps/api/(shared)/mappers/run.mapper.ts`); o card falho mostra a
+  faixa com a ação em destaque (`boards/(components)/CardFailureNotice.tsx`), e a lista de execuções repete a causa
+  (`cardRunLabels.ts`).
+- **Placar do `/test`:** 16 de 17 critérios; app 2195, api 2766, runner 474, kanban-contract 988, i18n 33,
+  `test:emulator` 221; typecheck e `pnpm check` sem erro. Campo `error` medido com `claude` 2.1.356.
+- **🔒 sem medição:** nenhum critério. Não foram rodados `pnpm e2e`, o `?run=` em `build && start` nem o caminho do
+  runner até o card (coberto por teste unitário).
+- **Deriva:** a spec falava em `subtype`; o erro vem no `error` da mensagem do assistente e ficou em `cliError`. Aberto:
+  execução que morre antes de a sessão abrir (clone, instalação) ainda oferece "Ver registro da sessão"
+  (`boards/(components)/cardFailure.ts`, `mayHaveSessionLog`).
+### `chat-webhook-notifications` — 2026-12-23
+
+- **Como:** pipeline em modo board na branch `feat/chat-webhook-notifications`; arquivada com `git mv` em
+  [`docs/features/chat-webhook-notifications/spec.md`](../../docs/features/chat-webhook-notifications/spec.md). PR ainda não aberta.
+- **Corte conferido no código e no `/test`:** quatro rotas com `configure` e registro na atividade
+  (`apps/api/app/(routes)/boards/[id]/chat-webhook/route.ts`); só hosts do Discord
+  (`packages/kanban-contract/src/chatWebhook.ts`); envio sem seguir redirecionamento, com limite de 5 s e menções
+  desligadas (`apps/api/(shared)/lib/chat-webhook/discord-send.ts`); envio depois da resposta em
+  `apps/api/(shared)/lib/board-notifications.ts`; seção na Configuração com eventos, teste e último erro.
+- **Placar do `/test`:** 17 critérios aprovados, 1 não verificado; api 2828, app 2203, `test:emulator` 222,
+  kanban-contract 986; typecheck e `pnpm check` sem erro.
+- **🔒 sem medição:** efeito num webhook real do Discord.
+- **Deriva:** a spec previa nenhum impacto em `packages/kanban-contract`; o schema da configuração foi para lá, hipótese
+  que ela própria admitia.
+### `board-health-view` — 2026-12-23
+
+- **Como:** pipeline em modo board, dentro de um ciclo, na branch `feat/board-health-view`; arquivada com `git mv` em
+  [`docs/features/board-health-view/spec.md`](../../docs/features/board-health-view/spec.md). PR ainda não aberta.
+- **Corte conferido no código e no `/test`:** `stalledCards` no contrato calcula o último movimento, com limite de 1, 3,
+  7 ou 14 dias e padrão 3 (`packages/kanban-contract/src/stalledCards.ts`); a página Números mostra "Cards sem
+  movimento", agrupados por estado e com link para o card (`apps/app/.../boards/(components)/StalledCards.tsx`,
+  `stalledCardGroups.ts`); só leitura, sem notificação, sem mudança em API ou SDK.
+- **Placar do `/test`:** 12 critérios ✅ e 2 🔒; app 2195, api 2761, kanban-contract 974, runner 466, i18n 33,
+  `test:emulator` 221; typecheck e `pnpm check` sem erro; claro, escuro e celular conferidos. `pnpm e2e` não rodado.
+- **🔒 sem medição:** card saindo da lista com etapa disparada ao vivo e visão do papel de leitura.
+- **Deriva:** nenhuma no corte. Abertos: título espremido com nome de coluna muito longo (`StalledCards.tsx:162`);
+  troca de período perdida quando o limite é clicado durante a navegação (`BoardMetricsClient.tsx:144`); resposta sem
+  disparo e escalada por checks não contam como movimento.
 
 ### `run-permission-denials` — 2026-12-20
 

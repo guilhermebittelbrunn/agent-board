@@ -432,6 +432,21 @@ describe("nextStepOf", () => {
         expect(step.needsRunner).toBe(false);
     });
 
+    it("names the runner that kept the session, unless none is online", () => {
+        const card = live({
+            phase: "waiting_runner",
+            runnerName: null,
+            continuesOn: "mac-studio",
+        });
+
+        expect(
+            stepFor(card, { online: 1, busy: 0, tone: "free" }).message
+        ).toContain("Agora é com o runner mac-studio, que guardou a sessão");
+        expect(
+            stepFor(card, { online: 0, busy: 0, tone: "offline" }).message
+        ).toContain("nenhum runner seu está online");
+    });
+
     it("asks to start a runner when none of the person's is online", () => {
         const step = stepFor(
             live({ phase: "waiting_runner", runnerName: null }),
@@ -790,5 +805,60 @@ describe("CardNextStep", () => {
         render(draw(live({})));
 
         expect(refetch).not.toHaveBeenCalled();
+    });
+});
+
+describe("requested changes on the pull request", () => {
+    const asked = (
+        card: Partial<ReturnType<typeof runCard>> = {},
+        pullRequest: Parameters<typeof openPullRequestCard>[0] = {}
+    ) => ({
+        ...openPullRequestCard({
+            reviewsSummary: "changes_requested",
+            ...pullRequest,
+        }),
+        ...card,
+    });
+
+    it("says it is your turn and points at the review, not at the merge", () => {
+        expect(stepFor(asked()).message).toBe(
+            boardsDictionary.cardDetail.nextStep.review
+        );
+    });
+
+    it("wins over checks the board gave up on", () => {
+        const card = asked(
+            { state: "waiting_input" },
+            { checksEscalatedSha: "sha-1" }
+        );
+
+        expect(cardTurnStatus(card, NOW)).toEqual({
+            kind: "your_turn",
+            reason: "review",
+        });
+    });
+
+    it.each([
+        [
+            "a question",
+            {
+                state: "waiting_input" as const,
+                pendingAsk: { eventId: "e1", stageKey: "develop", count: 1 },
+            },
+            { kind: "your_turn", reason: "answer" },
+        ],
+        ["a failure", { state: "failed" as const }, { kind: "failed" }],
+        [
+            "an approval",
+            { lastRun: lastRun({ outcome: "success" }) },
+            { kind: "your_turn", reason: "approve" },
+        ],
+        [
+            "a stage waiting for a person",
+            { state: "waiting_input" as const },
+            { kind: "your_turn", reason: "rerun" },
+        ],
+    ])("yields to %s", (_name, overrides, status) => {
+        expect(cardTurnStatus(asked(overrides), NOW)).toEqual(status);
     });
 });

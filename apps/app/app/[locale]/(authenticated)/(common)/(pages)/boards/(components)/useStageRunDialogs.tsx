@@ -10,10 +10,10 @@ import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 import type { CardRunCommand } from "./CardRunControls";
 
 /**
- * What a card's run buttons do. "Run now" starts at once; stop, run again and approve open
- * the confirmation that `StageRunDialogs` draws, on the board and on the card detail alike.
- * The command keeps one identity across renders, so the memoized cards that receive it do
- * not re-render when a mutation changes state.
+ * What a card's run buttons do. "Run now" and "continue" start at once; every other command
+ * opens the confirmation that `StageRunDialogs` draws, on the board and on the card detail
+ * alike. The command keeps one identity across renders, so the memoized cards that receive
+ * it do not re-render when a mutation changes state.
  */
 export function useStageRunDialogs({
     boardId,

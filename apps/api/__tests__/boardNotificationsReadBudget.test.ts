@@ -108,6 +108,7 @@ describe("notifyStageResult read budget", () => {
 
         expect(fake.reads).toEqual([
             "card/b1__login",
+            "chatWebhook/b1",
             "boardMember?query",
             "user/u1",
             "user/u2",
@@ -141,11 +142,43 @@ describe("notifyStageResult read budget", () => {
 
         expect(fake.reads).toEqual([
             "card/b1__login",
+            "chatWebhook/b1",
             "boardMember?query",
             "user/u1",
             "user/u2",
             "pushSubscription?query",
         ]);
+    });
+
+    it("não lê inscrição nem cria token quando ninguém quer o push", async () => {
+        for (const userId of MEMBERS) {
+            fake.seed(`user/${userId}`, {
+                ...fake.documents.get(`user/${userId}`),
+                preferences: {
+                    notifications: { push: { waiting_input: false } },
+                },
+            });
+        }
+        fake.seed("card/b1__login", {
+            ...fake.documents.get("card/b1__login"),
+            state: "waiting_input",
+        });
+
+        await notifyStageResult({
+            board: BOARD,
+            maxStageRetries: 2,
+            runId: "r1",
+            outcome: "success",
+            result: RESULT,
+        });
+        await settleBackgroundWork();
+
+        expect(fake.reads).not.toContain("pushSubscription?query");
+        expect(
+            fake.writes.filter((write) =>
+                write.path.startsWith("pushReplyToken/")
+            )
+        ).toEqual([]);
     });
 
     it("não lê inscrição nenhuma sem a chave VAPID", async () => {
@@ -210,6 +243,7 @@ describe("notifyStageResult read budget", () => {
             expect(fake.reads).toEqual([
                 "card/b1__login",
                 "cardEvent/q1",
+                "chatWebhook/b1",
                 "boardMember?query",
                 "user/u1",
                 "user/u2",

@@ -3,7 +3,7 @@ import { getDictionary } from "@repo/internationalization/client";
 import type {
     AnswerQuestionsRequest,
     BoardViewDTO,
-    CardCommentRequest,
+    CreateCardCommentRequest,
     SuggestionTargetRequest,
 } from "@repo/sdk/src/types";
 import FormattedError from "@repo/shared/utils/helpers/formattedError";
@@ -35,10 +35,21 @@ export const useCardEventCrud = (boardId: string, slug: string) => {
         queryClient.invalidateQueries({ queryKey: eventsKey });
 
     const commentMutation = useMutation({
-        mutationFn: (body: CardCommentRequest) =>
+        mutationFn: (body: CreateCardCommentRequest) =>
             apiClient.boardCard.comment(boardId, slug, body),
-        onSuccess: async () => {
-            successAlert(detailCopy.timeline.commentSent);
+        onSuccess: async (event, { liveRunId }) => {
+            const { commentSent, liveComment } = detailCopy.timeline;
+            if (liveRunId === undefined) {
+                successAlert(commentSent);
+            } else {
+                // The run can end between the click and the write; the comment is then left for the next one.
+                const missed =
+                    event.type === "comment" &&
+                    event.delivery?.status === "undelivered";
+                successAlert(
+                    missed ? liveComment.sentUndelivered : liveComment.sent
+                );
+            }
             await refreshEvents();
         },
         onError: showError,

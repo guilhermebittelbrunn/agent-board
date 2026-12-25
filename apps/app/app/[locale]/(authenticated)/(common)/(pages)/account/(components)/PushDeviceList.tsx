@@ -25,7 +25,10 @@ type PushDeviceListProps = {
     onRemove: (device: PushSubscriptionDTO) => void;
 };
 
-const fill = (template: string, values: Record<string, string>): string =>
+export const fill = (
+    template: string,
+    values: Record<string, string>
+): string =>
     Object.entries(values).reduce(
         (message, [name, value]) => message.replaceAll(`{${name}}`, value),
         template

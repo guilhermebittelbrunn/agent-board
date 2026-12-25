@@ -59,7 +59,7 @@ describe("runRepository.startNow", () => {
 
         expect(result).toEqual({ ok: true, queued: false });
         const runWrite = fake.writes.find((write) => write.path === "run/run2");
-        expect(runWrite?.data.notBefore).toBeNull();
+        expect(runWrite?.data.notBefore).toEqual(NOW);
         expect(runWrite?.data.deadlineAt).toEqual(
             new Date(NOW.getTime() + STAGE_TIMEOUT_MINUTES * MINUTE_MS)
         );
