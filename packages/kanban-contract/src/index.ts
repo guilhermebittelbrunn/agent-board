@@ -18,6 +18,7 @@ export * from "./cardFlow";
 export * from "./cardState";
 export * from "./chatWebhook";
 export * from "./columnColors";
+export * from "./commentAttachments";
 export * from "./credential";
 export * from "./cycle";
 export * from "./cycleSchedule";

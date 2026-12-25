@@ -1,4 +1,5 @@
 import type {
+    AttachmentLink,
     BoardColumnColors,
     CardActiveRun,
     CardLastRun,
@@ -52,6 +53,7 @@ export type RunDTO = {
 export type TriggerStageRequest = {
     stageKey: string;
     feedback?: string;
+    feedbackAttachments?: AttachmentLink[];
     requestedExecutor?: RequestedExecutor;
     model?: RunModelChoice["model"];
     effort?: RunModelChoice["effort"];

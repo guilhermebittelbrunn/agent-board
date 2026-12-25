@@ -305,7 +305,10 @@ export type RunnerClaimResult = { job: RunnerJob | null };
 export type RunnerLiveMessage = Pick<
     AgentFeedbackItem,
     "eventId" | "author" | "at" | "text"
->;
+> & {
+    /** Pictures the session opens with `get_attachment`; absent when there is none. */
+    attachments?: AgentFeedbackItem["attachments"];
+};
 /** `sessionSeq`: the last session event the board kept; an API without it ignored the batch. */
 export type RunnerHeartbeatResult = {
     active: boolean;

@@ -52,7 +52,8 @@ export const runSessionEventSchema = z.discriminatedUnion("kind", [
         kind: z.literal("message"),
         eventId: z.string().min(1).max(EVENT_ID_MAX),
         author: z.object({ login: z.string().max(RUN_SESSION_LOGIN_MAX) }),
-        text: z.string().min(1).max(RUN_SESSION_TEXT_MAX),
+        /** Empty when the comment had only pictures. */
+        text: z.string().max(RUN_SESSION_TEXT_MAX),
     }),
     z
         .object({

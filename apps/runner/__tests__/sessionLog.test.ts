@@ -360,6 +360,33 @@ describe("createSessionLog and board comments", () => {
         expect(recorded).toHaveLength(500);
     });
 
+    it("records a comment that had only pictures by their names", () => {
+        const session = log();
+
+        session.addMessage(
+            {
+                eventId: "ev1",
+                author: { login: "octo" },
+                at: NOW.toISOString(),
+                text: "",
+                attachments: [
+                    {
+                        id: "f1",
+                        name: "tela.png",
+                        contentType: "image/png",
+                        size: 10,
+                    },
+                ],
+            },
+            NOW
+        );
+
+        expect(session.pending()?.events[0]).toMatchObject({
+            kind: "message",
+            text: "tela.png",
+        });
+    });
+
     it("leaves the replay of the prompt out", () => {
         const session = log();
 

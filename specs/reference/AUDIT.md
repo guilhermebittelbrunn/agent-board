@@ -993,6 +993,26 @@ Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `doc
 
 ## Entregues
 
+### `comment-attachments` — 2026-12-24
+
+- **Como:** pipeline em modo board, dentro de um ciclo, na branch `feat/comment-attachments`; arquivada com `git mv` em
+  [`docs/features/comment-attachments/spec.md`](../../docs/features/comment-attachments/spec.md). PR ainda não aberta.
+- **Corte conferido no código e no `/test`:** até três imagens por comentário e por pedido de refazer
+  (`packages/kanban-contract/src/commentAttachments.ts:5`); a rota de comentário exige a permissão de disparo para
+  anexar e aceita só imagem (`apps/api/app/(routes)/boards/[id]/cards/[slug]/comments/route.ts:34-55`); `get_card`
+  lista os anexos não expirados (`apps/api/(shared)/lib/agent-contract/agent-card-view.ts:145`) e `get_attachment`
+  só acha os do card da execução (`apps/api/(shared)/lib/agent-contract/agent-tools.ts:203`); apagar o comentário
+  apaga as imagens (`.../cards/[slug]/events/[eventId]/route.ts:105`); a retenção alcança card sem capa
+  (`apps/api/(shared)/lib/artifact-retention.ts:97`); arquivo nunca ligado é removido pela rotina diária
+  (`apps/api/(shared)/lib/upload-cleanup.ts:57`).
+- **Placar do `/test`:** 20 de 20 critérios; api 2801, app 2189, `test:emulator` 223, i18n 33; typecheck e
+  `pnpm check` sem erro; e2e 25 de 25 na segunda rodada (a primeira teve uma falha instável em
+  `apps/e2e/tests/boardFlow.spec.ts:245`).
+- **🔒 sem medição:** URL assinada e CSP do Storage real, colar e arrastar do sistema operacional, toque em aparelho
+  físico.
+- **Deriva:** a linha `kit/` do impacto por camada não foi entregue: a regra do modo board do kit e a deste
+  repositório não citam as imagens do `feedback`, e o `KIT_VERSION` não subiu. O `docs/board/CONTRACT.md` foi
+  atualizado. Não faz parte do corte.
 ### `pr-review-turn` — 2026-12-24
 
 - **Como:** pipeline em modo board, dentro de um ciclo, na branch `feat/pr-review-turn`; arquivada com `git mv` em

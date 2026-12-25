@@ -139,7 +139,7 @@ const CONTINUES_PREVIOUS: ReadonlySet<RunTrigger> = new Set([
     "usage_limit",
 ]);
 
-const feedbackItemOf = (
+export const feedbackItemOf = (
     event: Extract<CardEventDTO, { type: "comment" }>
 ): AgentFeedbackItem => ({
     eventId: event.id,
@@ -152,7 +152,19 @@ const feedbackItemOf = (
     },
     at: event.createdAt,
     text: event.markdown,
+    attachments: event.attachments
+        .filter((attachment) => attachment.expiredAt === null)
+        .map(({ id, name, contentType, size }) => ({
+            id,
+            name,
+            contentType,
+            size,
+        })),
 });
+
+/** A comment whose only content was pictures that expired has nothing left to tell. */
+const carriesContent = (item: AgentFeedbackItem) =>
+    item.text !== "" || item.attachments.length > 0;
 
 const isComment = (
     event: CardEventDTO
@@ -231,7 +243,8 @@ export function feedbackOf(input: {
     );
     const origin = originOf(input.run, earlier);
     const comments = input.events.filter(isComment);
-    const request = comments.find((event) => event.runId === origin.id);
+    const requested = comments.find((event) => event.runId === origin.id);
+    const request = requested && feedbackItemOf(requested);
 
     const earlierOfOrigin = input.runs.filter((other) =>
         queuedBefore(origin, other)
@@ -255,7 +268,7 @@ export function feedbackOf(input: {
         event.delivery?.status !== "delivered";
 
     return {
-        request: request ? feedbackItemOf(request) : null,
+        request: request && carriesContent(request) ? request : null,
         comments: comments
             .filter(
                 (event) =>
@@ -265,7 +278,8 @@ export function feedbackOf(input: {
                         missedByPrevious(event)) &&
                     writtenBySteerer(event, input.steerers)
             )
-            .map(feedbackItemOf),
+            .map(feedbackItemOf)
+            .filter(carriesContent),
         since,
     };
 }

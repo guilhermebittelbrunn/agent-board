@@ -99,6 +99,8 @@ export type CardRecord = Omit<
     pullRequestCheckedAt: string | null;
     coverImage?: CardCoverImageRecord | null;
     artifactUploads?: CardArtifactUploads | null;
+    /** The last comment with pictures, so the retention reaches a card without a cover. */
+    attachmentEventId?: string | null;
     /** Version of the frontmatter reader that filled the card; the sync rereads an older one. */
     specReadVersion?: number | null;
 };
@@ -828,6 +830,10 @@ class CardMapper extends Mapper<CardFirestoreRow, CardRecord> {
             cycleId: textOrNull(record.cycleId),
             coverImage: toCoverImage(record.coverImage),
             artifactUploads: toArtifactUploads(record.artifactUploads),
+            attachmentEventId:
+                typeof record.attachmentEventId === "string"
+                    ? record.attachmentEventId
+                    : null,
             movedAt: instantOrNull(record.movedAt),
             movedByUserId: textOrNull(record.movedByUserId),
             specReadVersion:
@@ -906,6 +912,7 @@ export function toCardDTO(
         movedByUserId: _movedBy,
         pullRequestCheckedAt: _checkedAt,
         artifactUploads: _uploads,
+        attachmentEventId: _attachmentEventId,
         specReadVersion: _specReadVersion,
         coverImage,
         request,

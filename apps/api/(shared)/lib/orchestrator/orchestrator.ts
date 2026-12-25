@@ -44,6 +44,7 @@ import { ensurePullRequest } from "@/(shared)/lib/pull-request/pull-request-open
 import { findLost, findUnclaimed } from "@/(shared)/lib/runner/runner-claim";
 import type { BoardSyncState } from "@/(shared)/mappers/board.mapper";
 import { type CardRecord, cardIdFor } from "@/(shared)/mappers/card.mapper";
+import type { CardEventAttachment } from "@/(shared)/mappers/card-event.mapper";
 import type { RunRecord } from "@/(shared)/mappers/run.mapper";
 import { cardRepository } from "@/(shared)/repositories/card.repository";
 import { cardEventRepository } from "@/(shared)/repositories/card-event.repository";
@@ -107,6 +108,8 @@ export async function triggerStage(input: {
     trigger?: RunTrigger;
     cycleId?: string;
     feedback?: string | null;
+    /** Already checked against the bucket; the queueing transaction links them. */
+    feedbackAttachments?: CardEventAttachment[];
     requestedExecutor?: RequestedExecutor;
     modelChoice?: Partial<RunModelChoice> | null;
     /** With the `discard` trigger: what the card records while its record stage runs. */
@@ -114,6 +117,7 @@ export async function triggerStage(input: {
     now?: Date;
 }): Promise<TriggerResult> {
     const now = input.now ?? new Date();
+    const attachments = input.feedbackAttachments ?? [];
     const queued = await runRepository.enqueueOnCard(
         cardIdFor(input.board.id, input.slug),
         (card) =>
@@ -128,9 +132,10 @@ export async function triggerStage(input: {
                 modelChoice: input.modelChoice,
                 discard: input.discard,
             }),
-        input.feedback
+        input.feedback || attachments.length > 0
             ? {
-                  markdown: input.feedback,
+                  markdown: input.feedback ?? "",
+                  attachments,
                   author: { kind: "person", ...input.by },
               }
             : null

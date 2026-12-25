@@ -57,6 +57,7 @@ import {
 } from "../mappers/card.mapper";
 import {
     CARD_EVENT_TABLE,
+    type CardEventAttachment,
     cardEventDocument,
 } from "../mappers/card-event.mapper";
 import {
@@ -87,6 +88,13 @@ import {
 import { BaseRepository } from "./base.repository";
 import { bumpBoardInTransaction } from "./board-revision";
 import { markPendingUndelivered } from "./comment-delivery";
+import { readClaim } from "./pending-upload.repository";
+
+export type StageFeedbackWrite = {
+    markdown: string;
+    attachments: CardEventAttachment[];
+    author: CardEventAuthor;
+};
 
 export type EnqueueResult =
     | OrchestratorRefusal
@@ -483,10 +491,53 @@ class RunRepository extends BaseRepository<RunRecord> {
         await this.update({ id: runId, sessionUrl });
     }
 
+    /** The pictures of a stage request, still free to be linked; an empty list without any. */
+    private claimFeedback(
+        transaction: Transaction,
+        boardId: string,
+        feedback: StageFeedbackWrite | null
+    ): Promise<DocumentReference[] | null> {
+        return readClaim(transaction, this.db, {
+            ownerId:
+                feedback?.author.kind === "person"
+                    ? feedback.author.userId
+                    : "",
+            boardId,
+            ids: feedback?.attachments.map((item) => item.id) ?? [],
+        });
+    }
+
+    private writeFeedback(
+        transaction: Transaction,
+        feedback: StageFeedbackWrite,
+        target: { run: NewRun; runId: string; cardId: string; now: Date }
+    ): DocumentReference {
+        const ref = this.db.collection(CARD_EVENT_TABLE).doc();
+        transaction.set(ref, {
+            ...cardEventDocument({
+                boardId: target.run.boardId,
+                cardId: target.cardId,
+                stageKey: target.run.stageKey,
+                lane:
+                    target.run.stageKey === SPEC_STAGE_KEY ? "drafts" : "stage",
+                type: "comment",
+                author: feedback.author,
+                markdown: feedback.markdown,
+                attachments: feedback.attachments,
+                runId: target.runId,
+                cycleId: null,
+            }),
+            createdAt: target.now,
+            updatedAt: target.now,
+            deletedAt: null,
+        });
+        return ref;
+    }
+
     async enqueueOnCard(
         cardId: string,
         plan: (card: CardRecord | null) => TriggerPlan,
-        feedback: { markdown: string; author: CardEventAuthor } | null = null
+        feedback: StageFeedbackWrite | null = null
     ): Promise<EnqueueResult> {
         if (!isUsableDocumentId(cardId)) {
             return {
@@ -503,37 +554,39 @@ class RunRepository extends BaseRepository<RunRecord> {
                 if (!decided.ok) {
                     return decided;
                 }
+                const claimed = await this.claimFeedback(
+                    transaction,
+                    decided.run.boardId,
+                    feedback
+                );
+                if (claimed === null) {
+                    return {
+                        ok: false,
+                        code: "CARD_COMMENT_ATTACHMENT_INVALID",
+                        status: HTTP_STATUS.UNPROCESSABLE_ENTITY,
+                    };
+                }
                 const now = decided.card.updatedAt as Date;
                 transaction.set(runRef, newRunDocument(decided.run, now));
-                if (feedback !== null) {
-                    transaction.set(
-                        this.db.collection(CARD_EVENT_TABLE).doc(),
-                        {
-                            ...cardEventDocument({
-                                boardId: decided.run.boardId,
-                                cardId,
-                                stageKey: decided.run.stageKey,
-                                lane:
-                                    decided.run.stageKey === SPEC_STAGE_KEY
-                                        ? "drafts"
-                                        : "stage",
-                                type: "comment",
-                                author: feedback.author,
-                                markdown: feedback.markdown,
-                                runId: runRef.id,
-                                cycleId: null,
-                            }),
-                            createdAt: now,
-                            updatedAt: now,
-                            deletedAt: null,
-                        }
-                    );
-                }
+                const eventRef = feedback
+                    ? this.writeFeedback(transaction, feedback, {
+                          run: decided.run,
+                          runId: runRef.id,
+                          cardId,
+                          now,
+                      })
+                    : null;
                 transaction.update(cardRef, {
                     ...decided.card,
                     activeRunId: runRef.id,
                     activeRun: activeRunDocument(queuedRun(runRef.id, null)),
+                    ...(eventRef && feedback?.attachments.length
+                        ? { attachmentEventId: eventRef.id }
+                        : {}),
                 });
+                for (const upload of claimed) {
+                    transaction.delete(upload);
+                }
                 bumpBoardInTransaction(
                     transaction,
                     this.db,

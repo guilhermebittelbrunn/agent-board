@@ -777,6 +777,16 @@ export const commonBoardsPageTranslations = {
                 },
             },
         },
+        imageAttachments: {
+            attach: "Anexar imagem",
+            hint: "Até {count} imagens PNG, JPEG ou WebP de {size} MB cada. Também dá para colar ou arrastar.",
+            tooMany: "No máximo {count} imagens.",
+            typeNotAllowed: "{name} não é PNG, JPEG nem WebP.",
+            dropHint: "Solte para anexar",
+            expired: "Imagem expirada",
+            unavailable: "O link da imagem expirou. Recarregue a página.",
+            attachedBy: "Anexada por {login}",
+        },
         drafts: {
             status: {
                 writing: "Escrevendo",
@@ -1846,6 +1856,10 @@ export const commonBoardsPageTranslations = {
                 commentLabel: "Comentar no card",
                 commentPlaceholder:
                     "Visível para todos os membros. Agentes leem como contexto, não como instrução.",
+                commentOrImageRequired:
+                    "Escreva o comentário ou anexe uma imagem.",
+                deleteBodyWithImages:
+                    "O comentário e as imagens dele somem da linha do tempo para todos.",
                 commentRequired: "Escreva o comentário.",
                 commentTooLong: "O comentário passa de {max} caracteres.",
                 commentSubmit: "Publicar comentário",

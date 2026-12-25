@@ -3,6 +3,7 @@ import type {
     RunnerLiveMessage,
 } from "@repo/kanban-contract";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
+import { feedbackItemOf } from "@/(shared)/lib/agent-contract/agent-card-view";
 import { parseRequestJson } from "@/(shared)/lib/parse-request-json";
 import { requireRunnerApi } from "@/(shared)/lib/runner/runner-guard";
 import type { RunRecord } from "@/(shared)/mappers/run.mapper";
@@ -20,17 +21,17 @@ async function liveMessagesOf(run: RunRecord): Promise<RunnerLiveMessage[]> {
         run.id,
         run.pendingMessages
     );
-    return comments.map((comment) => ({
-        eventId: comment.id,
-        author: {
-            login:
-                comment.author.kind === "person"
-                    ? comment.author.login
-                    : comment.author.name,
-        },
-        at: comment.createdAt,
-        text: comment.markdown,
-    }));
+    return comments.map((comment) => {
+        const { eventId, author, at, text, attachments } =
+            feedbackItemOf(comment);
+        return {
+            eventId,
+            author,
+            at,
+            text,
+            ...(attachments.length > 0 ? { attachments } : {}),
+        };
+    });
 }
 
 /**

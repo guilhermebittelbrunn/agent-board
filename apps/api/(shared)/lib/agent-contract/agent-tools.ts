@@ -206,10 +206,15 @@ async function readAttachment(
     input: GetAttachmentInput,
     ctx: AgentContext
 ): Promise<AgentToolOutcome> {
-    const attachment = ctx.card.request?.attachments.find(
-        (candidate) => candidate.id === input.attachmentId
-    );
-    if (attachment === undefined) {
+    const attachment =
+        ctx.card.request?.attachments.find(
+            (candidate) => candidate.id === input.attachmentId
+        ) ??
+        (await cardEventRepository.findAttachment(
+            ctx.card.id,
+            input.attachmentId
+        ));
+    if (!attachment) {
         return refuse("AGENT_ATTACHMENT_NOT_FOUND", HTTP_STATUS.NOT_FOUND);
     }
     if (!isStorageConfigured()) {

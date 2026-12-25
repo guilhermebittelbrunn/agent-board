@@ -80,6 +80,10 @@ export type SessionLog = {
     denialCount(): number;
 };
 
+/** What the trail shows for a comment that had only pictures. */
+const attachmentNames = (message: RunnerLiveMessage): string =>
+    (message.attachments ?? []).map(({ name }) => name).join(", ");
+
 type ToolUse = { name: string; input: Json; subagent: boolean };
 
 /**
@@ -239,7 +243,10 @@ export function createSessionLog(input: {
                 kind: "message",
                 eventId: message.eventId,
                 author: message.author,
-                text: cutText(clean(message.text), RUN_SESSION_TEXT_MAX),
+                text: cutText(
+                    clean(message.text || attachmentNames(message)),
+                    RUN_SESSION_TEXT_MAX
+                ),
             });
         },
         setDenyRules(rules) {

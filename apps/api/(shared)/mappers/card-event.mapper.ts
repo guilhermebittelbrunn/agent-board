@@ -35,6 +35,7 @@ import type {
     CardArtifactDTO,
     CardEventDTO,
     CardEventViewDTO,
+    CommentAttachmentDTO,
     CycleDecisionReviewDTO,
     InfraPendingDoneDTO,
     SuggestionStateDTO,
@@ -74,11 +75,22 @@ export type SuggestionStateDocument = {
     draftSlug: string | null;
 };
 
+export type CardEventAttachment = {
+    id: string;
+    name: string;
+    contentType: ArtifactImageType;
+    size: number;
+};
+
 /**
  * What a card event stores. Every field exists on every document, `null` where the type
  * does not use it, so a query never has to tell a missing field from an empty one.
  */
 export type CardEventDocument = {
+    /** Pictures of a comment; `attachmentIds` mirrors their ids so one can be looked up. */
+    attachments?: CardEventAttachment[] | null;
+    attachmentIds?: string[] | null;
+    attachmentsExpiredAt?: Date | null;
     boardId: string;
     cardId: string;
     stageKey: string | null;
@@ -134,6 +146,7 @@ export type CardEventWrite = Pick<
         Pick<
             CardEventDocument,
             | "markdown"
+            | "attachments"
             | "questions"
             | "answers"
             | "questionEventId"
@@ -172,6 +185,25 @@ const suggestionFieldsOf = (
     suggestion: write.suggestion ?? null,
 });
 
+/** The object path stays off the document: it is derived from the author, the id and the type. */
+const attachmentFieldsOf = (items: CardEventAttachment[] | null | undefined) =>
+    items?.length
+        ? {
+              attachments: items.map(({ id, name, contentType, size }) => ({
+                  id,
+                  name,
+                  contentType,
+                  size,
+              })),
+              attachmentIds: items.map((item) => item.id),
+              attachmentsExpiredAt: null,
+          }
+        : {
+              attachments: null,
+              attachmentIds: null,
+              attachmentsExpiredAt: null,
+          };
+
 export function cardEventDocument(write: CardEventWrite): CardEventDocument {
     return {
         boardId: write.boardId,
@@ -201,6 +233,7 @@ export function cardEventDocument(write: CardEventWrite): CardEventDocument {
         modelOverride: write.modelOverride ?? null,
         ...discardFieldsOf(write),
         expiresAt: write.expiresAt ?? null,
+        ...attachmentFieldsOf(write.attachments),
     };
 }
 
@@ -236,6 +269,28 @@ const asOutcome = (value: unknown): StageOutcome =>
 
 const asList = <T>(value: unknown): T[] =>
     Array.isArray(value) ? (value as T[]) : [];
+
+const asAttachments = (
+    value: unknown,
+    expiredAt: string | null
+): CommentAttachmentDTO[] =>
+    asList<unknown>(value).flatMap((item) => {
+        const { id, name, contentType, size } = asRecord(item);
+        return typeof id === "string" &&
+            typeof contentType === "string" &&
+            isArtifactImageType(contentType)
+            ? [
+                  {
+                      id,
+                      name: text(name),
+                      contentType,
+                      size: Number(size) || 0,
+                      previewUrl: null,
+                      expiredAt,
+                  },
+              ]
+            : [];
+    });
 
 /** Stored decisions are read back through the contract schema, so a bad one is dropped. */
 const asDecisions = (value: unknown): StageDecision[] =>
@@ -494,6 +549,10 @@ class CardEventMapper extends Mapper<CardEventFirestoreRow, CardEventDTO> {
                         row.editedAt == null
                             ? null
                             : normalizeFirestoreInstant(row.editedAt),
+                    attachments: asAttachments(
+                        row.attachments,
+                        instantOrNull(row.attachmentsExpiredAt)
+                    ),
                     delivery: toDelivery(row.delivery),
                 };
             case "action":

@@ -380,10 +380,13 @@ export function createFakeCardRepository() {
             isIdTaken: (id: string) => Promise.resolve(documents.has(id)),
             createDraft(id: string, document: StoredCard) {
                 if (documents.has(id)) {
-                    return Promise.resolve(null);
+                    return Promise.resolve({
+                        ok: false,
+                        reason: "taken",
+                    });
                 }
                 documents.set(id, document);
-                return Promise.resolve(read(id));
+                return Promise.resolve({ ok: true, card: read(id) });
             },
             approveDraft(
                 id: string,

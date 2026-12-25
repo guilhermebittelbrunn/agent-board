@@ -1,5 +1,6 @@
 import useAlert from "@repo/design-system/hooks/useAlert";
 import { getDictionary } from "@repo/internationalization/client";
+import type { AttachmentLink } from "@repo/kanban-contract";
 import {
     type CardReopenTarget,
     type RequestedExecutor,
@@ -24,6 +25,7 @@ export type TriggerCardInput = {
     card: CardDTO;
     stageKey: string;
     feedback?: string;
+    feedbackAttachments?: AttachmentLink[];
     requestedExecutor?: RequestedExecutor;
     model?: RunModelChoice["model"];
     effort?: RunModelChoice["effort"];
@@ -197,6 +199,7 @@ export const useBoardCardCrud = (boardId: string) => {
             card,
             stageKey,
             feedback,
+            feedbackAttachments,
             requestedExecutor,
             model,
             effort,
@@ -204,6 +207,7 @@ export const useBoardCardCrud = (boardId: string) => {
             apiClient.boardCard.trigger(boardId, card.slug, {
                 stageKey,
                 ...(feedback ? { feedback } : {}),
+                ...(feedbackAttachments ? { feedbackAttachments } : {}),
                 requestedExecutor,
                 ...(model ? { model } : {}),
                 ...(effort ? { effort } : {}),

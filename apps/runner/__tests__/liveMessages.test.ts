@@ -52,6 +52,24 @@ describe("liveMessageText", () => {
         });
     });
 
+    it("names the pictures the session can open", () => {
+        const attachments = [
+            {
+                id: "f1",
+                name: "tela.png",
+                contentType: "image/png" as const,
+                size: 10,
+            },
+        ];
+        const text = liveMessageText({ ...message("e1", ""), attachments });
+
+        expect(text).toContain("get_attachment");
+        expect(JSON.parse(text.split("\n").at(-1) ?? "")).toMatchObject({
+            text: "",
+            attachments,
+        });
+    });
+
     it("keeps a comment with line breaks on one line of data", () => {
         const text = liveMessageText(message("e1", "uma\nduas"));
 
