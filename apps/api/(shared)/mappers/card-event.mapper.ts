@@ -181,6 +181,20 @@ const discardFieldsOf = (
     target: write.target ?? null,
 });
 
+const reportFieldsOf = (
+    write: Pick<
+        CardEventWrite,
+        "outcome" | "unpushedWork" | "decisions" | "infraPending"
+    >
+) => ({
+    outcome: write.outcome ?? null,
+    unpushedWork: write.unpushedWork ?? null,
+    decisions: write.decisions ?? null,
+    infraPending: write.infraPending ?? null,
+    infraPendingDone: null,
+    decisionReviews: null,
+});
+
 const suggestionFieldsOf = (
     write: Pick<CardEventWrite, "suggestions" | "suggestion">
 ) => ({
@@ -222,12 +236,7 @@ export function cardEventDocument(write: CardEventWrite): CardEventDocument {
         questionEventId: write.questionEventId ?? null,
         answeredByEventId: null,
         artifact: write.artifact ?? null,
-        outcome: write.outcome ?? null,
-        unpushedWork: write.unpushedWork ?? null,
-        decisions: write.decisions ?? null,
-        infraPending: write.infraPending ?? null,
-        infraPendingDone: null,
-        decisionReviews: null,
+        ...reportFieldsOf(write),
         ...suggestionFieldsOf(write),
         runId: write.runId ?? null,
         cycleId: write.cycleId ?? null,
