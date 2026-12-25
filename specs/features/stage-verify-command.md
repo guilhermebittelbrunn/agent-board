@@ -1,7 +1,7 @@
 ---
 id: stage-verify-command
 title: Runner roda os gates do repositório antes de aceitar o sucesso da etapa
-status: proposed
+status: in-progress
 value: alto
 effort: M
 audience: confianca
@@ -9,7 +9,7 @@ phase: 3
 area: [packages/kanban-contract, apps/runner, apps/api, apps/app]
 depends_on: [stage-push-check]
 contends_on: ["packages/kanban-contract/src/boardConfig.ts", "apps/runner/src/run-job.ts", "apps/runner/src/session.ts"]
-feature: null
+feature: stage-verify-command
 updated: 2026-12-24
 ---
 
@@ -18,8 +18,8 @@ updated: 2026-12-24
 > **Resumo**
 > - **O quê:** cada etapa pode ter um comando de verificação no `board.yml`, rodado pelo runner antes de o sucesso valer.
 > - **Por quê:** o board só sabe que os testes passaram porque o agente disse. O CI desmente depois, com a PR aberta.
-> - **Status:** `proposed` · valor alto · esforço M · confianca
-> - **Próximo passo:** aguardando triagem
+> - **Status:** `in-progress` · valor alto · esforço M · confianca
+> - **Próximo passo:** `/develop`
 
 ## Problema
 
