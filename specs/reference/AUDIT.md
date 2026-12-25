@@ -993,6 +993,21 @@ Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `doc
 
 ## Entregues
 
+### `spec-overlap-warning` — 2026-12-23
+
+- **Como:** pipeline em modo board, dentro de um ciclo, na branch `feat/spec-overlap-warning`; arquivada com `git mv` em
+  [`docs/features/spec-overlap-warning/spec.md`](../../docs/features/spec-overlap-warning/spec.md). PR ainda não aberta.
+- **Corte conferido no código e no `/test`:** `findSimilarSpecs` compara termos do título e do pedido
+  (`packages/kanban-contract/src/similarSpecs.ts`, com teste em `packages/kanban-contract/__tests__/similarSpecs.test.ts`);
+  o diálogo de nova tarefa lista até três cards com link em nova aba e não bloqueia a criação
+  (`SimilarSpecs.tsx` e `NewSpecDialog.tsx` em `apps/app`).
+- **Placar do `/test`:** app 2179, api 2761, kanban-contract 977, i18n 33, `test:emulator` 221; typecheck e `pnpm check`
+  sem erro; e2e 25 de 25 na segunda rodada (a primeira teve uma falha em `boardFlow.spec.ts`, fora do diff). Claro,
+  escuro e 390 px conferidos.
+- **🔒 sem medição:** diálogo escondido para quem não pode disparar etapas, fala do leitor de tela, requisições com
+  execução ativa.
+- **Deriva:** a comparação é contra os cards do board, que já cobrem as specs do índice. Arquivo que o sync pulou não
+  tem card e fica fora da lista.
 ### `failure-diagnosis` — 2026-12-23
 
 - **Como:** pipeline em modo board, dentro de um ciclo, na branch `feat/failure-diagnosis`; arquivada com `git mv` em

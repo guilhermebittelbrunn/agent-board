@@ -60,7 +60,7 @@ celular e nos dois temas (regra de ouro 11 do [`CLAUDE.md`](../../CLAUDE.md)).
 
 | Tela | Fonte | Specs |
 |------|-------|-------|
-| [Nova spec](https://claude.ai/artifact/HmEgc6dwaEXChE9y3ftSEt#artboard-NewSpec) | [`NewSpec`](../design/screens/NewSpec.dc.html) ([imagem](../design/screenshots/NewSpec.png)) | `spec-authoring` |
+| [Nova spec](https://claude.ai/artifact/HmEgc6dwaEXChE9y3ftSEt#artboard-NewSpec) | [`NewSpec`](../design/screens/NewSpec.dc.html) ([imagem](../design/screenshots/NewSpec.png)) | `spec-authoring`; `spec-overlap-warning`: abaixo do pedido, até três tarefas parecidas do board (sem desenho) |
 | [Spec em escrita](https://claude.ai/artifact/HmEgc6dwaEXChE9y3ftSEt#artboard-SpecDraft) | [`SpecDraft`](../design/screens/SpecDraft.dc.html) ([imagem](../design/screenshots/SpecDraft.png)) | `spec-authoring` |
 | [Descobrir specs](https://claude.ai/artifact/HmEgc6dwaEXChE9y3ftSEt#artboard-Discover) | [`Discover`](../design/screens/Discover.dc.html) ([imagem](../design/screenshots/Discover.png)) | `spec-discovery` |
 | [Propostas de uma descoberta](https://claude.ai/artifact/HmEgc6dwaEXChE9y3ftSEt#artboard-DiscoverResults) | [`DiscoverResults`](../design/screens/DiscoverResults.dc.html) ([imagem](../design/screenshots/DiscoverResults.png)) | `spec-discovery` |
