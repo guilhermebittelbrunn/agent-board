@@ -73,6 +73,17 @@ describe("maskSessionSecrets", () => {
         expect(maskSessionSecrets("token: curto")).toBe("token: curto");
     });
 
+    it("masks an assignment whose name has text before the keyword", () => {
+        expect(maskSessionSecrets(`MY-APP_api-key_v2 = ${alnum(40)}`)).toBe(
+            "MY-APP_api-key_v2 = ***"
+        );
+    });
+
+    it("does not stall on a long run of keywords and dashes", () => {
+        const text = "token-".repeat(1300);
+        expect(maskSessionSecrets(text)).toBe(text);
+    });
+
     it("masks the whole text before any cut", () => {
         const token = `gh${"p"}_${alnum(40)}`;
         const masked = maskSessionSecrets(`${token}`);
