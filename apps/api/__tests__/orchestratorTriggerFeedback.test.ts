@@ -109,6 +109,7 @@ describe("triggerStage on a finished spec draft", () => {
         expect(enqueueMock.mock.calls[0]?.[2]).toEqual({
             markdown: "drop item 3",
             author: { kind: "person", ...OWNER },
+            attachments: [],
         });
     });
 
