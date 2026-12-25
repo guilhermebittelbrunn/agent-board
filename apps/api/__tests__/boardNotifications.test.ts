@@ -90,7 +90,7 @@ const member = (userId: string | null, overrides = {}) => ({
     ...overrides,
 });
 
-const profile = (id: string, notifications?: Record<string, boolean>) => ({
+const profile = (id: string, notifications?: Record<string, unknown>) => ({
     id,
     preferences: notifications ? { notifications } : null,
 });
@@ -114,7 +114,7 @@ const typesWritten = () =>
     emitOnceMock.mock.calls.map(([record]) => record.type);
 
 function givenProfiles(
-    preferencesOf?: (id: string) => Record<string, boolean> | undefined
+    preferencesOf?: (id: string) => Record<string, unknown> | undefined
 ) {
     findUsersMock.mockImplementation((ids: string[]) =>
         Promise.resolve(ids.map((id) => profile(id, preferencesOf?.(id))))
@@ -336,6 +336,59 @@ describe("emitBoardNotifications", () => {
         ]);
 
         expect(pushedRecipients()).toEqual([]);
+    });
+});
+
+describe("push preferences", () => {
+    const NIGHT = new Date("2026-12-10T06:00:00.000Z");
+    const QUIET = {
+        enabled: true,
+        start: "22:00",
+        end: "07:00",
+        timeZone: "America/Sao_Paulo",
+    };
+    const emit = async (
+        type: "pr_opened" | "stage_failed" | "cycle_finished"
+    ) => {
+        await emitBoardNotifications(
+            BOARD,
+            [{ type, dedupeKey: "k1", card: CARD }],
+            NIGHT
+        );
+        await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    };
+
+    it("grava e não envia a quem desligou o push do tipo", async () => {
+        givenProfiles((id) =>
+            id === "u1"
+                ? { push: { pr_opened: false } }
+                : { push: { pr_opened: true } }
+        );
+
+        await emit("pr_opened");
+
+        expect(recipientsOf()).toEqual(["u1", "u2"]);
+        expect(pushedRecipients()).toEqual(["u2"]);
+    });
+
+    it("grava e não envia em silêncio, sem afetar outro membro", async () => {
+        givenProfiles((id) =>
+            id === "u1" ? { quietHours: QUIET } : undefined
+        );
+
+        await emit("stage_failed");
+
+        expect(recipientsOf()).toEqual(["u1", "u2"]);
+        expect(pushedRecipients()).toEqual(["u2"]);
+    });
+
+    it("manda o fim de ciclo a quem salvou antes do push existir, e nada a quem o desligou no sino", async () => {
+        givenProfiles((id) => ({ cycle_finished: id === "u1" }));
+
+        await emit("cycle_finished");
+
+        expect(recipientsOf()).toEqual(["u1"]);
+        expect(pushedRecipients()).toEqual(["u1"]);
     });
 });
 
