@@ -13,6 +13,7 @@ import {
 import {
     toRunnerJob,
     toSetupRunnerJob,
+    verifyGateOf,
 } from "@/(shared)/lib/runner/runner-job";
 import { boardRepository } from "@/(shared)/repositories/board.repository";
 import { discoveryRepository } from "@/(shared)/repositories/discovery.repository";
@@ -77,9 +78,26 @@ export const POST = requireRunnerToken(async (req, ctx) => {
         claimed.run.kind === "discovery" && claimed.run.discoveryId !== null
             ? await discoveryRepository.findById(claimed.run.discoveryId)
             : null;
+    const verifyGate = verifyGateOf(
+        claimed.run,
+        board.config,
+        report.value.verifies
+    );
+    if (verifyGate !== null) {
+        await runnerRepository.recordVerifyGate(
+            claimed.run.id,
+            verifyGate,
+            ctx.now
+        );
+    }
     logEvent("runner", "claimed", { runnerId, runId: claimed.run.id });
     const data: RunnerClaimResult = {
-        job: toRunnerJob(claimed.run, board, claimed.token, discovery),
+        job: toRunnerJob(
+            { ...claimed.run, verifyGate },
+            board,
+            claimed.token,
+            discovery
+        ),
     };
     return Response.json({ data });
 });

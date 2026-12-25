@@ -3,6 +3,7 @@ import {
     LAST_RUN_SUMMARY_MAX,
     parseBoardConfig,
     type RunEndReason,
+    type StageConfig,
 } from "@repo/kanban-contract";
 import { describe, expect, it } from "vitest";
 import { SAMPLE_BOARD_CONFIGS } from "@/(shared)/lib/github/github-sample-repositories";
@@ -11,6 +12,7 @@ import {
     decideTrigger,
     findExpired,
     lastRunOf,
+    newRunFor,
     nextRequestedExecutor,
     pickPromotions,
     planCompletion,
@@ -97,6 +99,9 @@ const run = (overrides: Partial<RunRecord> = {}): RunRecord => ({
     cycleId: null,
     requestedExecutor: "auto",
     modelOverride: null,
+    verify: null,
+    verifyGate: null,
+    verification: null,
     executor: null,
     status: "queued",
     active: true,
@@ -905,6 +910,7 @@ describe("model choice of the runs", () => {
                 model: stage?.model,
                 effort: stage?.effort,
                 modelOverride: null,
+                verify: null,
             },
         });
     });
@@ -2261,5 +2267,45 @@ describe("planContinue", () => {
         });
 
         expect(completion.next).toBeNull();
+    });
+});
+
+describe("the verify command a run copies", () => {
+    const verify = { command: "pnpm test", timeoutMinutes: 10 };
+    const stage = { ...config.stages[1], verify } as StageConfig;
+    const start = (
+        extra: Partial<Parameters<typeof newRunFor>[0]> = {}
+    ): unknown =>
+        newRunFor({
+            card: card(),
+            stage,
+            config,
+            branch: "feat/search-cards",
+            trigger: "drag",
+            by: OCTO,
+            cycleId: null,
+            requestedExecutor: "auto",
+            ...extra,
+        }).verify;
+
+    it.each(["drag", "retry", "usage_limit", "cycle", "continue"] as const)(
+        "copies it for the stage command started by %s",
+        (trigger) => {
+            expect(start({ trigger })).toEqual(verify);
+        }
+    );
+
+    it("leaves it out of a pull request command and of the discard record", () => {
+        expect(
+            start({ command: "/mediate", trigger: "pr_comment" })
+        ).toBeNull();
+        expect(start({ command: "/mediate", trigger: "retry" })).toBeNull();
+        expect(start({ trigger: "discard" })).toBeNull();
+        expect(
+            start({
+                trigger: "usage_limit",
+                card: card({ discard: { pending: true } as never }),
+            })
+        ).toBeNull();
     });
 });

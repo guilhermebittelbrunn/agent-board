@@ -841,6 +841,7 @@ class RunRepository extends BaseRepository<RunRecord> {
                         cycleId: null,
                         requestedExecutor: "local",
                         modelOverride: null,
+                        verify: null,
                     },
                     now
                 ),

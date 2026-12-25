@@ -79,6 +79,7 @@ const CURRENT_REPORT = {
     kinds: ["card" as const, "discovery" as const],
     health: null,
     slots: 1,
+    verifies: false,
 };
 
 const READY_HEALTH: RunnerHealth = {
@@ -178,7 +179,8 @@ describe("runnerRepository.claimNext", () => {
             CURRENT_REPORT
         );
         expect(runnerWrites()).toHaveLength(1);
-        expect(runnerWrites()[0]?.data).toMatchObject(CURRENT_REPORT);
+        const { verifies: _verifies, ...stored } = CURRENT_REPORT;
+        expect(runnerWrites()[0]?.data).toMatchObject(stored);
 
         await runnerRepository.claimNext(
             credential(),

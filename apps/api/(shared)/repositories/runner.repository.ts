@@ -11,6 +11,8 @@ import {
     rerankRunnerQueue,
     runnerHealthBlocksWork,
     runnerQueueKey,
+    type StageVerification,
+    type StageVerifyGate,
 } from "@repo/kanban-contract";
 import type {
     DocumentReference,
@@ -76,6 +78,7 @@ export type RunnerHeartbeatWrite = {
     turns: number;
     permissionDenials?: number;
     session?: RunnerSessionBatch;
+    verification?: StageVerification;
 };
 
 export type RunnerFinishWrite = {
@@ -123,6 +126,7 @@ const LEGACY_REPORT: RunnerClaimInput = {
     kinds: [...LEGACY_RUNNER_KINDS],
     health: null,
     slots: RUNNER_DEFAULT_SLOTS,
+    verifies: false,
 };
 
 // Both sides come out of the same schema, so the keys are in the same order.
@@ -498,6 +502,14 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
         );
     }
 
+    async recordVerifyGate(
+        runId: string,
+        verifyGate: StageVerifyGate,
+        now: Date
+    ): Promise<void> {
+        await this.runRef(runId).update({ verifyGate, updatedAt: now });
+    }
+
     /**
      * What waits for a runner, in claim order, and what a column's WIP limit still holds back (not
      * yet released to any executor, so it has no position).
@@ -744,9 +756,10 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
         write: RunnerHeartbeatWrite,
         now: Date
     ): Promise<RunnerHeartbeatCheck> {
-        const { turns, session, permissionDenials } = write;
+        const { turns, session, permissionDenials, verification } = write;
         const denials =
             permissionDenials === undefined ? {} : { permissionDenials };
+        const measured = verification === undefined ? {} : { verification };
         if (!isUsableDocumentId(runId)) {
             return { ok: false, code: "RUNNER_RUN_MISMATCH" };
         }
@@ -777,6 +790,7 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
                     transaction.update(ref, {
                         turns,
                         ...denials,
+                        ...measured,
                         lastHeartbeatAt: now,
                         updatedAt: now,
                         ...lastActionUpdate(written),
@@ -789,6 +803,7 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
                               ...run,
                               turns,
                               ...denials,
+                              ...measured,
                               lastHeartbeatAt: now.toISOString(),
                           }
                         : { ...run, turns, ...denials },

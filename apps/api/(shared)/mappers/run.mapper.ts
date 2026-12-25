@@ -16,10 +16,16 @@ import {
     runModelChoiceSchema,
     STAGE_EXECUTOR_KINDS,
     STAGE_OUTCOMES,
+    STAGE_VERIFY_GATES,
     type StageConfig,
     type StageExecutorKind,
     type StageOutcome,
+    type StageVerification,
+    type StageVerify,
+    type StageVerifyGate,
     shortRunnerId,
+    stageVerificationSchema,
+    stageVerifySchema,
 } from "@repo/kanban-contract";
 import type { CardRunDTO, RunDTO } from "@repo/sdk/src/types";
 import type { AllOptional } from "@repo/shared/utils";
@@ -30,6 +36,16 @@ export const RUN_TABLE = "run";
 
 export const modelChoiceOrNull = (value: unknown): RunModelChoice | null => {
     const parsed = runModelChoiceSchema.safeParse(value);
+    return parsed.success ? parsed.data : null;
+};
+
+const stageVerifyOrNull = (value: unknown): StageVerify | null => {
+    const parsed = stageVerifySchema.safeParse(value);
+    return parsed.success ? parsed.data : null;
+};
+
+const verificationOrNull = (value: unknown): StageVerification | null => {
+    const parsed = stageVerificationSchema.safeParse(value);
     return parsed.success ? parsed.data : null;
 };
 
@@ -106,6 +122,12 @@ export type RunRecord = {
     worktreeId: string | null;
     /** Set on a continuation run; it only goes to the runner that kept the worktree. */
     continuation: RunContinuation | null;
+    /** The stage's `verify` when the run was queued; `null` when this run is not gated by one. */
+    verify: StageVerify | null;
+    /** Set when a runner claims a run with a `verify`; `null` before that and outside runners. */
+    verifyGate: StageVerifyGate | null;
+    /** The last measurement the runner sent with its own token. */
+    verification: StageVerification | null;
     /** A retry waits until this instant before it starts or is claimed. */
     notBefore: string | null;
     /** Position in its owner's runner queue, written when they reorder it; `null` keeps the release order. */
@@ -136,6 +158,7 @@ export type NewRun = Pick<
     | "cycleId"
     | "requestedExecutor"
     | "modelOverride"
+    | "verify"
 > & { continuation?: RunContinuation | null };
 
 export function newRunDocument(
@@ -168,6 +191,8 @@ export function newRunDocument(
         sessionId: null,
         worktreeId: null,
         continuation: run.continuation ?? null,
+        verifyGate: null,
+        verification: null,
         notBefore,
         tokenHash: null,
         tokenExpiresAt: null,
@@ -313,6 +338,9 @@ class RunMapper extends Mapper<RunFirestoreRow, RunRecord> {
             sessionId: textOrNull(record.sessionId),
             worktreeId: textOrNull(record.worktreeId),
             continuation: toContinuation(record.continuation),
+            verify: stageVerifyOrNull(record.verify),
+            verifyGate: oneOf(STAGE_VERIFY_GATES, record.verifyGate, null),
+            verification: verificationOrNull(record.verification),
             notBefore: instantOrNull(record.notBefore),
             queueRank:
                 typeof record.queueRank === "number" ? record.queueRank : null,

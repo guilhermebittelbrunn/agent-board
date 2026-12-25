@@ -52,6 +52,7 @@ async function seed(input: {
                     cycleId: null,
                     requestedExecutor: "auto",
                     modelOverride: null,
+                    verify: null,
                 },
                 AT
             ),

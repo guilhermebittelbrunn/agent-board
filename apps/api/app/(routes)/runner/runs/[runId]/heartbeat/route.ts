@@ -1,4 +1,7 @@
-import type { RunnerHeartbeatResult } from "@repo/kanban-contract";
+import {
+    maskSessionSecrets,
+    type RunnerHeartbeatResult,
+} from "@repo/kanban-contract";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
 import { parseRequestJson } from "@/(shared)/lib/parse-request-json";
 import { requireRunnerApi } from "@/(shared)/lib/runner/runner-guard";
@@ -27,6 +30,10 @@ export const POST = requireRunnerApi<RunRouteParams>(async (req, ctx) => {
             turns: parsed.value.turns,
             permissionDenials: parsed.value.permissionDenials,
             session: parsed.value.session,
+            verification: parsed.value.verification && {
+                ...parsed.value.verification,
+                output: maskSessionSecrets(parsed.value.verification.output),
+            },
         },
         ctx.now
     );

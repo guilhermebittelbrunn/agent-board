@@ -50,6 +50,7 @@ export async function startDiscovery(input: {
             cycleId: null,
             requestedExecutor: params.requestedExecutor,
             modelOverride: null,
+            verify: null,
         },
         now: input.now ?? new Date(),
     });
