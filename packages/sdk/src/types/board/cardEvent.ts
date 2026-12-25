@@ -16,6 +16,7 @@ import type {
     StageSuggestion,
     SuggestionStatus,
     SuggestionTargetInput,
+    UnpushedWork,
 } from "@repo/kanban-contract";
 import type { CardDTO } from "./card";
 import type { CycleDecisionReviewDTO } from "./cycle";
@@ -101,6 +102,8 @@ export type CardEventDTO =
           type: "report";
           markdown: string;
           outcome: StageOutcome;
+          /** Work that was not on the remote branch when the stage closed; `null` when all of it was. */
+          unpushedWork: UnpushedWork | null;
           /** What the agent decided without asking; empty outside a cycle. */
           decisions: StageDecision[];
           /** Infrastructure work the agent noted outside the code. */
