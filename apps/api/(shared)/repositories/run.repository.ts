@@ -429,6 +429,18 @@ class RunRepository extends BaseRepository<RunRecord> {
         );
     }
 
+    /** Every board with a live run, whatever its counter says. Setup runs have no board. */
+    async listBoardIdsWithActiveRuns(): Promise<string[]> {
+        const snapshot = await this.db
+            .collection(this.table)
+            .where("active", "==", true)
+            .get();
+        const boardIds = snapshot.docs.map(
+            (docSnap) => docSnap.data().boardId as string
+        );
+        return [...new Set(boardIds.filter(Boolean))];
+    }
+
     /** Ordered by `finishedAt`, which needs the composite index on `boardId` + `finishedAt`; live runs have none and stay out. */
     async listFinishedSince(
         boardId: string,

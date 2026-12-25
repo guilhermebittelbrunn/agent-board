@@ -334,21 +334,19 @@ Opções, todas com custo:
   "Relógio da agenda de ciclos" abaixo.
 
 **Por quê:** a API não tem worker. O que depende de evento (disparo, resultado, parada, resposta) roda no próprio
-request. O que depende do relógio (o prazo de cada execução e, no emulador, a resposta do executor de teste) roda no
-começo de `GET /boards/<id>/cards` e `GET /boards/<id>/cards/<slug>`. O quadro consulta a cada 5 segundos enquanto há
-card na fila ou rodando.
+request. O que depende do relógio (o prazo de cada execução, o runner que parou de responder e a fila) roda quando
+alguém lê o board, quando um runner de um membro consulta o board (`claim` ou heartbeat) e no cron diário
+`GET /cron/cycle-schedules`. Com execução ativa, no máximo uma vez por minuto por board.
 
-**O que acontece sem ele:** com alguém olhando o board, o prazo é aplicado em até 5 segundos. Sem ninguém olhando,
-uma execução vencida continua `running` no banco até a próxima leitura; a tela nunca mostra o estado velho, porque a
-leitura aplica o prazo antes de responder. A etapa seguinte de um card que estourou o prazo de madrugada só começa
-quando alguém abre o board. Gatilho para reavaliar: o primeiro ciclo noturno que travar por isso.
-
-Com runner local, o ciclo não depende mais disso para prazos: o runner avisa o `finish` com `exit: "deadline"` e o
-board fecha a execução vencida na hora (spec `cycle-runs`). Continua dependendo para um `run` que nenhum runner pegou.
+**O que acontece sem ele:** quem tem uma máquina com runner ligada está coberto. Sem runner de nenhum membro e sem
+ninguém no board, uma execução vencida continua `running` até a próxima leitura ou até o cron diário; a tela pode
+levar cerca de um minuto para mostrar o prazo vencido. Gatilho para reavaliar: execuções na nuvem travando fila sem
+runner ligado, ou consumo diário acima de 25 mil leituras no painel do Firebase.
 
 **Como verificar:** no emulador, `pnpm --filter api fake-executor script <boardId> <slug> silent`, disparar a etapa,
 esperar o card ficar Rodando e rodar `pnpm --filter api fake-executor expire <boardId> <slug>`. O card continua
-Rodando no Firestore até o quadro ser aberto; ao abrir, vira "Falhou" com "O agente não respondeu em 45 min.".
+Rodando no Firestore até o quadro ser aberto ou um runner do membro consultar o board; aí vira "Falhou" com
+"O agente não respondeu em 45 min.".
 
 ### Relógio da agenda de ciclos (spec `cycle-schedule`, 2026-12-09)
 
@@ -368,16 +366,18 @@ Rodando no Firestore até o quadro ser aberto; ao abrir, vira "Falhou" com "O ag
      `GET /cron/cycle-schedules` com o header `Authorization: Bearer <CRON_SECRET>` a cada 15 minutos, ou Vercel
      Pro com cron por minuto.
 
-**Por quê:** a API não tem worker. Com o board aberto, a leitura de 5 em 5 segundos já começa o ciclo no horário.
+**Por quê:** a API não tem worker. Com o board aberto, a leitura periódica da tela já começa o ciclo no horário.
 Com ninguém olhando, só um relógio externo chama a rota.
 
 **O que acontece sem ele:** a agenda dispara na primeira leitura do board depois do horário, até 3 horas depois.
 Passadas as 3 horas sem leitura nem chamada da rota, o horário é registrado como perdido ("perdido, ninguém abriu o
 board nem acionou o relógio a tempo" na Configuração) e nenhum ciclo começa fora de hora; o próximo horário segue
-normal. A rota só varre agendas ligadas e responde contagens, nunca dados de board.
+normal. A mesma rota move o relógio de todo board com execução ativa, depois das agendas, e responde contagens, nunca
+dados de board.
 
 **Como verificar:** `curl -H "Authorization: Bearer $CRON_SECRET" https://<api>/cron/cycle-schedules` responde
-`{"data":{"boards":N,"fired":M}}`; sem o header, `401`.
+`{"data":{"boards":N,"fired":M,"moved":K}}` (`moved` são os boards com execução ativa varridos); sem o header,
+`401`.
 
 ### Expiração dos prints (spec `run-data-retention`, 2026-12-16)
 
@@ -459,6 +459,11 @@ as etapas, a cota acabou às 19:17 (horário de Brasília) e a API passou a resp
 Com ela, a tabela acima deixa de valer: o runner faz poll a cada 30 s, recua para 120 s depois de 5 minutos sem
 trabalho e lê dois documentos por poll, o que dá cerca de 1.500 leituras por dia para um runner ocioso. O
 `--poll-interval 30` deixa de ser necessário.
+
+**Atualização (2026-12-25):** o runner também move o relógio dos boards, e o poll ocioso passa a ler três documentos,
+um deles depois da resposta. São 720 polls por dia, ou 2.160 leituras, quando nenhum board tem execução ativa. Com
+execução ativa, um runner ocupado o dia inteiro num board só passa de 5.760 para cerca de 11.520 leituras, na conta
+feita sobre o código.
 
 ### Índice de cards alterados (spec `firestore-read-budget`, 2026-11-29)
 

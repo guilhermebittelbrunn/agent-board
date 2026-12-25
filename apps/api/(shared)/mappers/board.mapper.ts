@@ -65,8 +65,19 @@ export type BoardSyncState = {
     activeRunCount: number | null;
     /** Last pull request check of the board; `null` before the first one. */
     pullRequestCheckedAt: Date | null;
+    /** Last time the board's clock moved; `null` before the first one. */
+    clockMovedAt: Date | null;
     /** Deliveries whose dependents still have to be released; `null` when there are none. */
     releaseQueue: ReleaseQueue | null;
+};
+
+/** For a caller that did not read the counters: the runs are queried and the count is written back. */
+export const UNREAD_BOARD_SYNC: BoardSyncState = {
+    revision: null,
+    activeRunCount: null,
+    pullRequestCheckedAt: null,
+    clockMovedAt: null,
+    releaseQueue: null,
 };
 
 export type ReleaseQueue = {
@@ -78,7 +89,7 @@ export type ReleaseQueue = {
 
 export const RELEASE_MAX_ATTEMPTS = 4;
 
-const dateOrNull = (value: unknown): Date | null =>
+const instantOrNull = (value: unknown): Date | null =>
     value == null ? null : new Date(normalizeFirestoreInstant(value));
 
 export function toReleaseQueue(value: unknown): ReleaseQueue | null {
@@ -94,8 +105,8 @@ export function toReleaseQueue(value: unknown): ReleaseQueue | null {
     return {
         slugs,
         attempts: asCounter(queue.attempts) ?? 0,
-        leaseUntil: dateOrNull(queue.leaseUntil),
-        nextAttemptAt: dateOrNull(queue.nextAttemptAt),
+        leaseUntil: instantOrNull(queue.leaseUntil),
+        nextAttemptAt: instantOrNull(queue.nextAttemptAt),
     };
 }
 
@@ -115,10 +126,8 @@ export const toBoardSyncState = (
 ): BoardSyncState => ({
     revision: asCounter(row.revision),
     activeRunCount: asCounter(row.activeRunCount),
-    pullRequestCheckedAt:
-        row.pullRequestCheckedAt == null
-            ? null
-            : new Date(normalizeFirestoreInstant(row.pullRequestCheckedAt)),
+    pullRequestCheckedAt: instantOrNull(row.pullRequestCheckedAt),
+    clockMovedAt: instantOrNull(row.clockMovedAt),
     releaseQueue: toReleaseQueue(row.releaseQueue),
 });
 

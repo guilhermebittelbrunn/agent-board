@@ -76,8 +76,8 @@ export type ClaimResult =
           /** Set when this runner took a run whose session another one kept. */
           abandonedRunner?: string | null;
       }
-    | { refused: ClaimRefusal }
-    | null;
+    | { run: null; userId: string }
+    | { refused: ClaimRefusal };
 
 /** The runner a token names, and how to check its secret against the stored hash. */
 export type ClaimCredential = {
@@ -520,7 +520,7 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
                         now,
                         extra: reported,
                     });
-                    return null;
+                    return { run: null, userId: stored.userId };
                 }
                 const candidates = await transaction.get(
                     this.waitingRunsQuery(stored.userId)
@@ -536,7 +536,7 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
                         now,
                         extra: reported,
                     });
-                    return null;
+                    return { run: null, userId: stored.userId };
                 }
                 const run = pickClaimable(
                     claimable,
@@ -549,7 +549,7 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
                         now,
                         extra: reported,
                     });
-                    return null;
+                    return { run: null, userId: stored.userId };
                 }
                 const cardRef = await this.cardOfRun(transaction, run);
                 const { released, report: resumeReport } = releasedSession(

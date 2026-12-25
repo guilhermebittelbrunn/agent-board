@@ -101,9 +101,10 @@ class BoardRepository extends BaseRepository<BoardDTO> {
         };
     }
 
-    /** Writes the check instant only if the last one is older than `intervalMs`; never moves the revision. */
-    async claimPullRequestCheck(
+    /** Writes the instant only if the last one is older than `intervalMs`; never moves the revision. */
+    private async claimInterval(
         boardId: string,
+        field: "pullRequestCheckedAt" | "clockMovedAt",
         now: Date,
         intervalMs: number
     ): Promise<boolean> {
@@ -117,13 +118,53 @@ class BoardRepository extends BaseRepository<BoardDTO> {
             if (!(snapshot.exists && data) || data.deletedAt != null) {
                 return false;
             }
-            const last = toBoardSyncState(data).pullRequestCheckedAt;
+            const last = toBoardSyncState(data)[field];
             if (last !== null && now.getTime() - last.getTime() < intervalMs) {
                 return false;
             }
-            transaction.update(ref, { pullRequestCheckedAt: now });
+            transaction.update(ref, { [field]: now });
             return true;
         });
+    }
+
+    claimPullRequestCheck(
+        boardId: string,
+        now: Date,
+        intervalMs: number
+    ): Promise<boolean> {
+        return this.claimInterval(
+            boardId,
+            "pullRequestCheckedAt",
+            now,
+            intervalMs
+        );
+    }
+
+    claimClock(
+        boardId: string,
+        now: Date,
+        intervalMs: number
+    ): Promise<boolean> {
+        return this.claimInterval(boardId, "clockMovedAt", now, intervalMs);
+    }
+
+    /** Inequality on one field, so no composite index; a board whose count is `null` stays out. */
+    async listWithActiveRuns(): Promise<
+        { board: BoardDTO; sync: BoardSyncState }[]
+    > {
+        const snapshot = await this.db
+            .collection(this.table)
+            .where("activeRunCount", ">", 0)
+            .get();
+        return snapshot.docs
+            .filter((doc) => doc.data().deletedAt == null)
+            .map((doc) => {
+                const data = doc.data() as Record<string, unknown>;
+                return {
+                    board: this.toDTO(doc.id, data),
+                    sync: toBoardSyncState(data),
+                };
+            });
     }
 
     /** Leaves an already paused board as it is, so who paused and when stay the first ones. */

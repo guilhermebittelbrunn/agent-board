@@ -334,6 +334,21 @@ describe("boardMapper discovery settings", () => {
     });
 });
 
+describe("toBoardSyncState clockMovedAt", () => {
+    it("is null on a board whose clock never moved", () => {
+        expect(toBoardSyncState({}).clockMovedAt).toBeNull();
+    });
+
+    it("turns the stored Timestamp into a Date", () => {
+        const at = new Date(CREATED);
+
+        expect(
+            toBoardSyncState({ clockMovedAt: Timestamp.fromDate(at) })
+                .clockMovedAt
+        ).toEqual(at);
+    });
+});
+
 describe("boardMapper flow settings", () => {
     it("applies the board's overrides over board.yml and says where each value comes from", () => {
         const dto = boardMapper.toDTO({

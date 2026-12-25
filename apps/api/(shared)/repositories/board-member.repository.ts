@@ -173,6 +173,18 @@ class BoardMemberRepository extends BaseRepository<BoardMemberRecord> {
         );
     }
 
+    listActiveByUserId(userId: string): Promise<BoardMemberRecord[]> {
+        if (!userId) {
+            return Promise.resolve([]);
+        }
+        return this.rows(
+            this.db
+                .collection(this.table)
+                .where("userId", "==", userId)
+                .where("status", "==", "active")
+        );
+    }
+
     /**
      * Turns an invitation into a membership inside a transaction, so an invitation canceled
      * in the meantime is not brought back. `null` when it is no longer pending.

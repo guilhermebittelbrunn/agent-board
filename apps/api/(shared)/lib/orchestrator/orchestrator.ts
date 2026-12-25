@@ -952,7 +952,7 @@ async function collectFakeAudits(
 }
 
 /** A board counted with no live run costs no query; a count off from the runs is written back. */
-async function liveRunsOf(
+export async function liveRunsOf(
     board: Board,
     sync: BoardSyncState | null
 ): Promise<RunRecord[]> {
@@ -1001,8 +1001,8 @@ async function endRunsWithoutRunner(
 
 /**
  * What depends on the clock rather than on a request: runs past their deadline, runs whose
- * runner went silent, and the results an executor collects by itself. It runs at the start
- * of every board read, which stands in for a scheduler the free plans do not offer.
+ * runner went silent, and the results an executor collects by itself. Board reads, runner
+ * polls and the daily cron call it, which stands in for a scheduler the free plans do not offer.
  * Answers the runs it read and did not close.
  */
 export async function tick(

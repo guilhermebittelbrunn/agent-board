@@ -18,8 +18,8 @@ async function asksForSandbox(boardId: string): Promise<boolean> {
 }
 
 /**
- * The board only closes a run past its deadline when someone reads it. A cycle runs while
- * nobody looks, so the runner reporting the deadline is what moves it on.
+ * A cycle goes on as soon as the runner reports the deadline, without waiting for the next
+ * move of the board's clock.
  */
 async function closeExpiredCycleRun(boardId: string): Promise<void> {
     const board = await boardRepository.findById(boardId);

@@ -610,6 +610,7 @@ describe("tick with the board counters", () => {
             revision: 3,
             activeRunCount: 0,
             pullRequestCheckedAt: null,
+            clockMovedAt: null,
             releaseQueue: null,
         });
 
@@ -624,6 +625,7 @@ describe("tick with the board counters", () => {
             revision: 3,
             activeRunCount: 1,
             pullRequestCheckedAt: null,
+            clockMovedAt: null,
             releaseQueue: null,
         });
 
@@ -638,6 +640,7 @@ describe("tick with the board counters", () => {
             revision: null,
             activeRunCount: null,
             pullRequestCheckedAt: null,
+            clockMovedAt: null,
             releaseQueue: null,
         });
 
@@ -652,6 +655,7 @@ describe("tick with the board counters", () => {
             revision: 7,
             activeRunCount: 1,
             pullRequestCheckedAt: null,
+            clockMovedAt: null,
             releaseQueue: null,
         });
 

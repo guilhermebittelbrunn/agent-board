@@ -122,7 +122,7 @@ describe("runnerRepository.claimNext", () => {
 
         expect(
             await runnerRepository.claimNext(credential(), mint, NOW)
-        ).toBeNull();
+        ).toEqual({ run: null, userId: "u1" });
 
         expect(fake.reads).toEqual(["runner/runnerA", "run?query"]);
         expect(fake.writes).toEqual([]);
@@ -203,7 +203,7 @@ describe("runnerRepository.claimNext", () => {
 
         expect(
             await runnerRepository.claimNext(credential(), mint, NOW, report)
-        ).toBeNull();
+        ).toEqual({ run: null, userId: "u1" });
         expect(fake.reads).toEqual(["runner/runnerA"]);
         expect(runnerWrites()).toHaveLength(1);
         expect(runnerWrites()[0]?.data).toMatchObject({
@@ -261,9 +261,7 @@ describe("runnerRepository.claimNext", () => {
             CURRENT_REPORT
         );
 
-        expect(
-            claimed !== null && "run" in claimed ? claimed.run.id : null
-        ).toBe("run1");
+        expect("token" in claimed ? claimed.run.id : null).toBe("run1");
     });
 
     it("gives a discovery only to a runner that reported it knows discoveries", async () => {
@@ -277,16 +275,14 @@ describe("runnerRepository.claimNext", () => {
 
         expect(
             await runnerRepository.claimNext(credential(), mint, NOW)
-        ).toBeNull();
+        ).toEqual({ run: null, userId: "u1" });
         const claimed = await runnerRepository.claimNext(
             credential(),
             mint,
             NOW,
             CURRENT_REPORT
         );
-        expect(
-            claimed !== null && "run" in claimed ? claimed.run.id : null
-        ).toBe("disc1");
+        expect("token" in claimed ? claimed.run.id : null).toBe("disc1");
     });
 
     it("marks the card as running on this runner and moves the board revision", async () => {
@@ -404,7 +400,7 @@ describe("runnerRepository.claimNext under a usage hold", () => {
                 NOW,
                 CURRENT_REPORT
             )
-        ).toBeNull();
+        ).toEqual({ run: null, userId: "u1" });
 
         const runWrite = fake.writes.find((write) => write.path === "run/run1");
         expect(runWrite?.data.notBefore).toEqual(HOLD);
@@ -554,7 +550,7 @@ describe("runnerRepository.claimNext with slots", () => {
 
         expect(
             await runnerRepository.claimNext(credential(), mint, NOW, TWO_SLOTS)
-        ).toBeNull();
+        ).toEqual({ run: null, userId: "u1" });
     });
 
     it("counts a runner that reports no slots as one slot", async () => {
@@ -564,7 +560,7 @@ describe("runnerRepository.claimNext with slots", () => {
 
         expect(
             await runnerRepository.claimNext(credential(), mint, NOW)
-        ).toBeNull();
+        ).toEqual({ run: null, userId: "u1" });
     });
 
     it("drops from the list a run that is no longer active", async () => {
@@ -595,7 +591,7 @@ describe("runnerRepository.claimNext with slots", () => {
                 NOW,
                 CURRENT_REPORT
             )
-        ).toBeNull();
+        ).toEqual({ run: null, userId: "u1" });
         expect(runnerWrites().at(-1)?.data.currentRunIds).toEqual(["held1"]);
     });
 

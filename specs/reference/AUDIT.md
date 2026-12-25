@@ -993,6 +993,18 @@ Reconferidos um a um em 2026-12-03, no código de `c56d7d1`, no GitHub e no `doc
 
 ## Entregues
 
+### `unattended-board-clock` — 2026-12-25
+
+- **Como:** pipeline em modo board na branch `feat/unattended-board-clock`; arquivada com `git mv` em
+  [`docs/features/unattended-board-clock/spec.md`](../../docs/features/unattended-board-clock/spec.md). PR ainda não aberta.
+- **Corte conferido no código e no `/test`:** `claim` e heartbeat movem, em `after()`, os boards com execução ativa do
+  dono do runner (`apps/api/app/(routes)/runner/claim/route.ts`, `runner/runs/[runId]/heartbeat/route.ts`); a trava de
+  um minuto e a conferência de PRs ficam em `apps/api/(shared)/lib/orchestrator/board-clock.ts`; o cron de agendas
+  varre os boards ativos (`apps/api/app/(routes)/cron/cycle-schedules/route.ts`).
+- **`/test`:** 14 de 14 critérios aprovados, e2e 25 de 25. Os itens que só a produção mostra (`after()` na Vercel,
+  painel do Firebase, cota esgotada) ficam 🔒.
+- **Deriva:** um runner ocioso faz 3 leituras por consulta, uma acima do teto de 2 da `firestore-read-budget`, feita
+  depois da resposta (2.160 por dia, calculado).
 ### `stage-verify-command` — 2026-12-25
 
 - **Como:** pipeline em modo board na branch `feat/stage-verify-command`; arquivada com `git mv` em
