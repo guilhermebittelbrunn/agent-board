@@ -21,15 +21,15 @@
     "@repo/shared": "workspace:*",
     "firebase": "^11.1.0",
     "firebase-admin": "^13.10.0",
-    "next": "16.4.6",
-    "@tanstack/react-query": "^5.90.20",
-    "react": "19.2.0",
+    "next": "16.5.3",
+    "@tanstack/react-query": "^5.108.9",
+    "react": "19.3.1",
     "zod": "^4.1.12"
   },
   "devDependencies": {
     "@repo/typescript-config": "workspace:*",
     "@types/node": "^24.9.1",
-    "@types/react": "^19.2.2",
+    "@types/react": "^19.3.4",
     "typescript": "^5.9.3"
   },
   "scripts": {
