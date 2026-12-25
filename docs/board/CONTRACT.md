@@ -174,7 +174,9 @@ a escrita de spec, a descoberta, a auditoria e a adaptação do repositório nã
 `verify` (o `claim` dele não traz `verifies: true`).
 
 O que isso não garante: a branch do card não troca a linha de comando, mas controla o que ela chama (`package.json`,
-`turbo.json`, os próprios testes), e um teste apagado passa no gate. Sem sandbox, o Bash do agente alcança as
+`turbo.json`, os próprios testes), e um teste apagado passa no gate. O comando roda fora do `permissions` da sessão e
+do hook de branch protegida: um script que o agente editou executa com o seu usuário, mesmo que a sessão não pudesse
+rodá-lo. Sem sandbox, o Bash do agente alcança as
 credenciais do runner em disco, então a medição resiste a um agente descuidado, não a um processo hostil com o mesmo
 usuário. O comando mede o worktree, não o commit. Um segredo sem formato conhecido que apareça na saída chega ao
 card. Com vagas em paralelo, duas verificações disputam CPU e portas.
