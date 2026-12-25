@@ -240,7 +240,8 @@ Regras que o board aplica:
 - "Parar" chega à máquina pelo heartbeat, a cada 30 segundos.
 - Depois de um `claim` ou heartbeat aceito, o board move o relógio de cada board com execução ativa em que o dono do
   runner é membro, inclusive para execuções disparadas por outra pessoa. O relógio de um board se move no máximo uma
-  vez por minuto, somando runners e telas, e uma falha ali não muda a resposta ao runner.
+  vez por minuto, somando runners e telas, e uma falha ali não muda a resposta ao runner. Só o `finish` com
+  `exit: "deadline"` de uma execução de ciclo move na hora, sem esperar o minuto.
 
 **Registro da sessão.** O runner resume o `stream-json` do agente e manda o resumo em lotes de até 100 eventos no
 heartbeat, mais a cauda no `finish`. Cada evento é uma chamada de ferramenta (nome, trecho do argumento de até 200
@@ -257,7 +258,9 @@ quantos), e expira 30 dias depois de criado. Um `session` malformado é descarta
 execuções na nuvem não enviam registro. O card lê pelas rotas `GET /boards/<id>/cards/<slug>/runs` (lista as
 execuções do card) e `GET /boards/<id>/cards/<slug>/runs/<runId>/session`, ambas com capacidade `view`.
 - O `claim` confere o token do runner na própria transação, sobre a mesma leitura do runner; um poll sem trabalho
-  custa duas leituras. O runner consulta a cada 30 segundos e passa a 2 minutos depois de 5 minutos sem trabalho.
+  custa duas leituras antes da resposta e uma depois, a busca de boards com execução ativa (no máximo uma por minuto
+  por pessoa em cada instância da API). O runner consulta a cada 30 segundos e passa a 2 minutos depois de 5 minutos
+  sem trabalho.
 - No corpo do `claim` o runner diz a versão e os tipos de `run` que sabe rodar (`card`, `discovery`, `audit`). O board grava
   os dois no runner só quando mudam e só entrega `run` de um tipo da lista. Um runner anterior a esse corpo manda
   `{}` e conta como `kinds: ["card"]`: uma descoberta espera por um runner que saiba rodá-la.
@@ -348,5 +351,6 @@ e a etapa fecha pelo tempo limite.
 - Um `complete_stage` repetido para o mesmo `run` é ignorado (idempotente).
 - Uma execução que não chama `complete_stage` até o tempo limite vira `failed` com o motivo "sem resposta do agente".
   O limite é `limits.stageTimeoutMinutes` do `board.yml` (5 a 240 minutos, padrão 45) e conta a partir do início da
-  execução, não da entrada na fila. Sem um agendador, o board aplica o limite quando alguém lê o quadro ou o card, quando um runner de um membro consulta o board ou no cron diário.
+  execução, não da entrada na fila. Sem um agendador, o board aplica o limite quando alguém lê o quadro ou o
+  card, quando um runner de um membro consulta o board ou no cron diário.
 - Perguntas de uma etapa ficam ligadas ao `run`; a resposta vai junto no próximo disparo da mesma etapa.

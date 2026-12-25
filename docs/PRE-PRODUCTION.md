@@ -370,8 +370,8 @@ Com ninguém olhando, só um relógio externo chama a rota.
 **O que acontece sem ele:** a agenda dispara na primeira leitura do board depois do horário, até 3 horas depois.
 Passadas as 3 horas sem leitura nem chamada da rota, o horário é registrado como perdido ("perdido, ninguém abriu o
 board nem acionou o relógio a tempo" na Configuração) e nenhum ciclo começa fora de hora; o próximo horário segue
-normal. A mesma rota move o relógio de todo board com execução ativa, depois das agendas, e responde contagens, nunca dados
-de board.
+normal. A mesma rota move o relógio de todo board com execução ativa, depois das agendas, e responde contagens, nunca
+dados de board.
 
 **Como verificar:** `curl -H "Authorization: Bearer $CRON_SECRET" https://<api>/cron/cycle-schedules` responde
 `{"data":{"boards":N,"fired":M,"moved":K}}` (`moved` são os boards com execução ativa varridos); sem o header,
@@ -456,6 +456,11 @@ as etapas, a cota acabou às 19:17 (horário de Brasília) e a API passou a resp
 Com ela, a tabela acima deixa de valer: o runner faz poll a cada 30 s, recua para 120 s depois de 5 minutos sem
 trabalho e lê dois documentos por poll, o que dá cerca de 1.500 leituras por dia para um runner ocioso. O
 `--poll-interval 30` deixa de ser necessário.
+
+**Atualização (2026-12-25):** o runner também move o relógio dos boards, e o poll ocioso passa a ler três documentos,
+um deles depois da resposta. São 720 polls por dia, ou 2.160 leituras, quando nenhum board tem execução ativa. Com
+execução ativa, um runner ocupado o dia inteiro num board só passa de 5.760 para cerca de 11.520 leituras, na conta
+feita sobre o código.
 
 ### Índice de cards alterados (spec `firestore-read-budget`, 2026-11-29)
 

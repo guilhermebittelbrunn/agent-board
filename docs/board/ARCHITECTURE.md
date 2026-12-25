@@ -81,7 +81,8 @@ O relógio do board (prazo das execuções, runner perdido, fila e resposta do e
 `tickSafely`, chamado pela leitura do board, pelo `claim` e pelo heartbeat do runner (depois da resposta, nos
 boards com execução ativa em que o dono do runner é membro) e pelo cron diário. Com execução ativa ele se move no
 máximo uma vez por minuto por board (`clockMovedAt`, gravado em transação, sem mover a revisão); dentro do minuto a
-leitura só consulta as execuções. No emulador, execução do executor de teste ou na fila não espera.
+leitura só consulta as execuções. O `finish` de uma execução de ciclo que estourou o prazo fica fora do limite: ele
+move o relógio na hora, para o ciclo seguir. No emulador, execução do executor de teste ou na fila não espera.
 
 O webhook não é o único caminho: `reconcilePullRequests` (chamada pelo mesmo `tickSafely`)
 confere no GitHub os cards parados na etapa de PR, no máximo uma vez por minuto por board

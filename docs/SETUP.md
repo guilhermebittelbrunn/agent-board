@@ -545,7 +545,8 @@ pnpm --filter api fake-executor expire agent-board-demo--sample-app search-cards
 
 `script` define o resultado das próximas execuções do card, na ordem (`success`, `needs_input`, `needs_rework`,
 `failed` ou `silent`, que não responde e deixa o prazo vencer). Acabado o roteiro, as execuções voltam a terminar
-com sucesso. `expire` põe no passado o prazo da execução viva do card; o quadro marca "Falhou" na próxima leitura.
+com sucesso. `expire` põe no passado o prazo da execução viva do card; o quadro marca "Falhou" na próxima leitura, ou
+em até cerca de um minuto se quem executa é um runner local.
 A trava é a mesma do `pnpm seed`. Fora do emulador não há executor, e o quadro avisa que as etapas não podem ser
 disparadas.
 
