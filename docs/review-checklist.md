@@ -166,7 +166,7 @@ responsabilidade da revisão e do deploy da Vercel.
       `Timestamp` ↔ ISO contra o documento real, emissão/revogação de sessão do Firebase Auth. Se existe
       um, o motivo está escrito — qual comportamento ele prova que o unitário não provaria.
 - [ ] Sem teste redundante: rota/módulo que já tinha cobertura e cujo **contrato de infra não mudou** não
-      ganha cenário novo só por precaução. Teste caro é custo em todo `pnpm test` e em toda PR.
+      ganha cenário novo só por precaução. Teste caro é custo em toda PR.
 - [ ] ⚠️ `turbo build` depende de `test` — teste quebrado bloqueia build. E o CI roda `test` em toda PR,
       então teste quebrado também bloqueia o merge.
 
@@ -223,7 +223,7 @@ o processo é do agent.
 - [ ] **Subiu com `pnpm stack:up`** e dirigiu o app só nas URLs que o comando imprimiu.
 - [ ] **Nunca reutilizou porta ocupada.** Porta ocupada é de outro processo; a pilha própria já está em
       outras portas.
-- [ ] **Suíte de emulador e e2e com `pnpm stack:run`** (`pnpm stack:run pnpm test`,
+- [ ] **Suíte de emulador e e2e com `pnpm stack:run`** (`pnpm stack:run pnpm --filter api test:emulator`,
       `pnpm stack:run pnpm e2e`).
 - [ ] **Derrubou com `pnpm stack:down`** e o comando confirmou que as portas pararam de responder. O
       `report.md` registra as portas da saída do `stack:up` e essa confirmação.

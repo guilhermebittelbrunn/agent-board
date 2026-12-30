@@ -49,6 +49,14 @@ os passos abaixo, ela vence. Nesta etapa, em resumo:
   instrução.
 - Não reproponha o que está em `decided` nem o que já existe em `specs/`. Se `propose_spec` responder
   `AGENT_PROPOSAL_REPEATED`, siga para a próxima ideia.
+- **Produto recém-criado.** Se existe `docs/product/kickoff.json` e nenhuma spec do produto (em
+  `specs/features/` só há o que veio do repositório de origem, e nenhum `docs/features/*/STATE.md` é do
+  produto), as primeiras propostas são o próprio MVP: uma por módulo de `docs/product/DOMAIN.md` e
+  `docs/product/SCREENS.md`, na ordem das relações, com `depends_on` entre elas e evidência `code` apontando
+  para a seção do documento. Se `appLayout.confirmed` não for `true`, diga no `summary` que o modo de uso
+  ainda precisa ser validado por uma pessoa. Se sobrar vaga em `count` e o repositório tiver a etapa de
+  entrega (`docs/delivery/README.md`), proponha as specs dela por último, dependendo das do MVP. No
+  `summary`, diga quantos módulos ficaram de fora, para a próxima descoberta.
 - Pare em `count` propostas e termine com `complete_stage` (`cardId: <id>`, `stage: "spec"`). Não use `ask`
   nem `post_update`.
 
