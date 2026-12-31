@@ -1,5 +1,5 @@
 ---
-description: QA unificado e única etapa que executa o produto — gera os critérios de aceite (formato §9.1), roda os testes Vitest dos workspaces afetados (+ pnpm test do root, que gateia o build) e valida o fluxo ponta a ponta dirigindo o app com agent-browser, com screenshots em test/e2e/. Foco opcional; por padrão usa as mudanças atuais + a feature mais recente.
+description: QA unificado e única etapa que executa o produto — gera os critérios de aceite (formato §9.1), roda só os testes que alcançam o que a branch mudou (a suíte completa é do CI) e valida o fluxo ponta a ponta dirigindo o app com agent-browser, com screenshots em test/e2e/. Foco opcional; por padrão usa as mudanças atuais + a feature mais recente.
 argument-hint: "[opcional: slug/foco | 'manual' | --force]"
 allowed-tools: Agent, AskUserQuestion, Read, Write, Edit, Grep, Glob, Bash, Skill
 ---
@@ -24,6 +24,12 @@ ninguém no teclado**. Siga [`.claude/rules/board-mode.md`](../rules/board-mode.
 os passos abaixo, ela vence. Nesta etapa, em resumo:
 
 - Sem perguntas: gere sempre o roteiro de teste manual; rode e2e só se o ambiente tiver browser.
+- Rode só os testes que alcançam o que a branch mudou, uma vez, com o código pronto. Use o comando que o
+  repositório tiver para isso (ex.: `pnpm test:changed`) ou o filtro da ferramenta (`vitest related`,
+  `jest --findRelatedTests`, `turbo --affected`) contra `origin/<base>`. Vários cards dividem a mesma máquina,
+  e a suíte completa é do CI, que a roda na PR; rode-a aqui só se o repositório não tiver CI, ou se a branch
+  mudou lockfile ou configuração de build ou de teste. Diga no relatório o que ficou para o CI.
+- Valide no browser as telas e os fluxos que a branch toca, e não o produto inteiro.
 - Nunca reutilize uma porta ocupada: suba a sua própria pilha em portas livres e derrube só o que você subiu.
 - Teste relacionado falhando por defeito do código → `needs_rework`; por ambiente → `failed` com o motivo.
 - Defeito ou teste faltando fora do escopo da tarefa → `complete_stage.suggestions` (§4 da regra), não
@@ -83,14 +89,11 @@ conteúdo no prompt. Peça para, **na mesma execução**:
 - **Gerar os critérios de aceite** no formato **§9.1** de
   [`docs/feature-analysis-guide.md`](../../docs/feature-analysis-guide.md) e salvar em
   `docs/features/<slug>/test/criterios-aceite.md`;
-- **Rodar os testes**: a suíte deste repo é pequena, então **rode inteira** a dos workspaces afetados
-  (`pnpm --filter app test`, `pnpm --filter api test`) e **sempre** feche com
-  `pnpm test` no root — `turbo build` **depende de `test`**, é isso que se está antecipando. Se o diff
-  tocou i18n ou adicionou `error.code`, rode também
-  `pnpm --filter @repo/internationalization test` e `pnpm --filter api test apiErrorCodes`. Mais
-  `pnpm --filter <app> typecheck` nos apps afetados. **Sem `--force`**: o cache do turbo vale aqui, o gate
-  com cache sai em ~300 ms contra ~50 s e o número é idêntico — reserve o `--force` para quando suspeitar
-  de cache sujo, e diga no relatório por que suspeitou;
+- **Rodar só os testes do que a branch mudou**, uma vez, com o código pronto: `vitest related` com os arquivos
+  alterados de cada workspace (o comando está no passo 2 do `analista-qa`). Se o diff tocou i18n ou adicionou
+  `error.code`, rode também `pnpm --filter @repo/internationalization test` e
+  `pnpm --filter api test apiErrorCodes`. Mais `pnpm --filter <app> typecheck` nos apps afetados. ⛔ A suíte
+  completa (`pnpm test`, `pnpm e2e`) é do CI, que a roda em toda PR: não a repita aqui;
 - **Criar os testes que faltam** (skill `/write-tests`), cobrindo caminho feliz e **cada** caminho de erro
   — validação, não encontrado, sem permissão e **ownership de outro usuário (404)** — sempre no **nível
   mais barato que prova o comportamento**. Schema, mapper, hook e rota com `vi.mock` do repositório e do
@@ -117,7 +120,8 @@ conteúdo no prompt. Peça para, **na mesma execução**:
 
 Mostre, juntos: o veredito de cada item da lista **"Verificar no `/test`"**, o resultado dos testes
 (pass/fail + lacunas, cada lacuna herdada com seu veredito), o checklist de critérios de aceite **com o
-status por item** (✅ aprovado · ❌ reprovado · 🔒 não verificado) e o resultado do `pnpm test` do root.
+status por item** (✅ aprovado · ❌ reprovado · 🔒 não verificado) e o
+que ficou para o CI.
 
 Critério que ninguém conseguiu medir sem infra externa fica **🔒 não verificado** — nem aprovado, nem
 reprovado. Marcá-lo como aprovado é mentira; como reprovado, é alarme falso que some no ruído.
@@ -144,8 +148,8 @@ Ao autorizar, instrua o `analista-qa` a:
 
 - **subir a própria pilha** com `pnpm stack:up` (portas livres reservadas para este worktree; as URLs saem
   na saída e em `.test-stack/env`), dirigir o app só nessas URLs e rodar `pnpm stack:down` no final —
-  inclusive quando o e2e falha ou é abortado. Suíte de emulador e e2e: `pnpm stack:run pnpm test` e
-  `pnpm stack:run pnpm e2e`. ⛔ Nunca reutilizar porta ocupada e nunca `pkill -f node`/`killall node`;
+  inclusive quando o e2e falha ou é abortado. Suíte de emulador e e2e, quando o diff pedir:
+  `pnpm stack:run pnpm --filter api test:emulator` e `pnpm stack:run pnpm e2e`. ⛔ Nunca reutilizar porta ocupada e nunca `pkill -f node`/`killall node`;
   se o `stack:up` esgotar as tentativas, a etapa termina `failed` com a mensagem do comando;
 - usar a skill **`agent-browser`** (`agent-browser skills get core`) — **não** instalar Playwright por
   conta própria;

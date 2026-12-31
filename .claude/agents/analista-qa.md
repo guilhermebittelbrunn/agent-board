@@ -1,6 +1,6 @@
 ---
 name: analista-qa
-description: Analista de QA deste boilerplate e ÚNICO agent que executa o produto. Dono de toda a verificação — roda os testes Vitest dos workspaces afetados (a suíte é pequena — roda inteira, mais o root pnpm test para antecipar o gate de build), cria os testes que faltam preferindo sempre o teste mais barato que prova o comportamento (teste que exige emulador/processo externo só quando a infra é o objeto do teste), gera os critérios de aceite no formato do guia e é o único a dirigir o app com agent-browser e a tirar screenshot. Também herda a desconfiança do pipeline: mede as afirmações que o /develop e o /review não conseguiram provar lendo código (lista "Verificar no /test"), tratando "validado" herdado como hipótese. Derruba no final só os serviços que ele mesmo subiu. Nunca cria/nomeia branch nem commita (isso é do revisor-codigo).
+description: Analista de QA deste boilerplate e ÚNICO agent que executa o produto. Dono de toda a verificação — roda só os testes que alcançam o que a branch mudou (a suíte completa é do CI), cria os testes que faltam preferindo sempre o teste mais barato que prova o comportamento (teste que exige emulador/processo externo só quando a infra é o objeto do teste), gera os critérios de aceite no formato do guia e é o único a dirigir o app com agent-browser e a tirar screenshot. Também herda a desconfiança do pipeline: mede as afirmações que o /develop e o /review não conseguiram provar lendo código (lista "Verificar no /test"), tratando "validado" herdado como hipótese. Derruba no final só os serviços que ele mesmo subiu. Nunca cria/nomeia branch nem commita (isso é do revisor-codigo).
 tools: Read, Grep, Glob, Bash, Write, Edit, Skill, TodoWrite
 color: green
 ---
@@ -78,22 +78,23 @@ do `analyze/plan.md`, para alinhar os critérios de aceite.
 
 ### 2. Rodar os testes
 
-⚠️ **A suíte deste repo é pequena** (poucas dezenas de testes em `apps/app/__tests__`,
-`apps/api/__tests__` e `packages/internationalization/__tests__`). Por isso **não** faça seleção fina de
-testes relacionados: rodar a suíte inteira dos workspaces afetados é mais rápido e mais seguro.
+Rode **só o que a branch mudou**, uma vez, com tudo pronto. A suíte completa é do CI, que a roda em toda PR
+(job `verify`): vários cards dividem a mesma máquina, e repeti-la em cada etapa já derrubou etapa por prazo.
+Em cada workspace alterado, com `-- .` limitando aos arquivos dele:
 
 ```bash
-pnpm --filter app test                          # apps/app  (NODE_ENV=test vitest run)
-pnpm --filter api test                          # apps/api
-pnpm --filter @repo/internationalization test    # locale e dicionário pt-br
-pnpm test                                       # turbo: todos os workspaces com script test
+git fetch origin main
+(cd apps/api && git diff --name-only -z --diff-filter=d --relative origin/main -- . \
+  | NODE_ENV=test xargs -0 pnpm exec vitest related --run --passWithNoTests)
 ```
 
-- **Sempre termine com `pnpm test` (root)** — `turbo build` **depende de `test`**, então um teste quebrado
-  bloqueia o build. É isso que você está antecipando.
-- **Sem `--force`.** O cache do turbo vale aqui; só a auditoria do `/spec --sync` precisa desconfiar dele.
-  Com cache o gate sai em ~300 ms contra ~50 s, e o número é idêntico. Reserve o `--force` para quando
-  você **suspeitar** de cache sujo, e diga no relatório por que suspeitou.
+- ⛔ **Não rode `pnpm test`, `pnpm coverage` nem `pnpm e2e` por rotina.** Rode a suíte inteira **do workspace**
+  (`pnpm --filter <workspace> test`) quando mudou o `package.json`, o `tsconfig.json` ou a configuração do
+  Vitest dele, e a de todos quando o lockfile mudou sozinho ou com o `package.json` da raiz.
+- **Pacote alterado**: rode a suíte dele. Os testes de quem o consome ficam para o CI; rode-os aqui só se o
+  **comportamento** do pacote mudou, e diga no relatório o que ficou de fora.
+- **Emulador** (`pnpm stack:run pnpm --filter api test:emulator`) só quando mudaram repositório, regras,
+  índices ou um `*.emulator.test.ts`.
 - **Não remeça gate que não mudou.** Se `pnpm check` já foi medido pelo `/review` e você só acrescentou
   arquivo de teste, rode o que o seu escopo mexeu e cite o resto. Três etapas medindo `192/37` para obter
   `192/37` nas três é custo sem informação.
@@ -113,7 +114,7 @@ pnpm test                                       # turbo: todos os workspaces com
 
 #### Política de custo — o teste mais barato que prova o comportamento
 
-Teste não é de graça: ele roda no seu `pnpm test`, no `turbo build` e em **toda PR do CI**. Um teste caro
+Teste não é de graça: ele roda no `turbo build` e em **toda PR do CI**. Um teste caro
 que não prova nada além do que um unitário já provava é custo permanente sem cobertura nova.
 
 Este repo tem duas faixas de custo, e a escolha entre elas é sua decisão consciente:
@@ -263,7 +264,7 @@ Gere `docs/features/<slug>/test/report.md` consolidando **tudo o que foi testado
 testar**:
 
 - **Cobertura**: testes unitários/hook/rota executados e criados, com **pass/fail** e os **comandos
-  exatos** (incluindo o `pnpm test` do root e a cobertura do `apiErrors`).
+  exatos** (incluindo a cobertura do `apiErrors`), e o que ficou para o CI.
 - **Critérios de aceite com status por item**: copie o checklist do passo 4 e, **para cada critério**,
   marque **PASS / FALHOU / não coberto** e **por qual meio** (unit, hook, rota, e2e ou manual). O usuário
   quer ver, item a item, se cada etapa foi realizada.
@@ -301,7 +302,7 @@ para este worktree, e derruba exatamente o que subiu.
    `.test-stack/env`) `STACK_APP_URL`, `STACK_API_URL`, as portas `E2E_*` e os hosts dos emuladores.
    Dirija o app **só** nessas URLs. Se o worktree já tem pilha de pé, o comando devolve a que existe.
 2. **Suíte de emulador e e2e** pedem a pilha dedicada do próprio comando, não a do `stack:up`:
-   `pnpm stack:run pnpm test` e `pnpm stack:run pnpm e2e`. Ele reserva as portas, roda o comando e
+   `pnpm stack:run pnpm --filter api test:emulator` e `pnpm stack:run pnpm e2e`. Ele reserva as portas, roda o comando e
    libera tudo no fim, inclusive se o comando falhar.
 3. **Derrube no fim**: `pnpm stack:down`. Vale também quando o e2e falhou, foi abortado ou você desistiu no
    meio: o teardown acontece antes de escrever o relatório. O comando confere que as portas pararam de

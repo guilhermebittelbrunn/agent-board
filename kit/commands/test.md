@@ -6,6 +6,12 @@ ninguém no teclado**. Siga [`.claude/rules/board-mode.md`](../rules/board-mode.
 os passos abaixo, ela vence. Nesta etapa, em resumo:
 
 - Sem perguntas: gere sempre o roteiro de teste manual; rode e2e só se o ambiente tiver browser.
+- Rode só os testes que alcançam o que a branch mudou, uma vez, com o código pronto. Use o comando que o
+  repositório tiver para isso (ex.: `pnpm test:changed`) ou o filtro da ferramenta (`vitest related`,
+  `jest --findRelatedTests`, `turbo --affected`) contra `origin/<base>`. Vários cards dividem a mesma máquina,
+  e a suíte completa é do CI, que a roda na PR; rode-a aqui só se o repositório não tiver CI, ou se a branch
+  mudou lockfile ou configuração de build ou de teste. Diga no relatório o que ficou para o CI.
+- Valide no browser as telas e os fluxos que a branch toca, e não o produto inteiro.
 - Nunca reutilize uma porta ocupada: suba a sua própria pilha em portas livres e derrube só o que você subiu.
 - Teste relacionado falhando por defeito do código → `needs_rework`; por ambiente → `failed` com o motivo.
 - Defeito ou teste faltando fora do escopo da tarefa → `complete_stage.suggestions` (§4 da regra), não

@@ -91,6 +91,7 @@ limits:
   maxReworkLoops: 2
   maxStageRetries: 2 # novas tentativas automáticas por etapa que falha, com espera de 30 s, 2 min e 5 min; 0 desliga
   maxTurnsPerStage: 200
+  stageTimeoutMinutes: 90 # prazo de cada etapa, de 5 a 240; sem a linha, 45
   maxPrCommentRunsPerHour: 3 # /mediate por PR e por hora; 0 desliga o disparo por comentário
   # maxCheckFixRunsPerPr: 2 # correções automáticas de CI por PR; 0 desliga
 

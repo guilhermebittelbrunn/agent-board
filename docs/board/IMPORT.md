@@ -17,6 +17,30 @@ No passo "Preparar repositório", o wizard lê o repositório e mostra o que ele
 
 "Abrir PR de preparo" escreve o pipeline numa branch `chore/agent-board-setup` pela API do GitHub (árvores e commit, sem clone), abre a PR em rascunho e mostra o andamento. Com a adaptação ligada (padrão quando a stack difere da do agent-board), a API enfileira um run do tipo `setup` que o runner local de quem abriu o preparo pega: ele roda `/adapt-pipeline --board` na branch da PR, com `opus` e esforço `high`, e termina com `complete_stage`. A etapa só aceita `complete_stage` e `post_update`; sucesso leva à checagem das referências de skill, qualquer outro resultado (ou runner que sumiu, ou prazo estourado) falha o preparo com `REPO_SETUP_ADAPTATION_FAILED`. Sem runner, depois de 2 minutos o wizard mostra "Seguir sem adaptar", que cancela o run e vai direto para a checagem; o botão também aparece quando a adaptação falhou. Passada a checagem a PR sai do rascunho; "Fazer merge" a mergeia e o wizard relê o `board.yml`. O passo final de criar o board ainda é o fluxo antigo de preview e criação, e a tela própria para quem só tem `maintain` não existe: o `POST /boards` recusa com `BOARD_IMPORT_FORBIDDEN`.
 
+## Antes do primeiro card
+
+Um board novo só anda se o repositório tiver o que puxar e se o ritmo dos cards não esbarrar em limite externo.
+Confira os quatro pontos:
+
+1. **Specs.** Um repositório vindo do idea-lab já nasce com as do MVP e as da entrega aprovadas, na PR de partida:
+   mergeie a PR antes de criar o board. Num fork do next-boilerplate sem elas, rode `/kickoff --specs` e depois
+   `pnpm delivery:specs`, ou abra uma Descoberta: com `docs/product/kickoff.json` no repositório, ela propõe
+   primeiro os módulos do MVP.
+2. **Deploy só pela `production`.** Crie a branch `production`, aponte para ela a branch de produção de cada projeto na
+   Vercel e desligue o resto no `vercel.json` de cada app, nesta ordem (o arquivo antes da troca derruba o deploy de
+   produção):
+
+   ```json
+   { "git": { "deploymentEnabled": { "**": false, "production": true } } }
+   ```
+
+   Sem isso, cada push de cada card gera um deploy por app. O limite do plano estoura, o check da Vercel falha e o
+   board trava o merge.
+3. **Testes por etapa.** O `/test` roda só o que a branch mudou, e a suíte completa fica com o CI. O repositório
+   precisa de um CI que a rode em toda PR.
+4. **Prazo e vagas.** O `limits.stageTimeoutMinutes` do kit é 90. Numa máquina de 16 GB, deixe o runner local com uma
+   ou duas vagas: com três ou mais, as etapas disputam CPU e morrem no prazo.
+
 ## Atualizar o kit de um repositório já importado
 
 Quando a Configuração do board mostrar "Kit do repositório desatualizado", rode `node kit/apply.mjs <repo> --update` no checkout do agent-board, revise o diff, commite na branch base do repositório e clique em "Recarregar configuração". Detalhes em [`kit/README.md`](../../kit/README.md#atualizar-um-repositório).

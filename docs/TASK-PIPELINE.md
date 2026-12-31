@@ -43,7 +43,7 @@ deixou, sem depender da conversa.
 | `/analyze <nome-da-spec>` | PO + Tech Lead | **O argumento padrão é o nome de uma spec** (`/analyze card-timeline`). Também aceita descrição livre ou ID/link do ClickUp; vazio, oferece as specs aprovadas do backlog. Salva **o plano** em `analyze/plan.md` + inicializa o `STATE.md`. |
 | `/develop [slug? / --force]` | Desenvolvedor | Lê o plano e **implementa** o slice vertical (SDK → API → app → i18n); smoke local; escreve `develop/handoff.md` declarando o instrumento de cada afirmação. Não cria branch nem commita. |
 | `/review [foco? / --force]` | Revisor | Revisa o diff contra [`review-checklist.md`](review-checklist.md) **por leitura** + gates estáticos, aplica correções, deixa a lista "Verificar no `/test`", **resolve a branch**, escreve `review/review.md`, **pede aprovação antes de commitar** e, ao final, pergunta se deve dar **push**. |
-| `/test [foco? / manual / --force]` | QA | Gera os critérios de aceite (§9.1) **E** roda os testes Vitest dos workspaces afetados + `pnpm test` do root; cria os testes que faltam; dirige o app com `agent-browser`. **Única etapa que executa o produto.** |
+| `/test [foco? / manual / --force]` | QA | Gera os critérios de aceite (§9.1) **E** roda os testes que alcançam o que a branch mudou (a suíte completa é do CI); cria os testes que faltam; dirige o app com `agent-browser`. **Única etapa que executa o produto.** |
 | `/observe [slug?]` | Observador *(opcional)* | Observação final de 2–3 parágrafos em linguagem de negócio, pronta para colar num card. Exige só o `/review`. |
 | `/mediate [PR?]` | Mediador de PR *(avulso)* | Triagem dos comentários de uma PR aberta → markdown de replies com status por item. **Independente** do pipeline. |
 | `/cycle [id? / --audit-only / --max-rounds N]` | Orquestrador do ciclo | Roda a linha inteira — `/spec --sync` → `/analyze` → `/develop` → `/review` → `/test` — **sem parar para perguntar**, acumulando as decisões para um relatório final. Para quando você **não vai acompanhar**. Detalhes em [`AI-WORKFLOW.md`](AI-WORKFLOW.md#cycle--o-ciclo-inteiro-numa-tacada). |
@@ -152,7 +152,7 @@ só enquanto o comando roda — não vira modo da sessão.
 repositório e do guard cobrem quase tudo, inclusive guard, `error.code` e ownership 404. Teste que exige
 **processo externo de pé** (emulador do Firebase em 9099/8080, app servindo) só quando o objeto do teste for
 a **própria infra** — consulta real que depende de índice, `firestore.rules`, serialização `Timestamp`
-contra o documento. Teste caro roda em todo `pnpm test` e em toda PR; quando existir, o motivo está escrito
+contra o documento. Teste caro roda em toda PR; quando existir, o motivo está escrito
 no `test/report.md`.
 
 **O CI é o gate final, não o `/review`.** Toda PR roda `pnpm turbo run lint typecheck test test:emulator` no GitHub
@@ -262,7 +262,7 @@ Depois, **cada subtarefa roda o pipeline completo**: `/develop <subtask> → /re
      app/feat/card-timeline, propõe os commits e commita bloco a bloco após sua aprovação;
      no fim pergunta se deve dar push; review=done.
 4. /test
-   → gera critérios (§9.1), roda pnpm --filter app test + pnpm test, cria os testes que faltam,
+   → gera critérios (§9.1), roda os testes do que a branch mudou, cria os testes que faltam,
      dirige o app e salva os prints em test/e2e/; test=done.
 5. /observe            (opcional)
    → observação de negócio pronta para colar no card.

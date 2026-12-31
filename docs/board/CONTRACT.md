@@ -285,7 +285,8 @@ Regras que o board aplica:
   `board.yml`: `local` se a etapa aceita o runner local e quem disparou tem um runner com contato nos últimos 3 minutos, o
   executor de teste no emulador (que faz as vezes do local e da nuvem), ou nenhum. Sem executor, o `run` termina com
   `no_credential` quando a etapa não aceita o runner local e com `no_runner` quando um runner online serviria. Um
-  `run` local que nenhum runner pegou em 4 minutos também termina com `no_runner`. O disparo faz a mesma escolha antes
+  `run` local que nenhum runner pegou em 4 minutos também termina com `no_runner`, a não ser que os runners online de
+  quem disparou estejam cheios: aí ele espera, e os 4 minutos contam de quando uma vaga abre (`slotFreedAt`). O disparo faz a mesma escolha antes
   de entrar na fila e recusa com `409 RUN_NO_CREDENTIAL_FOR_STAGE` ou `503 RUN_EXECUTOR_UNAVAILABLE`.
 - Um `run` local cujo runner já mandou heartbeat e fica 3 minutos sem mandar outro termina com `runner_lost` e volta
   para a fila como nova tentativa. Antes do primeiro heartbeat (clone e instalação de dependências) só o prazo da

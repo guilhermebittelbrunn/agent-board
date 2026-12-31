@@ -26,6 +26,7 @@ import {
     activeUsageHold,
     claimDeadline,
     deferForUsageHold,
+    isRunnerAvailable,
     pickClaimable,
 } from "@/(shared)/lib/runner/runner-claim";
 import db from "../infra/database";
@@ -150,6 +151,27 @@ function touchInTransaction(
     if (Object.keys(patch).length > 0) {
         transaction.update(runnerRef, { ...patch, updatedAt: now });
     }
+}
+
+/**
+ * Written when this poll brings a slot the queue could not use before: a run ended, or the
+ * runner came back. A runner that still cannot work brings none, and polling it costs no write.
+ */
+function slotOpenedPatch(
+    stored: RunnerRecord,
+    report: RunnerClaimInput,
+    active: string[],
+    now: Date
+): { slotFreedAt?: Date } {
+    const cameBack = !(
+        isRunnerAvailable(stored, now) ||
+        runnerHealthBlocksWork(report.health, now)
+    );
+    const opened =
+        active.length < stored.currentRunIds.length ||
+        report.slots > stored.slots ||
+        cameBack;
+    return opened ? { slotFreedAt: now } : {};
 }
 
 const LEGACY_REPORT: RunnerClaimInput = {
@@ -416,6 +438,7 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
                     tokenLast4: minted.tokenLast4,
                     lastSeenAt: now,
                     currentRunIds: [],
+                    slotFreedAt: now,
                     createdAt: now,
                     updatedAt: now,
                     deletedAt: null,
@@ -510,6 +533,7 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
                     Array.isArray(claiming.data.currentRunIds)
                         ? {}
                         : { currentRunIds: active }),
+                    ...slotOpenedPatch(stored, report, active, now),
                 };
                 if (
                     active.length >= report.slots ||
@@ -1084,6 +1108,7 @@ class RunnerRepository extends BaseRepository<RunnerRecord> {
                 if (held.includes(runId)) {
                     transaction.update(runnerRef, {
                         currentRunIds: held.filter((id) => id !== runId),
+                        slotFreedAt: now,
                         updatedAt: now,
                     });
                 }
