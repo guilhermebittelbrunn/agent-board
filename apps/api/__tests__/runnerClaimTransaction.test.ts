@@ -577,6 +577,18 @@ describe("runnerRepository.claimNext with slots", () => {
 
         expect(claimedId(claim)).toBe("run2");
         expect(runnerWrites().at(-1)?.data.currentRunIds).toEqual(["run2"]);
+        expect(runnerWrites().at(-1)?.data.slotFreedAt).toEqual(NOW);
+    });
+
+    it("marks the slot as opened when the runner comes back online", async () => {
+        seedRunner({
+            slots: 2,
+            lastSeenAt: new Date(NOW.getTime() - FIVE_MINUTES_MS),
+        });
+
+        await runnerRepository.claimNext(credential(), mint, NOW, TWO_SLOTS);
+
+        expect(runnerWrites().at(-1)?.data.slotFreedAt).toEqual(NOW);
     });
 
     it("keeps a legacy document with one active run busy", async () => {
@@ -629,5 +641,6 @@ describe("runnerRepository.finishRun", () => {
 
         expect(result).toMatchObject({ ok: true, recorded: true });
         expect(runnerWrites().at(-1)?.data.currentRunIds).toEqual(["runB"]);
+        expect(runnerWrites().at(-1)?.data.slotFreedAt).toEqual(NOW);
     });
 });

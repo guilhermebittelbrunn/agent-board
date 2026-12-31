@@ -90,6 +90,7 @@ export const runnerFixture = (
     lastSeenAt: isoBefore(RECENT_MS),
     currentRunIds: [],
     slots: 1,
+    slotFreedAt: null,
     version: null,
     kinds: ["card", "discovery"],
     health: null,

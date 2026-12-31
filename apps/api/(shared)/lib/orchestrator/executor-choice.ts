@@ -14,6 +14,7 @@ import type { BoardExecutorOptionsDTO } from "@repo/sdk/src/types";
 import {
     isRunnerAvailable,
     runnersAllBusy,
+    runnersKeepQueueWaiting,
 } from "@/(shared)/lib/runner/runner-claim";
 import type { RunRecord } from "@/(shared)/mappers/run.mapper";
 import { credentialRepository } from "@/(shared)/repositories/credential.repository";
@@ -257,7 +258,7 @@ export async function executorsForRuns(
 }
 
 /**
- * `userId:kind` of the late runs whose owner has runners online that are all full, and
+ * `userId:kind` of the late runs whose owner's online runners are full or just opened a slot, and
  * `runner:<id>` of each available runner, which a continuation waits for.
  */
 export async function ownersWaitingForSlot(
@@ -278,7 +279,7 @@ export async function ownersWaitingForSlot(
                 .map((run) => run.kind)
         );
         for (const kind of kinds) {
-            if (runnersAllBusy(runners, kind, now)) {
+            if (runnersKeepQueueWaiting(runners, kind, now)) {
                 busy.add(`${userId}:${kind}`);
             }
         }

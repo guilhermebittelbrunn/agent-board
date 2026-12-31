@@ -33,6 +33,8 @@ export type RunnerRecord = {
     currentRunIds: string[];
     /** How many stages it runs at once, as reported on its last poll. */
     slots: number;
+    /** When it last went from unable to take a run to having a free slot; `null` if never seen. */
+    slotFreedAt: string | null;
     /** What the runner reported on its last poll; `null` for a runner too old to report it. */
     version: string | null;
     kinds: RunKind[];
@@ -93,6 +95,7 @@ class RunnerMapper extends Mapper<RunnerFirestoreRow, RunnerRecord> {
             lastSeenAt: normalizeFirestoreInstant(record.lastSeenAt),
             currentRunIds: toCurrentRunIds(record),
             slots: toSlots(record.slots),
+            slotFreedAt: instantOrNull(record.slotFreedAt),
             version: textOrNull(record.version),
             kinds: toKinds(record.kinds),
             health: toHealth(record.health),
