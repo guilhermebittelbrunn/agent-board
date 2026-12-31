@@ -385,6 +385,21 @@ describe("ownersWaitingForSlot", () => {
         expect(listByUserMock).toHaveBeenCalledTimes(2);
     });
 
+    it("keeps the owner waiting right after a runner frees its slot", async () => {
+        listByUserMock.mockResolvedValue([
+            {
+                ...onlineRunner,
+                currentRunIds: [],
+                slots: 1,
+                slotFreedAt: NOW.toISOString(),
+            },
+        ]);
+
+        const busy = await ownersWaitingForSlot([late("u1")], NOW);
+
+        expect(busy.has("u1:card")).toBe(true);
+    });
+
     it("reads nothing when no run is late", async () => {
         expect((await ownersWaitingForSlot([], NOW)).size).toBe(0);
         expect(listByUserMock).not.toHaveBeenCalled();

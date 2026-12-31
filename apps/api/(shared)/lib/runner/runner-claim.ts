@@ -129,33 +129,60 @@ export function pickClaimable(
     return claimable[0] ?? null;
 }
 
-/** Every available runner of the person that knows `kind` is running as many stages as it has slots. */
-export function runnersAllBusy(
-    runners: Pick<
-        RunnerRecord,
-        | "lastSeenAt"
-        | "deletedAt"
-        | "health"
-        | "kinds"
-        | "currentRunIds"
-        | "slots"
-    >[],
+type RunnerLoad = Pick<
+    RunnerRecord,
+    "lastSeenAt" | "deletedAt" | "health" | "kinds" | "currentRunIds" | "slots"
+>;
+
+const isFull = (runner: Pick<RunnerRecord, "currentRunIds" | "slots">) =>
+    runner.currentRunIds.length >= runner.slots;
+
+function everyCapable<T extends RunnerLoad>(
+    runners: T[],
     kind: RunRecord["kind"],
-    now: Date
+    now: Date,
+    matches: (runner: T) => boolean
 ): boolean {
     const capable = runners.filter(
         (runner) =>
             isRunnerAvailable(runner, now) && runner.kinds.includes(kind)
     );
-    return (
-        capable.length > 0 &&
-        capable.every((runner) => runner.currentRunIds.length >= runner.slots)
+    return capable.length > 0 && capable.every(matches);
+}
+
+/** Every available runner of the person that knows `kind` is running as many stages as it has slots. */
+export function runnersAllBusy(
+    runners: RunnerLoad[],
+    kind: RunRecord["kind"],
+    now: Date
+): boolean {
+    return everyCapable(runners, kind, now, isFull);
+}
+
+/**
+ * No available runner has had a free slot for the whole claim grace. A slot that has just opened
+ * still counts as waiting: its runner only takes the next run on its next poll.
+ */
+export function runnersKeepQueueWaiting(
+    runners: (RunnerLoad & Pick<RunnerRecord, "slotFreedAt">)[],
+    kind: RunRecord["kind"],
+    now: Date
+): boolean {
+    return everyCapable(
+        runners,
+        kind,
+        now,
+        (runner) =>
+            isFull(runner) ||
+            (runner.slotFreedAt !== null &&
+                now.getTime() - Date.parse(runner.slotFreedAt) <
+                    RUNNER_CLAIM_GRACE_MS)
     );
 }
 
 /**
- * Local runs nobody claimed in time. A run whose owner's runners are all online and full waits
- * for a slot instead: the claim hands it over when one of them finishes.
+ * Local runs nobody claimed in time. A run whose owner's runners are all full, or have only just
+ * opened a slot, waits instead: the claim hands it over when one of them polls.
  */
 export function findUnclaimed(
     runs: RunRecord[],

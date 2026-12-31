@@ -14,6 +14,7 @@ import {
     isRunnerOnline,
     pickClaimable,
     runnersAllBusy,
+    runnersKeepQueueWaiting,
 } from "@/(shared)/lib/runner/runner-claim";
 import type { RunContinuation } from "@/(shared)/mappers/run.mapper";
 import {
@@ -394,6 +395,50 @@ describe("runnersAllBusy", () => {
                         lastSeenAt: isoBefore(RUNNER_ONLINE_WINDOW_MS + 1),
                     }),
                     runnerFixture({ ...full, kinds: ["discovery"] }),
+                ],
+                "card",
+                NOW
+            )
+        ).toBe(false);
+    });
+});
+
+describe("runnersKeepQueueWaiting", () => {
+    const full = { currentRunIds: ["x"], slots: 1 };
+    const freed = (ago: number) =>
+        runnerFixture({ slotFreedAt: isoBefore(ago) });
+
+    it("counts a slot that opened less than the claim grace ago as still waiting", () => {
+        expect(
+            runnersKeepQueueWaiting(
+                [runnerFixture(full), freed(RUNNER_CLAIM_GRACE_MS - 1)],
+                "card",
+                NOW
+            )
+        ).toBe(true);
+    });
+
+    it("stops waiting once a slot has been free for the whole grace", () => {
+        expect(
+            runnersKeepQueueWaiting(
+                [runnerFixture(full), freed(RUNNER_CLAIM_GRACE_MS)],
+                "card",
+                NOW
+            )
+        ).toBe(false);
+        expect(runnersKeepQueueWaiting([runnerFixture()], "card", NOW)).toBe(
+            false
+        );
+    });
+
+    it("does not wait for a runner that freed its slot and went offline", () => {
+        expect(
+            runnersKeepQueueWaiting(
+                [
+                    runnerFixture({
+                        slotFreedAt: isoBefore(RECENT_MS),
+                        lastSeenAt: isoBefore(RUNNER_ONLINE_WINDOW_MS + 1),
+                    }),
                 ],
                 "card",
                 NOW
