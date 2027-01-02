@@ -2,7 +2,7 @@ import { z } from "zod";
 import { MAX_STAGE_DECISIONS } from "./agentContract";
 import { type BoardConfig, findPullRequestStage } from "./boardConfig";
 import type { CardState } from "./cardState";
-import type { CycleIntegration } from "./cycleBranch";
+import type { CycleBranchPhase, CycleIntegration } from "./cycleBranch";
 import { requestedExecutorSchema } from "./requestedExecutor";
 
 export const MAX_CYCLE_SPECS = 10;
@@ -98,6 +98,8 @@ export type CycleState<Item extends CycleItemState = CycleItemState> = {
     endReason: CycleEndReason | null;
     options: CycleOptions;
     items: Item[];
+    /** `null` on a cycle that keeps one pull request per card. */
+    branch?: { phase: CycleBranchPhase } | null;
 };
 
 export type CycleEvent = {
@@ -207,11 +209,66 @@ const skipPending = <Item extends CycleItemState>(
     );
 
 /**
+ * Where the cycle branch stands once nothing is left to build; `null` leaves it as it is. A stopped
+ * cycle, or one that ends at Testing, keeps the branch without opening its pull request.
+ */
+export function cycleBranchPhaseAfter(
+    cycle: Pick<CycleState, "status" | "options" | "items" | "branch">
+): CycleBranchPhase | null {
+    const phase = cycle.branch?.phase;
+    if (phase !== "active" && phase !== "finishing") {
+        return null;
+    }
+    const open = cycle.items.some(
+        (item) => item.status === "pending" || occupiesCycleSlot(item.status)
+    );
+    if (open) {
+        return null;
+    }
+    if (!cycle.items.some((item) => item.status === "integrated")) {
+        return "discarded";
+    }
+    return cycle.status === "stopped" || cycle.options.until === "testing"
+        ? "ready"
+        : "finishing";
+}
+
+/** While its branch is being finished the cycle is not over: it keeps its place on the board. */
+function withBranchPhase<Item extends CycleItemState>(
+    advanced: CycleAdvance<Item>,
+    status: CycleStatus
+): CycleAdvance<Item> {
+    const phase = cycleBranchPhaseAfter(advanced.cycle);
+    if (phase === null) {
+        return advanced;
+    }
+    const cycle = {
+        ...advanced.cycle,
+        branch: { ...advanced.cycle.branch, phase },
+    };
+    return phase === "finishing"
+        ? {
+              ...advanced,
+              cycle: { ...cycle, status, endReason: null },
+              ended: false,
+          }
+        : { ...advanced, cycle };
+}
+
+/**
  * Records an item's result and picks the items that start now. Pure: the caller writes the
  * cycle it returns and triggers `start`. Only `failed` counts as a failure; an item waiting
  * for a person or stopped by one leaves the cycle and the others go on.
  */
 export function advanceCycle<Item extends CycleItemState>(
+    cycle: CycleState<Item>,
+    event: CycleEvent | null,
+    at: string
+): CycleAdvance<Item> {
+    return withBranchPhase(advanceItems(cycle, event, at), cycle.status);
+}
+
+function advanceItems<Item extends CycleItemState>(
     cycle: CycleState<Item>,
     event: CycleEvent | null,
     at: string

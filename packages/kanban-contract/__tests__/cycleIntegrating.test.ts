@@ -83,3 +83,41 @@ describe("closing the pull request a task has against its cycle branch", () => {
         );
     });
 });
+
+describe("the branch once nothing is left to build", () => {
+    const active = { ...cycle, branch: { phase: "active" as const } };
+    const built = (
+        until: "testing" | "pull_request",
+        result: "integrated" | "failed"
+    ) =>
+        advanceCycle(
+            {
+                ...active,
+                options: { ...cycle.options, until, onFailure: "skip" },
+                items: [item("first", "running")],
+            },
+            { slug: "first", result },
+            AT
+        );
+
+    it("keeps the cycle running while its pull request is being prepared", () => {
+        const advanced = built("pull_request", "integrated");
+
+        expect(advanced.cycle.branch?.phase).toBe("finishing");
+        expect(advanced.cycle.status).toBe("running");
+        expect(advanced.ended).toBe(false);
+    });
+
+    it("leaves the branch ready when the cycle ends at Testing", () => {
+        const advanced = built("testing", "integrated");
+
+        expect(advanced.cycle.branch?.phase).toBe("ready");
+        expect(advanced.cycle.status).toBe("finished");
+    });
+
+    it("discards the branch when nothing was integrated", () => {
+        expect(built("pull_request", "failed").cycle.branch?.phase).toBe(
+            "discarded"
+        );
+    });
+});
