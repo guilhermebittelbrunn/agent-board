@@ -16,13 +16,13 @@ describe("claimRequest", () => {
     it("tells the board every run kind this runner knows, and its version when it has one", () => {
         expect(claimRequest("abc1234")).toEqual({
             version: "abc1234",
-            kinds: [...BOARD_RUN_KINDS],
+            kinds: BOARD_RUN_KINDS.filter((kind) => kind !== "cycle"),
             slots: 1,
             verifies: true,
             liveMessages: true,
         });
         expect(claimRequest(null)).toEqual({
-            kinds: [...BOARD_RUN_KINDS],
+            kinds: BOARD_RUN_KINDS.filter((kind) => kind !== "cycle"),
             slots: 1,
             verifies: true,
             liveMessages: true,

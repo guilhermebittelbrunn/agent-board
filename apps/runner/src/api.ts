@@ -121,7 +121,7 @@ export function claimRequest(
     const sent = version?.trim().slice(0, MAX_VERSION_LENGTH).trim() ?? "";
     return {
         ...(sent === "" ? {} : { version: sent }),
-        kinds: [...RUN_KINDS] as RunKind[],
+        kinds: RUN_KINDS.filter((kind) => kind !== "cycle") as RunKind[],
         ...(health === null ? {} : { health }),
         slots,
         verifies: true,

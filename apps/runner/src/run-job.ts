@@ -201,6 +201,7 @@ export const runLog =
             discovery: "descoberta",
             audit: "auditoria",
             setup: "preparo",
+            cycle: "ciclo",
             card: job.slug,
         }[job.kind];
         log(`[${label} · ${job.runId.slice(0, RUN_TAG_LENGTH)}] ${line}`);

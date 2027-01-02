@@ -14,6 +14,7 @@ export const RUN_KINDS: readonly string[] = [
     "discovery",
     "audit",
     "setup",
+    "cycle",
 ];
 /** Copies of the `verify` limits in `@repo/kanban-contract`. */
 export const MAX_VERIFY_COMMAND_LENGTH = 500;

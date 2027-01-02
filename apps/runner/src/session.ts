@@ -58,6 +58,7 @@ export function buildPrompt(job: RunnerJob): string {
         discovery: `${job.command} --board ${job.cardId}`,
         audit: `${job.command} --sync --board ${job.cardId}`,
         setup: `${job.command} --board ${job.cardId}`,
+        cycle: `${job.command} --board ${job.cardId}`,
         card: `${job.command} ${job.slug} --board ${job.cardId}`,
     }[job.kind];
     return job.cycleId === null ? prompt : `${prompt} --cycle ${job.cycleId}`;
