@@ -602,7 +602,7 @@ assinatura nem tocar num repositório real, ele aceita um agente de teste e um r
 ```bash
 TMP="$(mktemp -d)"
 node apps/runner/scripts/fixture-repo.mjs "$TMP/repos"
-# no app: abra um board, "Minhas credenciais", "Gerar código"; depois:
+# no app: abra um board, Configuração, Runners, "Gerar código"; depois:
 pnpm --filter runner cli register <código> --api http://localhost:3002 --name qa-runner --home "$TMP/home"
 pnpm --filter runner cli start --home "$TMP/home" --repo-base "file://$TMP/repos" \
   --agent-command "node apps/runner/scripts/stub-agent.mjs"
@@ -619,13 +619,60 @@ Duas travas impedem o modo de teste de tocar um repositório real: o runner recu
 `--repo-base file://…`, e o agente de teste recusa push para remoto que não comece com `file://`. O token do runner
 fica em `<home>/runners/<runnerId>.json` (`0600`); não copie para relatório, cite `kbl_<runnerId>_***`.
 
-Fora do modo de teste, instale o comando uma vez por máquina, num clone do agent-board, com
-`pnpm --filter runner install-bin`. Ele copia o runner para `~/.agent-board-runner/app` e cria o link
-`agent-board-runner` em `~/.local/bin` (ou `~/bin`, ou `$PNPM_HOME`, o primeiro que estiver no `PATH`; `--dir`
-escolhe outro). O comando passa a rodar de qualquer pasta, e trocar de branch no clone não mexe nos runners. Para
-atualizar, rode `git pull` e o `install-bin` de novo; terminais já abertos seguem na versão anterior até serem
-reiniciados, e `agent-board-runner version` mostra o commit instalado. A tela "Minhas credenciais" de qualquer board
-mostra esse mesmo passo a passo, com o comando de registro já preenchido.
+Fora do modo de teste, instale o comando uma vez por máquina. A tela **Configuração do board → Runners** mostra este
+mesmo passo a passo, com uma aba por sistema, o comando de registro já preenchido e os problemas comuns de cada um. O
+runner roda no macOS, no Linux e no Windows pelo WSL2. **O Windows nativo não é suportado**: `install-bin` e o
+`agent-board-runner` recusam rodar ali e não gravam nada.
+
+#### macOS
+
+```bash
+brew install git gh
+touch ~/.zshrc && curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/master/install.sh | bash
+nvm install 22 && npm install -g pnpm@10        # num terminal novo
+curl -fsSL https://claude.ai/install.sh | bash
+claude auth login
+gh auth login --hostname github.com --git-protocol https --web && gh auth setup-git
+git clone https://github.com/guilhermebittelbrunn/agent-board.git && cd agent-board
+pnpm install && pnpm --filter runner install-bin
+```
+
+#### Linux
+
+Os comandos são para Ubuntu e Debian. Em outra distribuição, instale os mesmos programas pelo gerenciador dela.
+
+```bash
+sudo apt-get update && sudo apt-get install -y git curl gh
+curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/master/install.sh | bash
+nvm install 22 && npm install -g pnpm@10        # num terminal novo
+curl -fsSL https://claude.ai/install.sh | bash
+claude auth login
+gh auth login --hostname github.com --git-protocol https --web && gh auth setup-git
+sudo apt-get install -y bubblewrap socat        # sandbox dos boards que o ligam
+git clone https://github.com/guilhermebittelbrunn/agent-board.git && cd agent-board
+pnpm install && pnpm --filter runner install-bin
+```
+
+#### Windows (WSL2)
+
+No PowerShell como administrador, só para o WSL:
+
+```powershell
+wsl --install      # e reiniciar o computador
+wsl -l -v          # a coluna VERSION precisa mostrar 2
+wsl ~              # abre o Ubuntu na sua pasta pessoal
+```
+
+Daí em diante, tudo roda no terminal do Ubuntu, com os comandos do Linux. Clone dentro da pasta do Ubuntu
+(`cd ~` antes do `git clone`), porque em `/mnt/c` o `pnpm install` fica lento. O serviço só roda enquanto o WSL estiver
+aberto.
+
+O instalador copia o runner para `~/.agent-board-runner/app` e cria o link `agent-board-runner` em `~/.local/bin`
+(ou `~/bin`, ou `$PNPM_HOME`, o primeiro que estiver no `PATH`; `--dir` escolhe outro). Sem nenhum deles no `PATH`, o
+link vai para `~/.local/bin` e o instalador imprime a linha que você precisa pôr no arquivo do shell; ele não edita o
+arquivo. O comando passa a rodar de qualquer pasta, e trocar de branch no clone não mexe nos runners. Para atualizar,
+rode `git pull && pnpm install && pnpm --filter runner install-bin`; terminais já abertos seguem na versão anterior até
+serem reiniciados, e `agent-board-runner version` mostra o commit instalado.
 
 O runner é da pessoa, não do board: ele roda o que ela dispara em qualquer board, e cada board tem o seu clone em
 `~/.agent-board-runner/repos/<dono>/<repositório>`. Boards em paralelo pedem mais runners, não mais instalações.
@@ -638,7 +685,7 @@ agent-board-runner list                                     # runners desta máq
 agent-board-runner start --api http://localhost:3002        # só os runners registrados nessa API
 agent-board-runner service install                          # deixa este runner como serviço (launchd/systemd)
 agent-board-runner service install --slots 2                # o serviço roda até 2 etapas ao mesmo tempo
-agent-board-runner doctor                                   # confere Claude Code, login, git, gh e Node
+agent-board-runner doctor                                   # confere Claude Code, login, git, gh, Node e a máquina
 ```
 
 `service install` grava um serviço de usuário para um runner já registrado: um LaunchAgent em
@@ -648,7 +695,15 @@ vez por minuto) e escreve em `<home>/logs/service-<id>.log`. Com mais de um runn
 `--runner <id ou nome>` e rode uma vez para cada. `service status` mostra o que está instalado, carregado e rodando;
 `service uninstall` para o serviço e o remove, e a etapa em andamento é reportada como interrompida. O comando
 recusa rodar do checkout (`pnpm --filter runner cli`) e recusa um runner que esteja aberto num terminal; pare o
-`start` antes.
+`start` antes. No Linux, o `install` confere o systemd antes de gravar: sem systemd em execução, sem acesso ao systemd
+do seu usuário (sessão aberta com `su` ou `sudo`) ou com o systemd desligado no WSL, ele sai com código 1, diz o que
+fazer e não cria arquivo. No WSL, ligue o systemd com `systemd=true` na seção `[boot]` de `/etc/wsl.conf`, rode
+`wsl --shutdown` no PowerShell e abra o Ubuntu de novo.
+
+Além de Claude Code, login, `git`, `gh` e Node, o `doctor` avisa quando falta credencial do git para
+`https://github.com` (o runner clona por HTTPS, então chave SSH não serve), quando faltam as ferramentas do sandbox,
+quando o systemd do usuário não responde e quando o Node em uso no WSL é o do Windows. Esses avisos não mudam o código
+de saída. A checagem da credencial diz que existe uma, não que ela vale.
 
 O login interativo do Claude Code termina em poucos dias e o serviço não tem ninguém para entrar de novo. Antes do
 `service install`, gere um token de um ano com `claude setup-token` e coloque o valor em
@@ -656,7 +711,7 @@ O login interativo do Claude Code termina em poucos dias e o serviço não tem n
 arquivo não importa como foi aberto, então o serviço enxerga o token sem que ele vá para o plist ou para a unit.
 Deixe o arquivo só para o seu usuário (`chmod 600 ~/.claude/settings.json`). O token vale para todo uso do Claude
 Code nessa conta da máquina, não só para o runner. `agent-board-runner doctor` mostra o tipo de login que a máquina
-usa, e a tela "Minhas credenciais" mostra o que o runner em execução enxerga.
+usa, e a Configuração do board, em Runners, mostra o que o runner em execução enxerga.
 
 O runner confere Claude Code, login, `git`, `gh` e Node ao subir, a cada 6 horas e depois de um intervalo de mais de
 10 minutos entre dois polls, e manda o resumo no `claim`, sem token, e-mail ou organização. Sem Claude Code ou sem
