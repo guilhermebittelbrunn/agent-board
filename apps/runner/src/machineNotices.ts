@@ -36,8 +36,13 @@ export function checkGitCredential(
         let timedOut = false;
         const timer = setTimeout(() => {
             timedOut = true;
-            if (git.pid !== undefined) {
+            if (git.pid === undefined) {
+                return;
+            }
+            try {
                 process.kill(-git.pid, "SIGKILL");
+            } catch {
+                git.kill("SIGKILL");
             }
         }, timeoutMs);
         const settle = (result: GitCredential) => {
