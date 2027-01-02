@@ -1329,6 +1329,15 @@ describe("toStageDispatch discovery id", () => {
 });
 
 describe("toStageDispatch", () => {
+    it("targets the work base of the run when it has one", () => {
+        const dispatch = toStageDispatch({ ...run(), workBase: "cycle/x" }, {
+            config,
+            repository: { owner: "o", name: "n" },
+        } as never);
+
+        expect(dispatch.baseBranch).toBe("cycle/x");
+    });
+
     it("sends only the expected fields", () => {
         expect(
             Object.keys(

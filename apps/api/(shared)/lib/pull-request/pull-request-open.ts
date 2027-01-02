@@ -3,6 +3,7 @@ import {
     type CardPullRequest,
     findPullRequestStage,
     type RunPerson,
+    workBaseOf,
 } from "@repo/kanban-contract";
 import type { BoardDTO, CardEventDTO } from "@repo/sdk/src/types";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
@@ -270,7 +271,7 @@ export async function ensurePullRequest(input: {
             },
             {
                 head: card.branch,
-                base: board.config.baseBranch,
+                base: workBaseOf(card) ?? board.config.baseBranch,
                 title: card.title,
                 body: buildPullRequestBody({
                     config: board.config,

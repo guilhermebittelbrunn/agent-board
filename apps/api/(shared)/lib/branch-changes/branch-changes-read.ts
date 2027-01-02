@@ -43,7 +43,7 @@ const sum = (files: BranchChangedFile[], key: "additions" | "deletions") =>
 
 type ReadInput = {
     board: Pick<BoardDTO, "id" | "repository" | "config">;
-    card: Pick<CardRecord, "id" | "branch" | "pullRequest">;
+    card: Pick<CardRecord, "id" | "branch" | "pullRequest" | "cycleWork">;
     client: GithubClient;
 };
 
@@ -150,7 +150,10 @@ export async function readCardBranchChanges(
 ): Promise<CardBranchChangesDTO> {
     const { board, card } = input;
     const pullRequest = card.pullRequest?.headSha ? card.pullRequest : null;
-    const base = card.pullRequest?.baseRef ?? board.config.baseBranch;
+    const base =
+        card.pullRequest?.baseRef ??
+        card.cycleWork?.branch ??
+        board.config.baseBranch;
     if (!(pullRequest || card.branch)) {
         return missing(base, card.branch);
     }

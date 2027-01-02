@@ -216,3 +216,28 @@ describe("the verification of a job", () => {
         expect(job.verify).toEqual(sent);
     });
 });
+
+describe("toRunnerJob on a work base", () => {
+    const board = { repository, config: parsed.data } as never;
+
+    it("sends it beside the configuration base and protects it", () => {
+        const job = toRunnerJob(
+            runFixture({ workBase: "cycle/x" }),
+            board,
+            "kbr_run1_secret"
+        );
+
+        expect(job.repository).toMatchObject({
+            baseBranch: "main",
+            workBase: "cycle/x",
+        });
+        expect(job.protectedBranches).toContain("cycle/x");
+    });
+
+    it("sends neither on a run from the base branch", () => {
+        const job = toRunnerJob(runFixture(), board, "kbr_run1_secret");
+
+        expect(job.repository).not.toHaveProperty("workBase");
+        expect(job.protectedBranches).not.toContain("cycle/x");
+    });
+});

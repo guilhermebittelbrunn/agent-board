@@ -1,6 +1,7 @@
 import { isEmulated } from "@repo/auth/emulator";
 import {
     type BoardConfig,
+    canRunWork,
     isAutomaticResume,
     type RequestedExecutor,
     type RunnerKind,
@@ -191,7 +192,7 @@ export async function executorsForRuns(
         RunRecord,
         "id" | "kind" | "stageKey" | "triggeredBy" | "requestedExecutor"
     > &
-        Partial<Pick<RunRecord, "continuation">>)[],
+        Partial<Pick<RunRecord, "continuation" | "workBase">>)[],
     config: Pick<BoardConfig, "stages" | "specAuthoring">,
     now: Date,
     boardId: string
@@ -214,7 +215,7 @@ export async function executorsForRuns(
                 (run.requestedExecutor === "cloud" ||
                     (run.requestedExecutor === "auto" &&
                         !(onlineByUser.get(userId) ?? []).some((runner) =>
-                            runner.kinds.includes(run.kind)
+                            canRunWork(runner, run)
                         )))
         );
     const cloudPeople = people.filter(needsCloud);
@@ -237,9 +238,7 @@ export async function executorsForRuns(
                 return [run.id, { ok: true, executor: "local" }];
             }
             const runners = onlineByUser.get(run.triggeredBy.userId) ?? [];
-            const capable = runners.some((runner) =>
-                runner.kinds.includes(run.kind)
-            );
+            const capable = runners.some((runner) => canRunWork(runner, run));
             const hasCloudTask =
                 cloudByUser.get(run.triggeredBy.userId)?.has(run.stageKey) ??
                 false;
@@ -262,7 +261,7 @@ export async function executorsForRuns(
  * `runner:<id>` of each available runner, which a continuation waits for.
  */
 export async function ownersWaitingForSlot(
-    late: Pick<RunRecord, "kind" | "triggeredBy">[],
+    late: Pick<RunRecord, "kind" | "triggeredBy" | "workBase">[],
     now: Date
 ): Promise<Set<string>> {
     const busy = new Set<string>();
@@ -279,7 +278,13 @@ export async function ownersWaitingForSlot(
                 .map((run) => run.kind)
         );
         for (const kind of kinds) {
-            if (runnersKeepQueueWaiting(runners, kind, now)) {
+            const workBase = late.find(
+                (run) =>
+                    run.triggeredBy.userId === userId &&
+                    run.kind === kind &&
+                    run.workBase
+            )?.workBase;
+            if (runnersKeepQueueWaiting(runners, kind, now, workBase)) {
                 busy.add(`${userId}:${kind}`);
             }
         }

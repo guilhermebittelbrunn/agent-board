@@ -107,6 +107,21 @@ describe("isRunnerAvailable", () => {
 describe("pickClaimable", () => {
     const runner = runnerFixture();
 
+    it("keeps a run on a work base for a runner that knows cycle runs", () => {
+        const runs = [runFixture({ workBase: "cycle/x" })];
+
+        expect(
+            pickClaimable(runs, runnerFixture({ kinds: ["card"] }), NOW)
+        ).toBeNull();
+        expect(
+            pickClaimable(
+                runs,
+                runnerFixture({ kinds: ["card", "cycle"] }),
+                NOW
+            )
+        ).not.toBeNull();
+    });
+
     it("hands a continuation only to the runner that kept its worktree", () => {
         const continuation: RunContinuation = {
             fromRunId: "r0",

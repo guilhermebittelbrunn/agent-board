@@ -65,8 +65,12 @@ export function toRunnerJob(
             owner: board.repository.owner,
             name: board.repository.name,
             baseBranch: board.config.baseBranch,
+            ...(run.workBase ? { workBase: run.workBase } : {}),
         },
-        protectedBranches: board.config.protectedBranches,
+        ...(run.cycleWork ? { cycleWork: run.cycleWork } : {}),
+        protectedBranches: run.workBase
+            ? [...board.config.protectedBranches, run.workBase]
+            : board.config.protectedBranches,
         install: board.config.environment.install ?? null,
         deadlineAt: run.deadlineAt ?? "",
         runToken,

@@ -1,4 +1,5 @@
 import {
+    canRunWork,
     compareRunnerQueue,
     isAutomaticResume,
     RUN_HEARTBEAT_LOST_MS,
@@ -121,7 +122,7 @@ export function pickClaimable(
             run.runnerId === null &&
             run.triggeredBy.userId === runner.userId &&
             isOpenTo(run, runner.id, now) &&
-            runner.kinds.includes(run.kind) &&
+            canRunWork(runner, run) &&
             waitsUntil(run) <= now.getTime() &&
             run.deadlineAt !== null
     );
@@ -139,13 +140,12 @@ const isFull = (runner: Pick<RunnerRecord, "currentRunIds" | "slots">) =>
 
 function everyCapable<T extends RunnerLoad>(
     runners: T[],
-    kind: RunRecord["kind"],
+    run: Pick<RunRecord, "kind" | "workBase">,
     now: Date,
     matches: (runner: T) => boolean
 ): boolean {
     const capable = runners.filter(
-        (runner) =>
-            isRunnerAvailable(runner, now) && runner.kinds.includes(kind)
+        (runner) => isRunnerAvailable(runner, now) && canRunWork(runner, run)
     );
     return capable.length > 0 && capable.every(matches);
 }
@@ -154,9 +154,10 @@ function everyCapable<T extends RunnerLoad>(
 export function runnersAllBusy(
     runners: RunnerLoad[],
     kind: RunRecord["kind"],
-    now: Date
+    now: Date,
+    workBase?: string | null
 ): boolean {
-    return everyCapable(runners, kind, now, isFull);
+    return everyCapable(runners, { kind, workBase }, now, isFull);
 }
 
 /**
@@ -166,11 +167,12 @@ export function runnersAllBusy(
 export function runnersKeepQueueWaiting(
     runners: (RunnerLoad & Pick<RunnerRecord, "slotFreedAt">)[],
     kind: RunRecord["kind"],
-    now: Date
+    now: Date,
+    workBase?: string | null
 ): boolean {
     return everyCapable(
         runners,
-        kind,
+        { kind, workBase },
         now,
         (runner) =>
             isFull(runner) ||

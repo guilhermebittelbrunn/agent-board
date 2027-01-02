@@ -352,7 +352,8 @@ export async function buildAgentCardView(input: {
         repository: {
             owner: board.repository.owner,
             name: board.repository.name,
-            baseBranch: board.config.baseBranch,
+            baseBranch: run.workBase ?? board.config.baseBranch,
+            configBranch: board.config.baseBranch,
         },
         spec: {
             path: card.spec.path,

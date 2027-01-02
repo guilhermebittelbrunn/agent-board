@@ -45,6 +45,7 @@ import {
     truncateRunSummary,
     usageLimitResumeAt,
     waitsForUsageLimit,
+    workBaseOf,
 } from "@repo/kanban-contract";
 import type { BoardDTO, BoardStageSettingsDTO } from "@repo/sdk/src/types";
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
@@ -147,7 +148,7 @@ export function decideTrigger(
  */
 export function newRunFor(input: {
     card: Pick<CardRecord, "id" | "boardId" | "slug"> &
-        Partial<Pick<CardRecord, "discard">>;
+        Partial<Pick<CardRecord, "discard" | "cycleWork">>;
     stage: StageConfig;
     config: BoardConfig;
     branch: string;
@@ -181,6 +182,7 @@ export function newRunFor(input: {
         trigger: input.trigger,
         triggeredBy: input.by,
         cycleId: input.cycleId,
+        workBase: workBaseOf(card),
         requestedExecutor: input.requestedExecutor,
         verify: gatesOnVerify(input) ? (stage.verify ?? null) : null,
         continuation: input.continuation ?? null,
@@ -1240,6 +1242,6 @@ export function toStageDispatch(
         triggeredBy: run.triggeredBy,
         cycleId: run.cycleId,
         discoveryId: run.discoveryId,
-        baseBranch: board.config.baseBranch,
+        baseBranch: run.workBase ?? board.config.baseBranch,
     };
 }
