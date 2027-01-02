@@ -1,4 +1,6 @@
 import { z } from "zod";
+import type { CycleStatus } from "./cycle";
+import type { CycleBranch, CycleIntegration } from "./cycleBranch";
 import { stageVerificationSchema } from "./stageVerification";
 
 /** The underscore is outside the format `board.yml` accepts, so no stage of a repository can take this key. */
@@ -98,3 +100,44 @@ export const cycleWorkResultSchema = z.discriminatedUnion("status", [
     }),
 ]);
 export type CycleWorkResult = z.infer<typeof cycleWorkResultSchema>;
+
+export type CycleNextWork =
+    | { kind: "none" }
+    | { kind: "integrate"; slug: string }
+    | { kind: "finish" };
+
+type CycleWorkInput = {
+    status: CycleStatus;
+    branch?: Pick<CycleBranch, "phase" | "activeRunId"> | null;
+    items: readonly {
+        slug: string;
+        integration?: Pick<CycleIntegration, "step" | "queuedAt"> | null;
+    }[];
+};
+
+const NOTHING: CycleNextWork = { kind: "none" };
+
+/**
+ * The next thing the cycle branch itself needs, one run at a time. A task being fixed keeps its
+ * place: integrating another one would move the head and force a new measurement.
+ */
+export function nextCycleWork(cycle: CycleWorkInput): CycleNextWork {
+    const { branch } = cycle;
+    if (!branch || branch.activeRunId !== null || cycle.status === "paused") {
+        return NOTHING;
+    }
+    const queue = cycle.items
+        .flatMap((item) =>
+            item.integration ? [{ slug: item.slug, ...item.integration }] : []
+        )
+        .sort((left, right) => left.queuedAt.localeCompare(right.queuedAt));
+    if (queue.some((item) => item.step === "fixing")) {
+        return NOTHING;
+    }
+    // A `measuring` item with no live run lost its run, so it goes first.
+    const head = queue.find((item) => item.step === "measuring") ?? queue[0];
+    if (head) {
+        return { kind: "integrate", slug: head.slug };
+    }
+    return branch.phase === "finishing" ? { kind: "finish" } : NOTHING;
+}
