@@ -357,6 +357,12 @@ function draftFeedbackRefusal(
     return null;
 }
 
+const CYCLE_TRIGGERS: ReadonlySet<RunTrigger> = new Set([
+    "cycle",
+    "cycle_conflict",
+    "cycle_gate",
+]);
+
 /**
  * Any start that is not the cycle's own takes the card out of the cycle: a person who acts on
  * the card takes it back.
@@ -365,7 +371,9 @@ const cycleIdAfter = (input: {
     trigger?: RunTrigger;
     cycleId?: string;
 }): string | null =>
-    input.trigger === "cycle" ? (input.cycleId ?? null) : null;
+    input.trigger && CYCLE_TRIGGERS.has(input.trigger)
+        ? (input.cycleId ?? null)
+        : null;
 
 /**
  * What the trigger transaction writes, decided on the card it read. Questions still open
@@ -637,7 +645,7 @@ function specDraftStateAfter(outcome: StageOutcome): CardState {
     return outcome === "needs_input" ? "waiting_input" : "failed";
 }
 
-type CompletionCycle = Pick<CycleRecord, "status" | "options">;
+type CompletionCycle = Pick<CycleRecord, "status" | "options" | "branch">;
 
 /**
  * Inside a cycle that is no longer running nothing new starts: the card stays on the stage
@@ -656,7 +664,10 @@ function haltedByCycle(
     };
 }
 
-/** A running cycle skips approvals and holds the card on the stage its `until` names. */
+/**
+ * A running cycle skips approvals and holds the card on the stage its `until` names. With its own
+ * branch every card goes through the pull request stage, which is how it gets integrated.
+ */
 function cycleTransition(
     cycle: CompletionCycle | null,
     config: BoardConfig
@@ -665,7 +676,11 @@ function cycleTransition(
         return {};
     }
     return {
-        cycle: { holdStageKey: cycleHoldStageKey(config, cycle.options.until) },
+        cycle: {
+            holdStageKey: cycle.branch
+                ? null
+                : cycleHoldStageKey(config, cycle.options.until),
+        },
     };
 }
 

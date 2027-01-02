@@ -663,6 +663,22 @@ describe("cycles in the trigger and the completion", () => {
         });
     });
 
+    it.each(["cycle_conflict", "cycle_gate"] as const)(
+        "keeps the card in the cycle on a %s session",
+        (trigger) => {
+            const plan = planTrigger(card({ cycleId: "c1" }), {
+                ...triggerInput,
+                trigger,
+                cycleId: "c1",
+            });
+            expect(plan).toMatchObject({
+                ok: true,
+                card: { cycleId: "c1" },
+                run: { cycleId: "c1", trigger },
+            });
+        }
+    );
+
     it("takes the card out of the cycle on a person's start", () => {
         const plan = planTrigger(card({ cycleId: "c1" }), triggerInput);
         expect(plan).toMatchObject({
@@ -693,6 +709,27 @@ describe("cycles in the trigger and the completion", () => {
         expect(plan.card).toMatchObject({ stageKey: "test", state: "idle" });
         expect(plan.next).toBeNull();
         expect(plan.cycleItem).toBe("done");
+    });
+
+    it("carries a task of a cycle with its own branch into the pull request stage", () => {
+        const plan = completeIn("success", "test", {
+            ...cycleOf("running", "testing"),
+            branch: {
+                name: "cycle/2027-01-02-abcdef",
+                phase: "active",
+                activeRunId: null,
+                request: null,
+                gateFailures: 0,
+                conflictRuns: 0,
+                pullRequest: null,
+                error: null,
+                isolatedRevert: null,
+                revert: null,
+                log: [],
+            },
+        } as Parameters<typeof completeIn>[2]);
+        expect(plan.next?.stage.key).toBe("pr");
+        expect(plan.cycleItem).toBeNull();
     });
 
     it("closes the item as done when the card waits on the pull request stage", () => {
