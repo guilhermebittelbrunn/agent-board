@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+    type CardCycleWork,
     canRunWork,
     cycleBranchName,
     cycleGateOf,
     usesCycleBranch,
+    workBaseOf,
 } from "../src";
 
 type Config = Parameters<typeof cycleGateOf>[0];
@@ -71,5 +73,18 @@ describe("canRunWork", () => {
         expect(canRunWork(current, run)).toBe(true);
         expect(canRunWork(old, { kind: "card", workBase: null })).toBe(true);
         expect(canRunWork(old, { kind: "cycle" })).toBe(false);
+    });
+});
+
+describe("workBaseOf", () => {
+    const onCycle = (state: CardCycleWork["state"]) =>
+        workBaseOf({ cycleWork: { branch: "cycle/x", state } });
+
+    it("follows the cycle branch until the work reaches the base branch", () => {
+        expect(onCycle("working")).toBe("cycle/x");
+        expect(onCycle("left")).toBe("cycle/x");
+        expect(onCycle("delivered")).toBeNull();
+        expect(onCycle("reverted")).toBeNull();
+        expect(workBaseOf({})).toBeNull();
     });
 });

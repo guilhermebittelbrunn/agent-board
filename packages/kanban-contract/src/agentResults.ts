@@ -119,7 +119,13 @@ export type AgentCardView = {
         branch: string;
         deadlineAt: string | null;
     };
-    repository: { owner: string; name: string; baseBranch: string };
+    /** `baseBranch` is the one the card works against; `configBranch` holds the board's configuration. */
+    repository: {
+        owner: string;
+        name: string;
+        baseBranch: string;
+        configBranch?: string;
+    };
     /** `content` and `sha` are `null` when the board could not read the file from GitHub. */
     spec: {
         path: string;

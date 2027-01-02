@@ -139,3 +139,18 @@ export type CycleItemProgress = {
 
 export const CYCLE_START_MODES = ["now", "queue"] as const;
 export type CycleStartMode = (typeof CYCLE_START_MODES)[number];
+
+const ON_THE_CYCLE_BRANCH: ReadonlySet<CycleWorkState> = new Set([
+    "working",
+    "integrated",
+    "left",
+    "withdrawn",
+]);
+
+/** The base the card's branch is born from and compared with; `null` means the configured one. */
+export const workBaseOf = (card: {
+    cycleWork?: Pick<CardCycleWork, "branch" | "state"> | null;
+}): string | null =>
+    card.cycleWork && ON_THE_CYCLE_BRANCH.has(card.cycleWork.state)
+        ? card.cycleWork.branch
+        : null;
