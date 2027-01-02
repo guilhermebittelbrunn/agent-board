@@ -81,4 +81,27 @@ describe("RUNNER_GUIDES", () => {
             true
         );
     });
+
+    it("adds Claude Code to PATH before the first login, on every system", () => {
+        const expected = {
+            macos: "~/.zshrc",
+            linux: "~/.bashrc",
+            windows: "~/.bashrc",
+        };
+        for (const system of ["macos", "linux", "windows"] as const) {
+            const guide = RUNNER_GUIDES[system];
+            const items = [
+                guide.prerequisites.find((item) => item.id === "claude"),
+                guide.problems.find((item) => item.id === "claudeCode"),
+            ];
+            for (const item of items) {
+                const [install, path, login] = (item?.commands ?? []).map(
+                    ({ command }) => command
+                );
+                expect(install).toContain("claude.ai/install.sh");
+                expect(path).toContain(`>> ${expected[system]} && source`);
+                expect(login).toBe("claude auth login");
+            }
+        }
+    });
 });
