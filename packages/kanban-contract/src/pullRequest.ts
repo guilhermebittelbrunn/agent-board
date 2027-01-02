@@ -1,6 +1,11 @@
 import type { CardLane } from "./boardLanes";
 import type { CardDiscard } from "./cardDiscard";
 import type { CardState } from "./cardState";
+import {
+    type CardCycleWork,
+    isOnACycleBranch,
+    workBaseOf,
+} from "./cycleBranch";
 import type { RunPerson } from "./run";
 
 export const PULL_REQUEST_STATES = ["open", "merged", "closed"] as const;
@@ -505,6 +510,17 @@ export function isPrCommentTrigger(event: PullRequestEvent): boolean {
  * run finishes first: the card moves when that run completes, so a run never ends on a card
  * that already left its stage.
  */
+/**
+ * A task's pull request into a cycle branch delivers nothing: merging it, or closing it while the
+ * cycle holds the task, leaves the card where it is.
+ */
+const targetsCycleBranch = (card: {
+    cycleWork?: Pick<CardCycleWork, "state" | "branch"> | null;
+    pullRequest: Pick<CardPullRequest, "state"> | null;
+}): boolean =>
+    isOnACycleBranch(card) ||
+    (card.pullRequest?.state === "merged" && workBaseOf(card) !== null);
+
 export function resolvePullRequestClosure(
     card: {
         lane: CardLane;
@@ -512,6 +528,7 @@ export function resolvePullRequestClosure(
         activeRunId: string | null;
         pullRequest: Pick<CardPullRequest, "state"> | null;
         discard?: Pick<CardDiscard, "pending"> | null;
+        cycleWork?: Pick<CardCycleWork, "state" | "branch"> | null;
     },
     pullRequestStageKey: string | undefined
 ):
@@ -523,7 +540,8 @@ export function resolvePullRequestClosure(
         pullRequestStageKey === undefined ||
         card.stageKey !== pullRequestStageKey ||
         card.activeRunId !== null ||
-        card.pullRequest === null
+        card.pullRequest === null ||
+        targetsCycleBranch(card)
     ) {
         return null;
     }

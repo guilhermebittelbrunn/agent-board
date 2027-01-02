@@ -135,6 +135,8 @@ export type AgentCardView = {
     };
     /** The request typed on the board for a card born there; `null` for a card synced from the repository. */
     request: AgentCardRequest | null;
+    /** Set on a run that fixes a task whose checks failed on top of the cycle branch. */
+    cycleGate?: { command: string; output: string } | null;
     pendingAsk: CardPendingAsk | null;
     answers: AgentAnsweredQuestion[];
     artifacts: AgentArtifactRef[];

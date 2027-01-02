@@ -2,6 +2,7 @@ import { z } from "zod";
 import { MAX_STAGE_DECISIONS } from "./agentContract";
 import { type BoardConfig, findPullRequestStage } from "./boardConfig";
 import type { CardState } from "./cardState";
+import type { CycleIntegration } from "./cycleBranch";
 import { requestedExecutorSchema } from "./requestedExecutor";
 
 export const MAX_CYCLE_SPECS = 10;
@@ -26,12 +27,15 @@ export type CycleEndReason = (typeof CYCLE_END_REASONS)[number];
 export const CYCLE_ITEM_STATUSES = [
     "pending",
     "running",
+    "integrating",
+    "integrated",
     "done",
     "waiting_input",
     "failed",
     "skipped",
     "stopped",
     "removed",
+    "withdrawn",
 ] as const;
 export type CycleItemStatus = (typeof CYCLE_ITEM_STATUSES)[number];
 
@@ -81,7 +85,13 @@ export type CycleItemState = {
     endedAt: string | null;
     /** Files the spec changes, copied from its frontmatter when the cycle was created. */
     contendsOn: string[];
+    /** Only on a cycle with its own branch, while the task waits to be merged into it. */
+    integration?: CycleIntegration | null;
 };
+
+/** Building a task or merging it into the cycle branch: both keep the item's slot. */
+export const occupiesCycleSlot = (status: CycleItemStatus): boolean =>
+    status === "running" || status === "integrating";
 
 export type CycleState<Item extends CycleItemState = CycleItemState> = {
     status: CycleStatus;
@@ -143,6 +153,20 @@ export function cycleItemResult(
     return card.state === "failed" ? "failed" : "done";
 }
 
+/** A task measured again keeps its place and what it already failed. */
+const queuedIntegration = (
+    previous: CycleIntegration | null | undefined,
+    at: string
+): CycleIntegration => ({
+    step: "queued",
+    queuedAt: previous?.queuedAt || at,
+    gateFailures: previous?.gateFailures ?? 0,
+    conflictRuns: previous?.conflictRuns ?? 0,
+    headSha: null,
+    cycleSha: null,
+    error: null,
+});
+
 function settle<Item extends CycleItemState>(
     items: Item[],
     event: CycleEvent,
@@ -150,15 +174,23 @@ function settle<Item extends CycleItemState>(
 ): { items: Item[]; settled: boolean } {
     let settled = false;
     const next = items.map((item) => {
-        if (item.slug !== event.slug || item.status !== "running") {
+        if (item.slug !== event.slug || !occupiesCycleSlot(item.status)) {
             return item;
         }
         settled = true;
+        if (event.result === "integrating") {
+            return {
+                ...item,
+                status: event.result,
+                integration: queuedIntegration(item.integration, at),
+            };
+        }
         return {
             ...item,
             status: event.result,
             code: event.code ?? item.code,
             endedAt: at,
+            ...(item.integration ? { integration: null } : {}),
         };
     });
     return { items: next, settled };
@@ -212,8 +244,8 @@ export function advanceCycle<Item extends CycleItemState>(
         };
     }
 
-    const running = settled.items.filter(
-        (item) => item.status === "running"
+    const running = settled.items.filter((item) =>
+        occupiesCycleSlot(item.status)
     ).length;
     const slots =
         cycle.status === "paused"
@@ -226,7 +258,7 @@ export function advanceCycle<Item extends CycleItemState>(
             : item
     );
     const open = items.some(
-        (item) => item.status === "pending" || item.status === "running"
+        (item) => item.status === "pending" || occupiesCycleSlot(item.status)
     );
     if (open) {
         return { cycle: { ...cycle, items }, start, ended: false };
@@ -251,7 +283,7 @@ export function pickCycleStarts<Item extends CycleItemState>(
     items: readonly Item[],
     slots: number
 ): string[] {
-    const busy = items.filter((item) => item.status === "running");
+    const busy = items.filter((item) => occupiesCycleSlot(item.status));
     const start: string[] = [];
     for (const item of items) {
         if (start.length >= slots) {
@@ -282,7 +314,9 @@ export function cycleContentions(
     if (cycle.options.concurrency === 1) {
         return [];
     }
-    const running = cycle.items.filter((item) => item.status === "running");
+    const running = cycle.items.filter((item) =>
+        occupiesCycleSlot(item.status)
+    );
     return cycle.items.flatMap((item) => {
         if (item.status !== "pending") {
             return [];
@@ -302,8 +336,13 @@ export function stopCycleItems<Item extends CycleItemState>(
     at: string
 ): Item[] {
     return skipPending(items, at).map((item) =>
-        item.status === "running"
-            ? { ...item, status: "stopped" as const, endedAt: at }
+        occupiesCycleSlot(item.status)
+            ? {
+                  ...item,
+                  status: "stopped" as const,
+                  endedAt: at,
+                  ...(item.integration ? { integration: null } : {}),
+              }
             : item
     );
 }
@@ -320,7 +359,7 @@ export const holdsCycleLock = (
     cycle: Pick<CycleState, "status" | "items">
 ): boolean =>
     isCycleDriving(cycle.status) ||
-    cycle.items.some((item) => item.status === "running");
+    cycle.items.some((item) => occupiesCycleSlot(item.status));
 
 const slugSchema = z.string().regex(SLUG);
 
@@ -402,7 +441,10 @@ export function editCycleQueue<Item extends CycleItemState>(
     if (item.status !== "pending") {
         return {
             ok: false,
-            reason: item.status === "running" ? "started" : "left",
+            reason:
+                occupiesCycleSlot(item.status) || item.status === "integrated"
+                    ? "started"
+                    : "left",
         };
     }
     if (edit.action === "remove") {
