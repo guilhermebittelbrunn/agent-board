@@ -116,3 +116,29 @@ describe("isSafeJob with a verification", () => {
         expect(isSafeJob(discoveryJobFixture({ verify }))).toBe(false);
     });
 });
+
+describe("isSafeJob on a run of the cycle", () => {
+    const cycleJob = jobFixture({
+        kind: "cycle",
+        slug: "",
+        stageKey: "cycle_work",
+        command: "/cycle-work",
+        cycleWork: {
+            op: "integrate",
+            slug: "first",
+            taskBranch: "feat/first",
+            cycleBranch: "cycle/x",
+        },
+    });
+
+    it("accepts an operation it runs and refuses the others", () => {
+        expect(isSafeJob(cycleJob)).toBe(true);
+        expect(
+            isSafeJob({
+                ...cycleJob,
+                cycleWork: { op: "finish", cycleBranch: "-x", base: "main" },
+            })
+        ).toBe(false);
+        expect(isSafeJob({ ...cycleJob, cycleWork: null })).toBe(false);
+    });
+});

@@ -1,4 +1,5 @@
 import type {
+    CycleWorkResult,
     RunKind,
     RunnerClaimRequest,
     RunnerClaimResult,
@@ -86,6 +87,8 @@ export type RunnerApi = {
         runId: string,
         input: RunnerFinishInput
     ): Promise<RunnerFinishResult>;
+    /** What a run of the cycle itself did without a session; sent before `finish`. */
+    reportCycleWork(runId: string, result: CycleWorkResult): Promise<unknown>;
     tool(runToken: string, name: string, input: unknown): Promise<unknown>;
 };
 
@@ -121,7 +124,7 @@ export function claimRequest(
     const sent = version?.trim().slice(0, MAX_VERSION_LENGTH).trim() ?? "";
     return {
         ...(sent === "" ? {} : { version: sent }),
-        kinds: RUN_KINDS.filter((kind) => kind !== "cycle") as RunKind[],
+        kinds: [...RUN_KINDS] as RunKind[],
         ...(health === null ? {} : { health }),
         slots,
         verifies: true,
@@ -185,6 +188,13 @@ export function createRunnerApi(
                 `${base}/runner/runs/${encodeURIComponent(runId)}/finish`,
                 token,
                 input
+            ),
+        reportCycleWork: (runId, result) =>
+            call(
+                fetchImpl,
+                `${base}/runner/runs/${encodeURIComponent(runId)}/cycle`,
+                token,
+                result
             ),
         tool: (runToken, name, input) =>
             call(

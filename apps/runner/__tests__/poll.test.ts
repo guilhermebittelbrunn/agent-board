@@ -25,6 +25,7 @@ const apiWith = (claim: RunnerApi["claim"]): RunnerApi => ({
     reportVerification: vi.fn(),
     heartbeat: vi.fn(),
     finish: vi.fn(),
+    reportCycleWork: vi.fn(),
     tool: vi.fn(),
 });
 
@@ -138,6 +139,7 @@ describe("pollForWork with a health monitor", () => {
             reportVerification: vi.fn(),
             heartbeat: vi.fn(),
             finish,
+            reportCycleWork: vi.fn(),
             tool,
         };
 

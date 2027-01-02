@@ -4,6 +4,7 @@ import { chmod, mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { createInterface } from "node:readline";
 import type {
+    CycleWorkResult,
     RunnerExit,
     RunnerJob,
     RunnerResumeFailure,
@@ -20,6 +21,11 @@ import {
 } from "./agent-config.ts";
 import { ApiError, type RunnerApi } from "./api.ts";
 import { ensurePrivateDir, runnerPaths } from "./config.ts";
+import {
+    cycleWorkError,
+    type MechanicalCycleWork,
+    runCycleWork,
+} from "./cycle-work.ts";
 import {
     fetchOrigin,
     removeWorktreePlan,
@@ -96,6 +102,7 @@ import { createSessionLog, type SessionLog } from "./session-log.ts";
 import { provideStageCommand } from "./stage-command.ts";
 import { GATE_CONFIG_FILE, openStageGate } from "./stage-gate-server.ts";
 import {
+    DEFAULT_HEARTBEAT_MS,
     type HeartbeatAnswer,
     type SupervisorResult,
     superviseAgent,
@@ -1187,6 +1194,82 @@ function finishReport(
     };
 }
 
+/** Keeps the run alive while git and the check run, and stops them when the board ends it. */
+function beatWhileWorking(
+    job: RunnerJob,
+    ctx: JobContext,
+    ended: AbortController
+): () => void {
+    const timer = setInterval(() => {
+        ctx.api
+            .heartbeat(job.runId, { turns: 0 })
+            .then((answer) => {
+                if (!answer.active) {
+                    ended.abort();
+                }
+            })
+            .catch(tellBoard(ctx));
+    }, ctx.heartbeatIntervalMs ?? DEFAULT_HEARTBEAT_MS);
+    return () => clearInterval(timer);
+}
+
+/** A run of the cycle itself with no session: git, the check and the report. */
+async function runMechanicalJob(
+    job: RunnerJob,
+    work: MechanicalCycleWork,
+    ctx: JobContext
+): Promise<JobResult> {
+    const paths = runnerPaths(ctx.home);
+    const worktreeDir = path.join(paths.worktrees, job.runId);
+    const runDir = path.join(paths.runs, job.runId);
+    const startedAt = Date.now();
+    const ended = new AbortController();
+    const stopBeating = beatWhileWorking(job, ctx, ended);
+    let repoDir: string | null = null;
+    let result: CycleWorkResult;
+    try {
+        if (ctx.blockedReason !== undefined) {
+            throw new StepFailed(ctx.blockedReason);
+        }
+        assertNotInterrupted(ctx);
+        await sweepBeforeRun(job, ctx, paths, job.runId);
+        await ensurePrivateDir(paths.worktrees);
+        await ensurePrivateDir(runDir);
+        await writeRunnerPid(runDir);
+        repoDir = await prepareWorktree(job, ctx, worktreeDir);
+        result = await runCycleWork({
+            work,
+            worktreeDir,
+            install: job.install,
+            verify: job.verify ?? null,
+            env: verifyEnv(process.env),
+            deadlineAt: new Date(job.deadlineAt),
+            signal: AbortSignal.any([ctx.signal, ended.signal]),
+            log: ctx.log,
+            killGraceMs: ctx.killGraceMs,
+            onSpawn: (pid) => {
+                writeVerifyPid(runDir, pid).catch(() => null);
+            },
+        });
+    } catch (error) {
+        result = cycleWorkError(redactHome((error as Error).message));
+    } finally {
+        stopBeating();
+    }
+    const durationMs = Date.now() - startedAt;
+    const exit: RunnerExit = result.status === "error" ? "error" : "exited";
+    await ctx.api.reportCycleWork(job.runId, result).catch(tellBoard(ctx));
+    await ctx.api
+        .finish(job.runId, { turns: 0, durationMs, exit })
+        .catch(tellBoard(ctx));
+    await rm(runDir, { recursive: true, force: true });
+    if (repoDir !== null && !ctx.keepWorktrees) {
+        await removeWorktree(repoDir, worktreeDir);
+    }
+    ctx.log(`ciclo, ${work.op}: ${result.status}`);
+    return { exit, turns: 0, durationMs, revoked: ended.signal.aborted };
+}
+
 /**
  * Runs one claimed stage from start to end. Whatever happens, the board hears back: the
  * runner closes the stage as failed when the agent could not, reports the time, and
@@ -1197,6 +1280,10 @@ export async function runJob(
     parent: JobContext
 ): Promise<JobResult> {
     const ctx: JobContext = { ...parent, log: runLog(parent.log, job) };
+    const work = job.cycleWork;
+    if (work && work.op !== "session" && isSafeJob(job)) {
+        return runMechanicalJob(job, work as MechanicalCycleWork, ctx);
+    }
     const paths = runnerPaths(ctx.home);
     const worktreeId = job.resume?.worktreeId ?? job.runId;
     const dirs: RunDirs = {

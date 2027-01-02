@@ -16,6 +16,8 @@ export const RUN_KINDS: readonly string[] = [
     "setup",
     "cycle",
 ];
+/** Copy of `CYCLE_WORK_STAGE_KEY` in `@repo/kanban-contract`. */
+export const CYCLE_WORK_STAGE_KEY = "cycle_work";
 /** Copies of the `verify` limits in `@repo/kanban-contract`. */
 export const MAX_VERIFY_COMMAND_LENGTH = 500;
 export const MAX_VERIFY_TIMEOUT_MINUTES = 60;
@@ -81,7 +83,7 @@ function isSafeVerify(job: RunnerJob): boolean {
     }
     const { command, timeoutMinutes } = value as Record<string, unknown>;
     return (
-        job.kind === "card" &&
+        (job.kind === "card" || job.kind === "cycle") &&
         typeof command === "string" &&
         command.length > 0 &&
         command.length <= MAX_VERIFY_COMMAND_LENGTH &&
@@ -90,6 +92,21 @@ function isSafeVerify(job: RunnerJob): boolean {
         timeoutMinutes >= 1 &&
         timeoutMinutes <= MAX_VERIFY_TIMEOUT_MINUTES
     );
+}
+
+/** The operations this runner runs; another one is refused, so the board asks for an update. */
+function isSafeCycleWork(job: RunnerJob): boolean {
+    const work = job.cycleWork;
+    if (job.kind !== "cycle") {
+        return work === undefined || work === null;
+    }
+    if (work?.op === "integrate") {
+        return isGitRef(work.taskBranch) && isGitRef(work.cycleBranch);
+    }
+    if (work?.op === "finish" || work?.op === "session") {
+        return isGitRef(work.cycleBranch) && isGitRef(work.base);
+    }
+    return false;
 }
 
 /** Owner and name become folders under the runner's home, so `.` and `..` are refused. */
@@ -108,7 +125,10 @@ export function isSafeJob(job: RunnerJob): boolean {
         (job.kind === "setup" ? job.boardId === "" : ID.test(job.boardId)) &&
         ID.test(job.cardId) &&
         (job.kind === "card" ? SLUG.test(job.slug) : job.slug === "") &&
-        STAGE_KEY.test(job.stageKey) &&
+        (job.kind === "cycle"
+            ? job.stageKey === CYCLE_WORK_STAGE_KEY
+            : STAGE_KEY.test(job.stageKey)) &&
+        isSafeCycleWork(job) &&
         COMMAND.test(job.command) &&
         MODELS.includes(job.model) &&
         EFFORTS.includes(job.effort) &&
