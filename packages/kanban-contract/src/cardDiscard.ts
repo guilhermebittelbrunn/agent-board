@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { BoardConfig } from "./boardConfig";
 import type { CardLane } from "./boardLanes";
+import { type CardCycleWork, isIntegratedInCycle } from "./cycleBranch";
 import { DISCARD_REASON_MAX } from "./discovery";
 import type { CardPullRequest } from "./pullRequest";
 import { isSplitDecided } from "./specAuthoring";
@@ -48,6 +49,7 @@ export function discardReasonFromSummary(summary: string): string {
 
 type DiscardableCard = {
     lane: CardLane;
+    cycleWork?: Pick<CardCycleWork, "state"> | null;
     activeRunId: string | null;
     pullRequest: Pick<CardPullRequest, "state"> | null;
     discard: Pick<CardDiscard, "pending"> | null;
@@ -68,6 +70,7 @@ export type CardDiscardRefusal =
     | "CARD_NOT_DISCARDABLE"
     | "CARD_ALREADY_DISCARDED"
     | "CARD_RUN_ACTIVE"
+    | "CARD_INTEGRATED_IN_CYCLE"
     | "CARD_HAS_OPEN_PULL_REQUEST";
 
 export function cardDiscardRefusal(
@@ -81,6 +84,9 @@ export function cardDiscardRefusal(
     }
     if (card.activeRunId !== null) {
         return "CARD_RUN_ACTIVE";
+    }
+    if (isIntegratedInCycle(card)) {
+        return "CARD_INTEGRATED_IN_CYCLE";
     }
     if (card.pullRequest?.state === "open") {
         return "CARD_HAS_OPEN_PULL_REQUEST";

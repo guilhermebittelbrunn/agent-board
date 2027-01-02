@@ -147,6 +147,16 @@ const ON_THE_CYCLE_BRANCH: ReadonlySet<CycleWorkState> = new Set([
     "withdrawn",
 ]);
 
+/** Already merged into the cycle branch: only taking it out of the cycle can move it. */
+export const isIntegratedInCycle = (card: {
+    cycleWork?: Pick<CardCycleWork, "state"> | null;
+}): boolean => card.cycleWork?.state === "integrated";
+
+/** The backlog sync only sees the spec archived once the cycle branch reaches the configured one. */
+export const isOnACycleBranch = (card: {
+    cycleWork?: Pick<CardCycleWork, "state"> | null;
+}): boolean => card.cycleWork?.state === "working" || isIntegratedInCycle(card);
+
 /** The base the card's branch is born from and compared with; `null` means the configured one. */
 export const workBaseOf = (card: {
     cycleWork?: Pick<CardCycleWork, "branch" | "state"> | null;
