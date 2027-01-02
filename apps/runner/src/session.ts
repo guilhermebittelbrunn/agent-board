@@ -1,5 +1,6 @@
 import path from "node:path";
 import type { RunnerJob, RunResumeReason } from "@repo/kanban-contract";
+import { workBaseOf } from "./job.ts";
 import type { HookConfig } from "./protected-branch-hook.ts";
 import { readDenyRules } from "./sandbox.ts";
 import {
@@ -87,7 +88,7 @@ export function boardModeTools(
             ? ["mcp__kanban", ...WEB_TOOLS]
             : ["mcp__kanban"];
     }
-    const base = job.repository.baseBranch;
+    const base = workBaseOf(job);
     if (job.kind === "audit" || job.kind === "setup") {
         return [
             "mcp__kanban",
@@ -359,10 +360,14 @@ export function mcpConfig(apiUrl: string, runToken: string): object {
 export function protectedBranchesOf(
     job: Pick<RunnerJob, "protectedBranches" | "repository">
 ): string[] {
-    return Array.isArray(job.protectedBranches) &&
-        job.protectedBranches.length > 0
-        ? job.protectedBranches
-        : [job.repository.baseBranch];
+    const listed =
+        Array.isArray(job.protectedBranches) && job.protectedBranches.length > 0
+            ? job.protectedBranches
+            : [job.repository.baseBranch];
+    const { workBase } = job.repository;
+    return workBase && !listed.includes(workBase)
+        ? [...listed, workBase]
+        : listed;
 }
 
 /** What the protected branch hook reads at every call: the list, the card and how to reach it. */

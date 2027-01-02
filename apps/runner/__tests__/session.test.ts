@@ -936,6 +936,15 @@ describe("protected branch hook", () => {
         ).toEqual(["main"]);
     });
 
+    it("protects the work base too", () => {
+        expect(
+            protectedBranchesOf({
+                ...job,
+                repository: { ...job.repository, workBase: "cycle/x" },
+            })
+        ).toContain("cycle/x");
+    });
+
     it("tells the hook the card, its branch and the run token", () => {
         expect(
             protectedBranchHookConfig(job, "http://localhost:3002", null, null)

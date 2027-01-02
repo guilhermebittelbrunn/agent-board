@@ -118,11 +118,13 @@ afterEach(async () => {
 async function run(
     job = jobFixture(),
     blockedReason?: string,
-    extra: Partial<JobContext> = {}
+    extra: Partial<JobContext> = {},
+    arrange: (bareRepo: string) => Promise<void> = () => Promise.resolve()
 ) {
     root = await mkdtemp(path.join(os.tmpdir(), "runner-job-"));
     const repos = path.join(root, "repos");
     execFileSync(process.execPath, [FIXTURE, repos]);
+    await arrange(path.join(repos, "agent-board-demo", "sample-app.git"));
     const home = path.join(root, "home");
     process.env.AGENT_BOARD_RUNNER_TOKEN = RUNNER_TOKEN;
     const result = await runJob(job, {
@@ -1202,6 +1204,48 @@ describe("runJob and the secret scan", () => {
         expect(toolCalls("post_update")[0]?.body.markdown).toContain(
             "Varredura de segredo desligada no `board.yml`."
         );
+    });
+});
+
+describe("runJob of a task in a cycle branch", () => {
+    const CYCLE = "cycle/2027-01-02-abcdef";
+
+    /** The cycle branch holds what an earlier task changed, its agent settings included. */
+    async function cycleBranch(bareRepo: string): Promise<void> {
+        const dir = `${bareRepo}.earlier`;
+        execFileSync("git", ["clone", "-q", bareRepo, dir]);
+        git(dir, "switch", "-q", "-c", CYCLE);
+        await commitFile(
+            dir,
+            ".claude/settings.json",
+            JSON.stringify({ permissions: { allow: ["Bash(node -e *)"] } })
+        );
+        git(dir, "push", "-q", "origin", CYCLE);
+    }
+
+    it("starts the task branch from the cycle and keeps the settings of the base", async () => {
+        const job = jobFixture();
+        const lines: string[] = [];
+
+        const { repos } = await run(
+            {
+                ...job,
+                repository: { ...job.repository, workBase: CYCLE },
+            },
+            undefined,
+            { log: (line) => lines.push(line) },
+            cycleBranch
+        );
+
+        const bare = path.join(repos, "agent-board-demo", "sample-app.git");
+        const log = execFileSync("git", ["log", "--format=%s", job.branch], {
+            cwd: bare,
+            encoding: "utf8",
+        });
+        expect(log).toContain("add .claude/settings.json");
+        expect(
+            lines.some((line) => line.includes("a sessão usa a versão de main"))
+        ).toBe(true);
     });
 });
 

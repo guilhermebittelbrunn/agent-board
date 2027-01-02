@@ -33,6 +33,10 @@ function isGitRef(value: string): boolean {
     );
 }
 
+/** Where the task branch is born and what its work is compared against; the configuration stays on `baseBranch`. */
+export const workBaseOf = (job: Pick<RunnerJob, "repository">): string =>
+    job.repository.workBase ?? job.repository.baseBranch;
+
 /** An API from before the list does not send it; when it comes, every entry has to be a branch name. */
 function hasSafeProtectedBranches(job: RunnerJob): boolean {
     const branches: unknown = job.protectedBranches;
@@ -112,6 +116,8 @@ export function isSafeJob(job: RunnerJob): boolean {
         job.maxTurns > 0 &&
         isGitRef(job.branch) &&
         isGitRef(job.repository.baseBranch) &&
+        (job.repository.workBase === undefined ||
+            isGitRef(job.repository.workBase)) &&
         hasSafeProtectedBranches(job) &&
         isSafeSandbox(job.sandbox) &&
         isSafeSecretScan(job.secretScan) &&

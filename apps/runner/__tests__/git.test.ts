@@ -132,3 +132,16 @@ describe("fetchOrigin", () => {
         expect(calls).toHaveLength(1);
     });
 });
+
+describe("worktreePlan on a work base", () => {
+    it("starts a new branch from the cycle branch", () => {
+        const [, add] = worktreePlan({
+            repoDir: "/repo",
+            worktreeDir: "/worktree",
+            branch: "feat/second",
+            baseBranch: "cycle/x",
+            remoteHasBranch: false,
+        });
+        expect(add?.args.at(-1)).toBe("origin/cycle/x");
+    });
+});

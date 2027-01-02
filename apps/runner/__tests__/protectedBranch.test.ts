@@ -448,3 +448,16 @@ describe("refusal texts", () => {
         );
     });
 });
+
+describe("findProtectedWrite on a cycle branch", () => {
+    const protectedBranches = [...PROTECTED, "cycle/x"];
+
+    it("refuses a commit on it and a push to it", () => {
+        expect(
+            check("git commit -m x", "cycle/x", protectedBranches)
+        ).not.toBeNull();
+        expect(
+            check("git push origin cycle/x", "feat/x", protectedBranches)
+        ).not.toBeNull();
+    });
+});

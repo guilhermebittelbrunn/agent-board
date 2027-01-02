@@ -28,7 +28,7 @@ import {
     runGitSteps,
     worktreePlan,
 } from "./git.ts";
-import { isSafeJob } from "./job.ts";
+import { isSafeJob, workBaseOf } from "./job.ts";
 import {
     type Leftover,
     markKeptWorktree,
@@ -312,7 +312,7 @@ async function addWorktree(
             repoDir,
             worktreeDir,
             branch: job.branch,
-            baseBranch: job.repository.baseBranch,
+            baseBranch: workBaseOf(job),
             remoteHasBranch,
             detached,
         })
@@ -577,7 +577,7 @@ function unpushedWorkScope(
               worktreeDir: dirs.worktreeDir,
               gitCommonDir: path.join(repoDir, ".git"),
               branch: job.branch,
-              baseBranch: job.repository.baseBranch,
+              baseBranch: workBaseOf(job),
               inCycle: Boolean(job.cycleId),
               stateFile: path.join(dirs.runDir, "unpushed-work.json"),
           }
