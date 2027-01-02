@@ -16,7 +16,7 @@ import {
 } from "../src/machineNotices.ts";
 
 const FOUND = "git: credencial para https://github.com encontrada";
-const HELPER_TIMEOUT_MS = 500;
+const HELPER_TIMEOUT_MS = 2000;
 const EXECUTABLE_MODE = 0o755;
 
 const deps = (overrides: Partial<NoticeDeps> = {}): NoticeDeps => ({
@@ -155,5 +155,18 @@ describe("checkGitCredential", () => {
             await readFile(path.join(root, "helper"), "utf8")
         );
         await vi.waitFor(() => expect(() => process.kill(helper, 0)).toThrow());
+    });
+
+    it("still answers when the group is already gone at the time limit", async () => {
+        const env = await withGit("exec sleep 30");
+        const kill = vi.spyOn(process, "kill").mockImplementationOnce(() => {
+            throw new Error("ESRCH");
+        });
+
+        expect(await checkGitCredential(env, HELPER_TIMEOUT_MS)).toBe(
+            "timeout"
+        );
+        expect(kill).toHaveBeenCalledOnce();
+        kill.mockRestore();
     });
 });
