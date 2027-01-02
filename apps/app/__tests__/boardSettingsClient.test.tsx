@@ -116,7 +116,7 @@ describe("BoardSettingsClient kit notice", () => {
     const kitCopy = settingsCopy.kit;
 
     it("warns when the repository has no kit version, with the update command", () => {
-        render(<BoardSettingsClient />);
+        render(<BoardSettingsClient initialSystem="macos" />);
 
         const source = within(sectionTitled(settingsCopy.sourceTitle));
         expect(source.getByText(kitCopy.title)).toBeTruthy();
@@ -129,14 +129,14 @@ describe("BoardSettingsClient kit notice", () => {
 
     it("shows nothing when the repository runs the current kit", () => {
         kit.version = KIT_VERSION;
-        render(<BoardSettingsClient />);
+        render(<BoardSettingsClient initialSystem="macos" />);
 
         expect(screen.queryByText(kitCopy.title)).toBeNull();
     });
 
     it("shows the warning to someone who cannot reload", () => {
         access.effectiveRole = "viewer";
-        render(<BoardSettingsClient />);
+        render(<BoardSettingsClient initialSystem="macos" />);
 
         expect(screen.getByText(kitCopy.title)).toBeTruthy();
         expect(
@@ -147,7 +147,7 @@ describe("BoardSettingsClient kit notice", () => {
 
 describe("BoardSettingsClient", () => {
     it("opens on the first category with a help note that says where the setting lives", () => {
-        render(<BoardSettingsClient />);
+        render(<BoardSettingsClient initialSystem="macos" />);
 
         const note = within(sectionTitled(settingsCopy.sourceTitle)).getByRole(
             "note"
@@ -163,7 +163,7 @@ describe("BoardSettingsClient", () => {
 
     it("shows the stage table, the sandbox and stage limits together in the stages category", () => {
         nav.query = "section=stages";
-        render(<BoardSettingsClient />);
+        render(<BoardSettingsClient initialSystem="macos" />);
 
         const titles = screen
             .getAllByRole("heading", { level: 2 })
@@ -177,7 +177,7 @@ describe("BoardSettingsClient", () => {
 
     it("shows only the flow section for ?section=flow", () => {
         nav.query = "section=flow";
-        render(<BoardSettingsClient />);
+        render(<BoardSettingsClient initialSystem="macos" />);
 
         const titles = screen
             .getAllByRole("heading", { level: 2 })
@@ -188,7 +188,9 @@ describe("BoardSettingsClient", () => {
     it("shows the cycle schedule for ?section=cycle, open to a maintainer and read-only to an operator", () => {
         access.effectiveRole = "maintainer";
         nav.query = "section=cycle";
-        const { unmount } = render(<BoardSettingsClient />);
+        const { unmount } = render(
+            <BoardSettingsClient initialSystem="macos" />
+        );
 
         const schedule = sectionTitled(settingsCopy.cycle.title);
         expect(
@@ -199,7 +201,7 @@ describe("BoardSettingsClient", () => {
         unmount();
 
         access.effectiveRole = "operator";
-        render(<BoardSettingsClient />);
+        render(<BoardSettingsClient initialSystem="macos" />);
         expect(
             within(sectionTitled(settingsCopy.cycle.title)).queryByRole(
                 "button",
@@ -213,7 +215,7 @@ describe("BoardSettingsClient", () => {
     it("leaves the flow fields read-only for someone who is not the owner", () => {
         access.effectiveRole = "operator";
         nav.query = "section=flow";
-        render(<BoardSettingsClient />);
+        render(<BoardSettingsClient initialSystem="macos" />);
 
         const flow = sectionTitled(settingsCopy.flow.title);
         expect(
@@ -231,7 +233,7 @@ describe("BoardSettingsClient", () => {
     });
 
     it("lists Members and Activity in the menu for a maintainer or above", () => {
-        render(<BoardSettingsClient />);
+        render(<BoardSettingsClient initialSystem="macos" />);
 
         const menu = screen.getByRole("navigation", {
             name: settingsCopy.menu.label,
@@ -250,7 +252,7 @@ describe("BoardSettingsClient", () => {
 
     it("keeps Activity out of the menu for who cannot read it", () => {
         access.effectiveRole = "operator";
-        render(<BoardSettingsClient />);
+        render(<BoardSettingsClient initialSystem="macos" />);
 
         const menu = screen.getByRole("navigation", {
             name: settingsCopy.menu.label,
@@ -272,7 +274,7 @@ describe("BoardSettingsClient", () => {
         (role) => {
             access.effectiveRole = role;
             nav.query = "section=chat";
-            render(<BoardSettingsClient />);
+            render(<BoardSettingsClient initialSystem="macos" />);
 
             const menu = screen.getByRole("navigation", {
                 name: settingsCopy.menu.label,
@@ -291,7 +293,7 @@ describe("BoardSettingsClient", () => {
     );
 
     it("lists Discord in the menu for the owner", () => {
-        render(<BoardSettingsClient />);
+        render(<BoardSettingsClient initialSystem="macos" />);
 
         const menu = screen.getByRole("navigation", {
             name: settingsCopy.menu.label,
@@ -304,7 +306,7 @@ describe("BoardSettingsClient", () => {
     it("disables the column color selects for who cannot configure the board", () => {
         access.effectiveRole = "operator";
         nav.query = "section=stages";
-        render(<BoardSettingsClient />);
+        render(<BoardSettingsClient initialSystem="macos" />);
 
         const colors = screen.getByRole("group", {
             name: settingsCopy.stageSettings.colors.title,

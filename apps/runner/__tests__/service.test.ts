@@ -91,6 +91,8 @@ function fakeDeps(
         user: "x",
         homedir: "/Users/x",
         xdgConfigHome: undefined,
+        wsl: false,
+        systemdBooted: true,
     };
     return { deps, files, calls, dirs };
 }
@@ -462,6 +464,7 @@ describe("installService on Linux", () => {
         expect(report.ok).toBe(true);
         expect(files.get(UNIT)).toBe(systemdUserUnit(linux));
         expect(calls).toEqual([
+            "systemctl --user show -p Version --value",
             "systemctl --user daemon-reload",
             `systemctl --user enable ${unit}`,
             `systemctl --user restart ${unit}`,
@@ -498,6 +501,57 @@ describe("installService on Linux", () => {
             `systemctl --user enable ${unit} falhou (código 1): Failed to connect to bus`
         );
         expect(calls.some((call) => call.includes("restart"))).toBe(false);
+    });
+
+    it.each([
+        {
+            name: "no systemd running",
+            wsl: false,
+            systemdBooted: false,
+            message:
+                "o systemd não está rodando nesta máquina, então o serviço não foi instalado. Deixe agent-board-runner start aberto num terminal.",
+        },
+        {
+            name: "WSL with systemd off",
+            wsl: true,
+            systemdBooted: false,
+            message:
+                "o systemd está desligado neste WSL, então o serviço não foi instalado. Ponha systemd=true na seção [boot] de /etc/wsl.conf, rode wsl --shutdown no PowerShell e abra o Ubuntu de novo.",
+        },
+        {
+            name: "no user bus",
+            wsl: false,
+            systemdBooted: true,
+            message:
+                "o systemd do seu usuário não respondeu (Failed to connect to bus: No medium found), então o serviço não foi instalado. Isso acontece em sessão aberta com su ou sudo: entre direto com o seu usuário e rode de novo.",
+        },
+        {
+            name: "WSL with systemd on and no user bus",
+            wsl: true,
+            systemdBooted: true,
+            message:
+                "o systemd do seu usuário não respondeu (Failed to connect to bus: No medium found), então o serviço não foi instalado. Isso acontece em sessão aberta com su ou sudo: entre direto com o seu usuário e rode de novo.",
+        },
+    ])("writes nothing with $name", async ({ wsl, systemdBooted, message }) => {
+        const { deps, files, dirs } = fakeDeps({
+            answer: (file) =>
+                file === "systemctl"
+                    ? {
+                          code: 1,
+                          stderr: "Failed to connect to bus: No medium found\n",
+                      }
+                    : undefined,
+        });
+
+        const report = await installService(linux, {
+            ...deps,
+            wsl,
+            systemdBooted,
+        });
+
+        expect(report).toEqual({ ok: false, lines: [message] });
+        expect(files.size).toBe(0);
+        expect(dirs).toEqual([]);
     });
 
     it("compares the terminal's pid with the unit's MainPID", async () => {

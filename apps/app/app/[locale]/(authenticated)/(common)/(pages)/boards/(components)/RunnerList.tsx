@@ -18,6 +18,7 @@ import {
     WifiOffIcon,
 } from "lucide-react";
 import { EmptyState } from "@/shared/components/ui/EmptyState";
+import { TextWithCode } from "@/shared/components/ui/TextWithCode";
 import { useFormatDisplayDateTime } from "@/shared/lib/formatDisplayDateTime";
 import { type BoardsDictionary, fillMessage } from "./boardConfigIssueMessage";
 import { stageColumnName } from "./stageColumnName";
@@ -192,7 +193,9 @@ function HealthDetails({
     return (
         <>
             {runner.online && runner.health === null ? (
-                <p className="text-muted-foreground text-xs">{copy.unknown}</p>
+                <p className="text-muted-foreground text-xs">
+                    <TextWithCode>{copy.unknown}</TextWithCode>
+                </p>
             ) : null}
             {issues.length > 0 ? (
                 <ul className="flex flex-col gap-0.5 text-xs">
@@ -205,7 +208,14 @@ function HealthDetails({
                             }
                             key={issue}
                         >
-                            {issueMessage(issue, runner, copy, formatDateTime)}
+                            <TextWithCode>
+                                {issueMessage(
+                                    issue,
+                                    runner,
+                                    copy,
+                                    formatDateTime
+                                )}
+                            </TextWithCode>
                         </li>
                     ))}
                 </ul>

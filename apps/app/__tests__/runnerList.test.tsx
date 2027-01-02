@@ -41,6 +41,11 @@ const runner = (id: string): RunnerDTO => ({
 
 afterEach(cleanup);
 
+/** A health line with commands is split by its `<code>` spans, so it is matched as a whole. */
+const lineOf = (text: string) => (_: string, element: Element | null) =>
+    ["LI", "P"].includes(element?.tagName ?? "") &&
+    element?.textContent === text.replaceAll("`", "");
+
 describe("RunnerList", () => {
     it("tells apart two runners of the same machine by their short id", () => {
         render(
@@ -168,7 +173,7 @@ describe("RunnerList", () => {
 
             expect(screen.getByText(copy.ready)).toBeTruthy();
             expect(screen.queryByText(copy.blocked)).toBeNull();
-            expect(screen.queryByText(copy.unknown)).toBeNull();
+            expect(screen.queryByText(lineOf(copy.unknown))).toBeNull();
         });
 
         it("shows Not ready and the invalid login line", () => {
@@ -179,7 +184,9 @@ describe("RunnerList", () => {
             });
 
             expect(screen.getByText(copy.blocked)).toBeTruthy();
-            expect(screen.getByText(copy.issues.login_invalid)).toBeTruthy();
+            expect(
+                screen.getByText(lineOf(copy.issues.login_invalid))
+            ).toBeTruthy();
         });
 
         it("warns about an interactive login with its date and still shows Ready", () => {
@@ -196,9 +203,11 @@ describe("RunnerList", () => {
             expect(screen.getByText(copy.ready)).toBeTruthy();
             expect(
                 screen.getByText(
-                    copy.issues.login_interactive.replace(
-                        "{date}",
-                        "2099-12-11T07:15:31.364Z"
+                    lineOf(
+                        copy.issues.login_interactive.replace(
+                            "{date}",
+                            "2099-12-11T07:15:31.364Z"
+                        )
                     )
                 )
             ).toBeTruthy();
@@ -216,14 +225,16 @@ describe("RunnerList", () => {
             });
 
             expect(screen.getByText(copy.ready)).toBeTruthy();
-            expect(screen.getByText(copy.loginInteractiveUndated)).toBeTruthy();
+            expect(
+                screen.getByText(lineOf(copy.loginInteractiveUndated))
+            ).toBeTruthy();
             expect(copy.loginInteractiveUndated.includes("{date}")).toBe(false);
         });
 
         it("says an older runner does not report and shows no health badge", () => {
             show({ health: null });
 
-            expect(screen.getByText(copy.unknown)).toBeTruthy();
+            expect(screen.getByText(lineOf(copy.unknown))).toBeTruthy();
             expect(screen.queryByText(copy.ready)).toBeNull();
             expect(screen.queryByText(copy.blocked)).toBeNull();
         });
@@ -237,8 +248,10 @@ describe("RunnerList", () => {
             });
 
             expect(screen.queryByText(copy.blocked)).toBeNull();
-            expect(screen.queryByText(copy.issues.login_invalid)).toBeNull();
-            expect(screen.queryByText(copy.unknown)).toBeNull();
+            expect(
+                screen.queryByText(lineOf(copy.issues.login_invalid))
+            ).toBeNull();
+            expect(screen.queryByText(lineOf(copy.unknown))).toBeNull();
         });
 
         it("has copy for every issue the contract can list", () => {

@@ -2635,40 +2635,74 @@ export const commonBoardsPageTranslations = {
                     ready: "Pronto",
                     blocked: "Não pronto",
                     unknown:
-                        "Esta versão do runner não informa se está pronta. Atualize com pnpm --filter runner install-bin.",
+                        "Esta versão do runner não informa se está pronta. Atualize com `pnpm --filter runner install-bin`.",
                     loginInteractiveUndated:
-                        "Login interativo do Claude, que termina em poucos dias. Para o runner como serviço, gere um token de longa duração com claude setup-token.",
+                        "Login interativo do Claude, que termina em poucos dias. Para o runner como serviço, gere um token de longa duração com `claude setup-token`.",
                     issues: {
                         claude_missing:
                             "Claude Code não encontrado no PATH do runner.",
                         login_invalid:
-                            "Sem login válido do Claude Code. O board não manda etapas para este runner até você entrar de novo com claude auth login ou configurar um token com claude setup-token.",
+                            "Sem login válido do Claude Code. O board não manda etapas para este runner até você entrar de novo com `claude auth login` ou configurar um token com `claude setup-token`.",
                         login_interactive:
-                            "Login interativo do Claude, válido no máximo até {date}. Para o runner como serviço, gere um token de longa duração com claude setup-token.",
+                            "Login interativo do Claude, válido no máximo até {date}. Para o runner como serviço, gere um token de longa duração com `claude setup-token`.",
                         git_missing: "git não encontrado no PATH do runner.",
                         gh_missing:
                             "GitHub CLI (gh) não encontrado no PATH do runner.",
                         gh_unauthenticated:
-                            "GitHub CLI (gh) sem login. Rode gh auth login.",
+                            "GitHub CLI (gh) sem login. Rode `gh auth login`.",
                     },
                 },
             },
             register: {
                 title: "Ligar um runner nesta máquina",
                 titleAnother: "Registrar outro runner",
-                intro: "O runner é seu, não do board: ele roda as etapas que você disparar em qualquer um dos seus boards, uma de cada vez, ou até 4 ao mesmo tempo com --slots. Os comandos abaixo rodam no terminal da máquina que vai executar as etapas.",
+                intro: "O runner é seu, não do board: ele roda as etapas que você disparar em qualquer um dos seus boards, uma de cada vez, ou até 4 ao mesmo tempo com `--slots`. Os comandos abaixo rodam no terminal da máquina que vai executar as etapas.",
                 firstTime:
                     "Primeira vez nesta máquina? Pré-requisitos e instalação",
+                systems: {
+                    label: "Sistema da máquina",
+                    tabs: {
+                        macos: "macOS",
+                        linux: "Linux",
+                        windows: "Windows",
+                    },
+                },
+                terminals: {
+                    powershell: "PowerShell",
+                    wsl: "Ubuntu (WSL)",
+                },
+                officialPage: "Página oficial",
+                opensInNewTab: "(abre em nova aba)",
+                wsl: {
+                    title: "Instalar o WSL2",
+                    why: "No Windows, o runner só roda dentro do WSL2. Este é o único passo no PowerShell; os seguintes rodam no Ubuntu.",
+                    items: {
+                        install:
+                            "Abra o PowerShell como administrador, instale e reinicie o computador.",
+                        check: "Confira que a coluna `VERSION` mostra 2.",
+                        open: "Abra o Ubuntu na sua pasta pessoal.",
+                    },
+                },
                 prerequisites: {
                     title: "Antes de começar",
                     why: "O runner roda o Claude Code com o seu login e faz push na branch do card com o seu git. O board não guarda nenhuma dessas credenciais.",
-                    node: "Node 22.12 ou mais novo e pnpm.",
-                    claude: "Claude Code instalado e com login feito: abra o claude no terminal uma vez.",
-                    git: "git com permissão de push no repositório de cada board que for usar.",
+                    items: {
+                        toolsMacos:
+                            "git e GitHub CLI, pelo Homebrew. Sem o Homebrew, instale-o antes.",
+                        toolsLinux:
+                            "git, curl e GitHub CLI. Os comandos desta aba são para Ubuntu e Debian; em outra distribuição, instale os mesmos programas pelo gerenciador dela. No Ubuntu 22.04, o GitHub CLI do apt é antigo demais: instale-o pela página oficial.",
+                        toolsWindows:
+                            "git, curl e GitHub CLI, dentro do Ubuntu. No Ubuntu 22.04, o GitHub CLI do apt é antigo demais: instale-o pela página oficial.",
+                        node: "Node 22.12 ou mais novo e pnpm, pelo nvm. Rode a segunda linha num terminal novo.",
+                        claude: "Claude Code instalado e com login feito. A segunda linha põe no `PATH` a pasta `~/.local/bin`, onde ele fica.",
+                        github: "git ligado à sua conta do GitHub, com permissão de push no repositório de cada board.",
+                        sandbox:
+                            "Programas que o sandbox do Claude Code usa nos boards que o ligam.",
+                    },
                 },
                 install: {
                     title: "Instalar o comando (uma vez por máquina)",
-                    why: "Rode num clone do agent-board. Isso guarda uma cópia do runner em ~/.agent-board-runner e coloca o comando agent-board-runner no seu PATH. O comando passa a funcionar em qualquer pasta, atende todos os seus boards e não muda quando você troca de branch no clone.",
+                    why: "O primeiro comando clona o agent-board e o segundo instala o runner: uma cópia em `~/.agent-board-runner` e o comando `agent-board-runner` no seu `PATH`. O comando passa a funcionar em qualquer pasta, atende todos os seus boards e não muda quando você troca de branch no clone.",
                 },
                 registerStep: {
                     title: "Registrar o runner",
@@ -2681,15 +2715,21 @@ export const commonBoardsPageTranslations = {
                 },
                 service: {
                     title: "Deixar rodando sozinho (opcional)",
-                    why: "Instala o runner como serviço do sistema: launchd no macOS, systemd no Linux. Ele sobe sozinho quando você entra na máquina e volta se cair, sem terminal aberto. Com mais de um runner, rode uma vez para cada um com --runner <id>. No Linux, para subir antes do login, rode também loginctl enable-linger.",
+                    why: {
+                        macos: "Instala o runner como serviço do launchd. Ele sobe sozinho quando você entra na máquina e volta se cair, sem terminal aberto. Com mais de um runner, rode uma vez para cada um com `--runner <id>`.",
+                        linux: "Instala o runner como serviço do systemd. Ele sobe sozinho quando você entra na máquina e volta se cair, sem terminal aberto. Com mais de um runner, rode uma vez para cada um com `--runner <id>`.",
+                        windows:
+                            "Instala o runner como serviço do systemd dentro do WSL, que volta se cair. Ele só roda enquanto o WSL estiver aberto: deixe uma janela do Ubuntu aberta. Com mais de um runner, rode uma vez para cada um com `--runner <id>`.",
+                    },
+                    linger: "Para o serviço subir antes do seu login, rode também:",
                 },
                 parallel: {
                     title: "Mais de uma etapa ao mesmo tempo",
-                    why: "Por padrão cada runner roda uma etapa por vez, seja de qual board for. Para rodar até 4 em paralelo no mesmo runner, inicie com start --slots 2 (ou o número de vagas que a máquina aguentar). Cada vaga usa o próprio worktree. O list mostra quais runs estão em andamento.",
+                    why: "Por padrão cada runner roda uma etapa por vez, seja de qual board for. Para rodar até 4 em paralelo no mesmo runner, inicie com `start --slots 2` (ou o número de vagas que a máquina aguentar). Cada vaga usa o próprio worktree. O `list` mostra quais runs estão em andamento.",
                 },
                 update: {
                     title: "Atualizar o runner",
-                    why: "Depois de atualizar o clone, instale de novo e reinicie os terminais. Um terminal já aberto segue na versão anterior até ser reiniciado. Runner instalado como serviço: rode agent-board-runner service install de novo para ele pegar a versão nova.",
+                    why: "Depois de atualizar o clone, instale de novo e reinicie os terminais. Um terminal já aberto segue na versão anterior até ser reiniciado. Runner instalado como serviço: rode `agent-board-runner service install` de novo para ele pegar a versão nova.",
                 },
                 generate: "Gerar código",
                 generating: "Gerando…",
@@ -2702,6 +2742,120 @@ export const commonBoardsPageTranslations = {
                 copied: "Copiado",
                 copyFailed:
                     "Não foi possível copiar. Selecione o comando e copie à mão.",
+                problems: {
+                    title: "Problemas comuns",
+                    cause: "Causa",
+                    fix: "Solução",
+                    items: {
+                        commandNotFound: {
+                            title: "Comando do runner não encontrado",
+                            symptom:
+                                "`command not found: agent-board-runner` ou `agent-board-runner: command not found`",
+                            cause: "A pasta do comando não está no `PATH` deste terminal.",
+                        },
+                        gitCredential: {
+                            title: "git sem credencial do GitHub",
+                            symptom:
+                                "`could not read Username for 'https://github.com': terminal prompts disabled`",
+                            cause: "O runner clona por HTTPS e não tem a quem pedir a senha. Chave SSH não serve.",
+                        },
+                        claudeCode: {
+                            title: "Claude Code ausente ou sem login",
+                            symptom:
+                                "`Claude Code: não encontrado no PATH` ou `login: sem login válido`",
+                            cause: "O runner abre o `claude` desta máquina com o seu login.",
+                        },
+                        oldNode: {
+                            title: "Node antigo",
+                            symptom:
+                                "`node: bad option: --experimental-strip-types`",
+                            cause: "O runner precisa do Node 22.12 ou mais novo.",
+                            fix: "Troque a versão pelo nvm. Sem o nvm, instale-o no passo Antes de começar.",
+                        },
+                        expiredCode: {
+                            title: "Código de registro vencido",
+                            symptom: "`registro recusado: RUNNER_CODE_INVALID`",
+                            cause: "O código vale 10 minutos e serve uma vez.",
+                            fix: "Use o botão Gerar código, no passo de registrar, e rode o comando novo.",
+                        },
+                        runnerInTerminal: {
+                            title: "Runner aberto num terminal",
+                            symptom:
+                                "`está rodando num terminal (pid …); pare o start desse runner`",
+                            cause: "O serviço e o terminal disputariam o mesmo runner.",
+                            fix: "Pare o `start` com Ctrl+C e instale o serviço.",
+                        },
+                        serviceStaleNode: {
+                            title: "Serviço parado depois de trocar o Node",
+                            symptom:
+                                "`o Node gravado no serviço (…) não existe mais`",
+                            cause: "O serviço guarda o caminho do Node que o instalou.",
+                        },
+                        userSystemd: {
+                            title: "systemd do usuário indisponível",
+                            symptom:
+                                "`o systemd do seu usuário não respondeu` ou `o systemd não está rodando nesta máquina`",
+                            cause: "A sessão foi aberta com `su` ou `sudo`, ou a distribuição não usa systemd.",
+                            fix: "Deixe o `start` aberto num terminal, que não depende do systemd. Para instalar o serviço, entre direto com o seu usuário.",
+                        },
+                        linger: {
+                            title: "Serviço para ao sair da sessão",
+                            symptom:
+                                "O runner fica offline no board quando você sai da máquina.",
+                            cause: "O systemd encerra os serviços do usuário no fim da sessão.",
+                        },
+                        sandboxTools: {
+                            title: "bubblewrap ou socat ausentes",
+                            symptom: "`Falta bwrap e socat no PATH`",
+                            cause: "O sandbox da sessão usa esses programas.",
+                        },
+                        apparmor: {
+                            title: "AppArmor do Ubuntu bloqueia o sandbox",
+                            symptom:
+                                "`Ubuntu's AppArmor restriction on user namespaces stops bubblewrap here`",
+                            cause: "O Ubuntu 24.04 impede o `bubblewrap` de criar o isolamento.",
+                            fix: "Libere só o `bwrap` com este perfil.",
+                        },
+                        outsideWsl: {
+                            title: "Comando rodado fora do WSL",
+                            symptom:
+                                "`The token '&&' is not a valid statement separator` ou `o runner não roda direto no Windows`",
+                            cause: "O comando foi colado no PowerShell, e o runner só roda dentro do WSL2.",
+                            fix: "Abra o Ubuntu e cole o comando lá. Sem o WSL, faça antes o passo Instalar o WSL2. Num Windows em outro idioma, a frase do PowerShell sai traduzida, mas aponta para o `&&`.",
+                        },
+                        wslVersion: {
+                            title: "WSL 1 em vez do WSL 2",
+                            symptom: "`wsl -l -v` mostra 1 na coluna `VERSION`",
+                            cause: "O sandbox e o systemd precisam do WSL 2.",
+                        },
+                        wslSystemd: {
+                            title: "systemd desligado no WSL",
+                            symptom: "`o systemd está desligado neste WSL`",
+                            cause: "O serviço depende do systemd, que o WSL liga por configuração.",
+                            fix: "No arquivo, ponha `[boot]` numa linha e `systemd=true` na seguinte. Depois desligue o WSL e abra o Ubuntu de novo.",
+                        },
+                        windowsNode: {
+                            title: "Node do Windows dentro do WSL",
+                            symptom:
+                                "`exec: node: not found`, ou `which node` devolve um caminho em `/mnt/c`",
+                            cause: "O Ubuntu enxerga os programas do Windows.",
+                            fix: "Instale o Node dentro do Ubuntu. Rode a segunda linha num terminal novo.",
+                        },
+                        mountedClone: {
+                            title: "Clone em /mnt/c",
+                            symptom:
+                                "O `pnpm install` leva muito mais tempo que o normal.",
+                            cause: "O WSL lê o disco do Windows por uma camada lenta.",
+                            fix: "Clone de novo na sua pasta do Ubuntu e instale de lá.",
+                        },
+                        wslClosed: {
+                            title: "Runner offline porque o WSL fechou",
+                            symptom: "O board mostra `Sem contato desde`.",
+                            cause: "O serviço não mantém o WSL aberto.",
+                            fix: "Abra o Ubuntu e deixe a janela aberta.",
+                        },
+                    },
+                },
             },
             revokeDialog: {
                 title: "Revogar {name}?",

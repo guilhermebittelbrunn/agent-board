@@ -4,6 +4,7 @@ import {
     QueryClient,
 } from "@tanstack/react-query";
 import { getServerApiClient } from "@/lib/server/apiServerClient";
+import { resolveMachineSystem } from "@/lib/server/machineSystem";
 import { notFoundIfMissing } from "@/lib/server/notFoundIfMissing";
 import { panelPageMetadata } from "@/lib/server/panelMetadata";
 import { queryKeys } from "@/shared/lib/queryKeys";
@@ -20,6 +21,7 @@ export default async function BoardSettingsPage({
 }: BoardSettingsPageProps) {
     const { id } = await params;
     const queryClient = new QueryClient();
+    const initialSystem = await resolveMachineSystem();
 
     if (id) {
         const client = await getServerApiClient();
@@ -45,7 +47,7 @@ export default async function BoardSettingsPage({
 
     return (
         <HydrationBoundary state={dehydrate(queryClient)}>
-            <BoardSettingsClient />
+            <BoardSettingsClient initialSystem={initialSystem} />
         </HydrationBoundary>
     );
 }

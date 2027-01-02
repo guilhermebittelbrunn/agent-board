@@ -23,8 +23,10 @@ import {
     describe,
     expect,
     it,
+    vi,
 } from "vitest";
-import { parseArgs } from "../src/cli.ts";
+import { main, parseArgs } from "../src/cli.ts";
+import { NATIVE_WINDOWS_REFUSAL } from "../src/hostPlatform.ts";
 import { MAX_SLOTS } from "../src/poll.ts";
 
 const EXIT_USAGE = 2;
@@ -76,6 +78,72 @@ describe("parseArgs for doctor", () => {
         expect(parseArgs(["start"], {}, "/w")).toMatchObject({
             agentIsClaude: true,
         });
+    });
+});
+
+describe("main on native Windows", () => {
+    it.each([
+        [["register", "AAAA-BBBB"]],
+        [["start"]],
+        [["service", "install"]],
+        [["list"]],
+        [["doctor"]],
+    ])("refuses %j without touching the runner's folder", async (argv) => {
+        const home = path.join(os.tmpdir(), `runner-win-${process.pid}`);
+        const stderr = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+
+        expect(await main([...argv, "--home", home], "win32")).toBe(1);
+        expect(stderr).toHaveBeenCalledWith(`${NATIVE_WINDOWS_REFUSAL}\n`);
+        expect(existsSync(home)).toBe(false);
+        stderr.mockRestore();
+    });
+
+    it("still answers version", async () => {
+        const stdout = vi.spyOn(process.stdout, "write").mockReturnValue(true);
+
+        expect(await main(["version"], "win32")).toBe(0);
+        stdout.mockRestore();
+    });
+});
+
+describe("doctor on a machine with warnings", () => {
+    let root = "";
+
+    afterEach(async () => {
+        await rm(root, { recursive: true, force: true });
+    });
+
+    it("prints them and still exits 0 with Claude Code logged in", async () => {
+        root = await mkdtemp(
+            path.join(await realpath(os.tmpdir()), "runner-doctor-")
+        );
+        const fake = async (name: string, script: string) => {
+            await writeFile(path.join(root, name), `#!/bin/sh\n${script}\n`);
+            await chmod(path.join(root, name), EXECUTABLE_MODE);
+        };
+        await fake(
+            "claude",
+            `case "$1" in --version) echo "2.0.0 (Claude Code)";; *) echo '{"loggedIn":true,"authMethod":"api_key"}';; esac`
+        );
+        await fake(
+            "git",
+            'case "$1" in credential) exit 128;; *) echo "git version 2.0.0";; esac'
+        );
+
+        const doctor = spawnSync(
+            process.execPath,
+            [
+                "--experimental-strip-types",
+                path.join(SOURCE, "cli.ts"),
+                "doctor",
+            ],
+            { encoding: "utf8", env: { PATH: `${root}:/bin`, HOME: root } }
+        );
+
+        expect(doctor.stdout).toContain(
+            "aviso: git sem credencial para https://github.com"
+        );
+        expect(doctor.status).toBe(0);
     });
 });
 
