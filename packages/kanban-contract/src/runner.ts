@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { AgentFeedbackItem } from "./agentResults";
 import type { StageConfig, StageVerify } from "./boardConfig";
+import type { CycleWorkOp } from "./cycleWork";
 import { RUN_KINDS, type RunEndReason, type RunKind } from "./run";
 import { RUNNER_RESUME_FAILURES, type RunResumeReason } from "./runResume";
 import { runnerSessionBatchSchema } from "./sessionLog";
@@ -182,6 +183,14 @@ export const RUNNER_DEFAULT_SLOTS = 1;
 /** What a runner sent before it said which kinds of run it knows: only card stages. */
 export const LEGACY_RUNNER_KINDS: readonly RunKind[] = ["card"];
 
+/** A run with a work base of its own only goes to a runner that tells the two bases apart. */
+export const canRunWork = (
+    runner: { kinds: readonly RunKind[] },
+    run: { kind: RunKind; workBase?: string | null }
+): boolean =>
+    runner.kinds.includes(run.kind) &&
+    (!run.workBase || runner.kinds.includes("cycle"));
+
 /**
  * The runner's poll. A runner older than this body sends `{}` and keeps getting only card
  * stages, so a kind of run it does not know waits for a runner that does. A malformed health
@@ -287,7 +296,20 @@ export type RunnerJob = {
     effort: StageConfig["effort"];
     maxTurns: number;
     branch: string;
-    repository: { owner: string; name: string; baseBranch: string };
+    /**
+     * `baseBranch` holds the configuration: permissions, hooks and commands. `workBase`, when set,
+     * is where the task branch is born and what it is compared against.
+     */
+    repository: {
+        owner: string;
+        name: string;
+        baseBranch: string;
+        workBase?: string;
+    };
+    /** Set on a run of kind `cycle`. */
+    cycleWork?: CycleWorkOp | null;
+    /** What the branch needs before the session opens. */
+    prepare?: { kind: "reapply"; shas: string[] } | null;
     /** The board's `protectedBranches`: the runner refuses commits on them and pushes to them. */
     protectedBranches: string[];
     install: string | null;
