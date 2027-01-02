@@ -68,6 +68,15 @@ describe("cardDiscardRefusal", () => {
         expect(cardDiscardRefusal(card({ lane: "tasks" }))).toBeNull();
     });
 
+    it("refuses a task already merged into a cycle branch", () => {
+        expect(
+            cardDiscardRefusal(card({ cycleWork: { state: "integrated" } }))
+        ).toBe("CARD_INTEGRATED_IN_CYCLE");
+        expect(
+            cardDiscardRefusal(card({ cycleWork: { state: "left" } }))
+        ).toBeNull();
+    });
+
     it("refuses by lane, discard state, run and open pull request, in that order", () => {
         expect(cardDiscardRefusal(card({ lane: "drafts" }))).toBe(
             "CARD_NOT_DISCARDABLE"
