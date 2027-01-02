@@ -1,7 +1,7 @@
 ---
 id: branch-por-ciclo-e-ciclos
 title: Branch por ciclo e ciclos simultâneos
-status: proposed
+status: in-progress
 value: alto
 effort: G
 audience: time
@@ -9,8 +9,8 @@ phase: 3
 area: [packages/kanban-contract, packages/sdk, packages/internationalization, apps/api, apps/app, apps/runner, kit, .github/workflows]
 depends_on: []
 contends_on: [packages/kanban-contract/src/cycle.ts, packages/kanban-contract/src/runner.ts, "apps/api/(shared)/lib/orchestrator/cycle.ts", "apps/api/(shared)/repositories/cycle.repository.ts", "apps/api/(shared)/repositories/run.repository.ts", "apps/api/(shared)/lib/pull-request/pull-request-webhook.ts", "apps/api/(shared)/lib/pull-request/delivery-revert.ts", apps/runner/src/run-job.ts, .github/workflows/ci.yml]
-feature: null
-updated: 2027-01-01
+feature: branch-por-ciclo-e-ciclos
+updated: 2027-01-02
 ---
 
 # Branch por ciclo e ciclos simultâneos
@@ -18,8 +18,8 @@ updated: 2027-01-01
 > **Resumo**
 > - **O quê:** cada ciclo ganha uma branch própria, onde as tarefas são integradas uma a uma, e abre uma PR única para a `main`. Até três ciclos rodam ao mesmo tempo no board, e dá para retirar ou reverter uma tarefa sem desfazer o resto.
 > - **Por quê:** hoje cada tarefa abre a própria PR para a `main`, cada merge obriga as outras a rodar o CI de novo, e uma tarefa não enxerga o código da anterior.
-> - **Status:** `proposed` · valor alto · esforço G · time
-> - **Próximo passo:** aprovação da spec; depois, `/analyze branch-por-ciclo-e-ciclos`
+> - **Status:** `in-progress` · valor alto · esforço G · time
+> - **Próximo passo:** `/develop`
 
 ## Problema
 
