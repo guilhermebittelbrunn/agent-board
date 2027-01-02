@@ -5,7 +5,7 @@ task: -
 spec: preciso-que-voce-melhore-a-2
 branch: feat/preciso-que-voce-melhore-a-2
 epic: -
-updated: 2027-01-02 00:40
+updated: 2027-01-02 00:42
 ---
 
 # Pipeline: Instalação do runner por sistema operacional, com correções para Linux e Windows
@@ -16,7 +16,7 @@ updated: 2027-01-02 00:40
 | develop | done    | 2027-01-02 00:12 | develop/handoff.md | Runner com fallback no instalador, checagem de systemd, avisos no `doctor` e recusa no Windows; abas por sistema e 17 problemas comuns; `turbo run lint typecheck test` 27/27; nada visto em browser |
 | review  | done    | 2027-01-02 00:22 | review/review.md | Sem bloqueante; seis correções (linha de `PATH` antes do login do Claude Code, comandos do `SETUP.md`, textos e `doctor`); dez itens para medir no `/test` |
 | test    | done    | 2027-01-02 00:40 | test/report.md   | Sem defeito da tarefa; app 173 e runner 162 testes; tela e Ubuntu 24.04 medidos; Windows, WSL2, systemd real e AppArmor não verificados |
-| observe | pending | -                | -               | - (opcional)     |
+| observe | done    | 2027-01-02 00:42 | observacao.md | Resumo para o card: as abas por sistema, o instalador no Linux, a recusa no Windows nativo e o aviso de QA sobre os cenários não executados |
 
 ## Notas
 
