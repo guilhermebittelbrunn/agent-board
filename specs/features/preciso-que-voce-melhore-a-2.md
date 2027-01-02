@@ -1,7 +1,7 @@
 ---
 id: preciso-que-voce-melhore-a-2
 title: Instalação do runner por sistema operacional, com correções para Linux e Windows
-status: proposed
+status: in-progress
 value: alto
 effort: M
 audience: time
@@ -9,7 +9,7 @@ phase: 3
 area: [apps/runner, apps/app, packages/internationalization]
 depends_on: []
 contends_on: ["apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/RunnerRegistrationPanel.tsx", apps/runner/scripts/install-bin.mjs, apps/runner/src/service.ts]
-feature: null
+feature: preciso-que-voce-melhore-a-2
 updated: 2027-01-01
 ---
 
@@ -18,8 +18,8 @@ updated: 2027-01-01
 > **Resumo**
 > - **O quê:** o passo a passo de ligar um runner ganha abas macOS, Linux e Windows, cada uma só com os comandos daquele sistema. O instalador e o serviço deixam de falhar em Linux sem preparo, o Windows passa a ser atendido pelo WSL2 e a tela ganha uma seção de problemas comuns com a solução de cada um.
 > - **Por quê:** a tela mostra um roteiro único, escrito para macOS. No Linux o primeiro comando pode falhar, e no Windows o runner não funciona, sem que nada avise.
-> - **Status:** `proposed` · valor alto · esforço M · time
-> - **Próximo passo:** `/analyze preciso-que-voce-melhore-a-2`
+> - **Status:** `in-progress` · valor alto · esforço M · time
+> - **Próximo passo:** `/develop preciso-que-voce-melhore-a-2`
 
 ## Problema
 
