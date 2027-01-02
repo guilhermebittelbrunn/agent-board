@@ -32,6 +32,7 @@ import { SectionMenuLayout } from "@/shared/components/ui/SectionMenuLayout";
 import { SettingsSection } from "@/shared/components/ui/SettingsSection";
 import { useMyAccount } from "@/shared/hooks/useMyAccount";
 import { useFormatDisplayDateTime } from "@/shared/lib/formatDisplayDateTime";
+import type { MachineSystem } from "@/shared/lib/machineSystem";
 import { BoardActivitySection } from "../../../(components)/BoardActivitySection";
 import { BoardBreadcrumb } from "../../../(components)/BoardBreadcrumb";
 import { BoardChatWebhookSection } from "../../../(components)/BoardChatWebhookSection";
@@ -266,7 +267,11 @@ function settingsMenuItems(
     ];
 }
 
-export function BoardSettingsClient() {
+export function BoardSettingsClient({
+    initialSystem,
+}: {
+    initialSystem: MachineSystem;
+}) {
     const params = useParams<{ id: string }>();
     const id = typeof params.id === "string" ? params.id : "";
     const { data: board, isLoading, error } = useFindBoardById(id);
@@ -368,6 +373,7 @@ export function BoardSettingsClient() {
                   <BoardRunnersSection
                       board={board}
                       boardsDictionary={boardsDictionary}
+                      initialSystem={initialSystem}
                   />
               ),
               scheduled: (

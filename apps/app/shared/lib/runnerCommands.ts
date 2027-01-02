@@ -3,7 +3,11 @@
  * `apps/runner`; `install-bin` copies it out of the checkout and puts `agent-board-runner` on
  * the PATH, so every other command runs from any folder.
  */
+const AGENT_BOARD_REPO_URL =
+    "https://github.com/guilhermebittelbrunn/agent-board.git";
+
 export const RUNNER_SETUP_COMMANDS = {
+    clone: `git clone ${AGENT_BOARD_REPO_URL} && cd agent-board`,
     install: "pnpm install && pnpm --filter runner install-bin",
     start: "agent-board-runner start",
     service: "agent-board-runner service install",

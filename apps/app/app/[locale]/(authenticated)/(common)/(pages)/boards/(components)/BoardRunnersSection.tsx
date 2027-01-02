@@ -13,6 +13,7 @@ import { useEffect, useState } from "react";
 import { env } from "@/env";
 import { SettingsSection } from "@/shared/components/ui/SettingsSection";
 import { useListRunners } from "@/shared/hooks/useListRunners";
+import type { MachineSystem } from "@/shared/lib/machineSystem";
 import { useExpired } from "../(hooks)/useExpired";
 import { useRunnerCrud } from "../(hooks)/useRunnerCrud";
 import type { BoardsDictionary } from "./boardConfigIssueMessage";
@@ -28,11 +29,13 @@ type OpenRegistration = RunnerRegistrationDTO & { knownIds: string[] };
 type BoardRunnersSectionProps = {
     board: Pick<BoardViewDTO, "id" | "config">;
     boardsDictionary: BoardsDictionary;
+    initialSystem: MachineSystem;
 };
 
 export function BoardRunnersSection({
     board,
     boardsDictionary,
+    initialSystem,
 }: BoardRunnersSectionProps) {
     const { locale } = getDictionary();
     const runnersCopy = boardsDictionary.credentials.runners;
@@ -96,6 +99,7 @@ export function BoardRunnersSection({
                     canGenerate
                     expired={expired}
                     hasRunners={runners.length > 0}
+                    initialSystem={initialSystem}
                     isGenerating={createRegistrationMutation.isPending}
                     onGenerate={generate}
                     registeredName={newRunner?.name ?? null}
