@@ -1110,3 +1110,66 @@ describe("pull request reads and actions", () => {
         ).rejects.toMatchObject({ kind });
     });
 });
+
+describe("branch and pull request writes", () => {
+    const answer = (status: number) => {
+        routes = [tokenRoute, () => new Response(null, { status })];
+    };
+    const merge = () =>
+        client().mergeBranch(REPO, { base: "cycle/x", head: "main" });
+
+    it.each([
+        [HTTP_STATUS.CREATED, "merged"],
+        [HTTP_STATUS.NO_CONTENT, "up_to_date"],
+        [HTTP_STATUS.CONFLICT, "conflict"],
+        [HTTP_STATUS.FORBIDDEN, "refused"],
+        [HTTP_STATUS.UNPROCESSABLE_ENTITY, "refused"],
+    ])("reads a %i merge as %s", async (status, expected) => {
+        answer(status);
+        await expect(merge()).resolves.toBe(expected);
+    });
+
+    it.each([
+        HTTP_STATUS.NO_CONTENT,
+        HTTP_STATUS.NOT_FOUND,
+        HTTP_STATUS.UNPROCESSABLE_ENTITY,
+    ])("counts a %i delete as a branch that is gone", async (status) => {
+        answer(status);
+        await expect(
+            client().deleteBranchRef(REPO, "cycle/x")
+        ).resolves.toBeUndefined();
+    });
+
+    it("refuses a delete the installation may not do", async () => {
+        answer(HTTP_STATUS.FORBIDDEN);
+        await expect(
+            client().deleteBranchRef(REPO, "cycle/x")
+        ).rejects.toMatchObject({ kind: "permission_denied" });
+    });
+
+    it("reads rule types, parents and the merge commit setting", async () => {
+        routes = [
+            tokenRoute,
+            (url) => {
+                if (url.pathname.includes("/rules/branches/")) {
+                    return json([{ type: "pull_request" }]);
+                }
+                if (url.pathname.includes("/git/commits/")) {
+                    return json({ parents: [{ sha: "a" }, { sha: "b" }] });
+                }
+                return json({ allow_merge_commit: false });
+            },
+        ];
+        const github = client();
+        await expect(github.getBranchRules(REPO, "cycle/x")).resolves.toEqual([
+            "pull_request",
+        ]);
+        await expect(github.getCommitParents(REPO, "c")).resolves.toEqual([
+            "a",
+            "b",
+        ]);
+        await expect(github.getMergeSettings(REPO)).resolves.toEqual({
+            allowMergeCommit: false,
+        });
+    });
+});

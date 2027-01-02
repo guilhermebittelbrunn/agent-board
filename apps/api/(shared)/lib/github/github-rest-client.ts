@@ -70,6 +70,16 @@ const treeSchema = z.object({
 
 const shaSchema = z.object({ sha: z.string().min(1) });
 
+const mergeSettingsSchema = z.object({
+    allow_merge_commit: z.boolean().optional(),
+});
+
+const branchRulesSchema = z.array(z.object({ type: z.string() }));
+
+const commitParentsSchema = z.object({
+    parents: z.array(z.object({ sha: z.string().min(1) })),
+});
+
 const branchHeadSchema = z.object({
     object: z.object({ sha: z.string().min(1) }),
 });
@@ -385,7 +395,7 @@ export function createGithubRestClient(
     async function send(
         url: string,
         auth: Auth,
-        method: "GET" | "POST" | "PUT" = "GET",
+        method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" = "GET",
         body?: unknown,
         extraHeaders: Record<string, string> = {},
         timeoutMs = REQUEST_TIMEOUT_MS
@@ -1044,6 +1054,96 @@ export function createGithubRestClient(
                 await response.json().catch(() => null)
             );
             return { sha: merged.success ? (merged.data.sha ?? null) : null };
+        },
+
+        async deleteBranchRef(repo, branch) {
+            const response = await send(
+                `${GITHUB_API_ORIGIN}${repositoryPath(repo)}/git/refs/heads/${encodeFilePath(branch)}`,
+                await installationAuth(repo.installationId),
+                "DELETE"
+            );
+            const gone =
+                response.status === HTTP_STATUS.NOT_FOUND ||
+                response.status === HTTP_STATUS.UNPROCESSABLE_ENTITY;
+            if (!(response.ok || gone)) {
+                throw classifyWrite(response);
+            }
+        },
+
+        async mergeBranch(repo, input) {
+            const response = await send(
+                `${GITHUB_API_ORIGIN}${repositoryPath(repo)}/merges`,
+                await installationAuth(repo.installationId),
+                "POST",
+                input
+            );
+            if (response.status === HTTP_STATUS.NO_CONTENT) {
+                return "up_to_date";
+            }
+            if (response.ok) {
+                return "merged";
+            }
+            if (response.status === HTTP_STATUS.CONFLICT) {
+                return "conflict";
+            }
+            const failure = classifyWrite(response);
+            if (
+                failure.kind === "permission_denied" ||
+                failure.kind === "unprocessable"
+            ) {
+                return "refused";
+            }
+            throw failure;
+        },
+
+        async updatePullRequest(repo, number, input) {
+            const response = await send(
+                `${GITHUB_API_ORIGIN}${repositoryPath(repo)}/pulls/${number}`,
+                await installationAuth(repo.installationId),
+                "PATCH",
+                input
+            );
+            if (!response.ok) {
+                throw classifyWrite(response);
+            }
+            return toPullRequest(await readJson(response, pullRequestSchema));
+        },
+
+        async getMergeSettings(repo) {
+            const response = await send(
+                `${GITHUB_API_ORIGIN}${repositoryPath(repo)}`,
+                await installationAuth(repo.installationId)
+            );
+            if (!response.ok) {
+                throw classify(response);
+            }
+            const body = await readJson(response, mergeSettingsSchema);
+            // Hidden from an installation without enough access: assume the default and let the merge answer.
+            return { allowMergeCommit: body.allow_merge_commit ?? true };
+        },
+
+        async getBranchRules(repo, branch) {
+            const response = await send(
+                `${GITHUB_API_ORIGIN}${repositoryPath(repo)}/rules/branches/${encodeFilePath(branch)}`,
+                await installationAuth(repo.installationId)
+            );
+            if (!response.ok) {
+                throw classify(response);
+            }
+            const rules = await readJson(response, branchRulesSchema);
+            return rules.map((rule) => rule.type);
+        },
+
+        async getCommitParents(repo, sha) {
+            const response = await send(
+                `${GITHUB_API_ORIGIN}${repositoryPath(repo)}/git/commits/${encodeURIComponent(sha)}`,
+                await installationAuth(repo.installationId)
+            );
+            if (!response.ok) {
+                throw classify(response);
+            }
+            const commit = await readJson(response, commitParentsSchema);
+            return commit.parents.map((parent) => parent.sha);
         },
     };
 }

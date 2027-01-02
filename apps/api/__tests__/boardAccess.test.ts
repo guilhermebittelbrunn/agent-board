@@ -122,6 +122,12 @@ const client: GithubClient = {
     revertPullRequest: () => Promise.reject(new Error("not used")),
     updatePullRequestBranch: () => Promise.resolve(),
     mergePullRequest: () => Promise.resolve({ sha: null }),
+    deleteBranchRef: () => Promise.resolve(),
+    mergeBranch: () => Promise.resolve("up_to_date"),
+    updatePullRequest: () => Promise.reject(new Error("unused")),
+    getMergeSettings: () => Promise.resolve({ allowMergeCommit: true }),
+    getBranchRules: () => Promise.resolve([]),
+    getCommitParents: () => Promise.resolve([]),
     getCollaboratorRole: (_repo, username) => {
         lookups += 1;
         return Promise.resolve(roles[username] ?? "none");

@@ -712,9 +712,12 @@ export function createGithubFakeClient(
             );
         },
 
-        compareBehindBy(repo, _base, headSha) {
+        compareBehindBy(repo, base, headSha) {
             return settle(() => {
-                findSample(repo);
+                // Only the default branch has moved on in these samples.
+                if (base !== findSample(repo).defaultBranch) {
+                    return 0;
+                }
                 const entry = [...pullRequests.values()].find(
                     (candidate) => candidate.headSha === headSha
                 );
@@ -930,6 +933,62 @@ export function createGithubFakeClient(
                     );
                 }
                 return { sha: entry.mergeCommitSha };
+            });
+        },
+
+        deleteBranchRef(repo, branch) {
+            return settle(() => {
+                findSample(repo);
+                branchCommits.delete(branchKey(repo, branch));
+            });
+        },
+
+        mergeBranch(repo, { base }) {
+            return settle(() => {
+                findSample(repo);
+                return base.endsWith("-conflict") ? "conflict" : "up_to_date";
+            });
+        },
+
+        updatePullRequest(repo, number, input) {
+            return settle(() => {
+                const entry = writable(repo, number);
+                entry.base = input.base ?? entry.base;
+                if (input.state !== undefined && entry.state !== "merged") {
+                    entry.state = input.state;
+                    entry.closedAt =
+                        input.state === "closed"
+                            ? new Date().toISOString()
+                            : null;
+                    entry.closedByLogin =
+                        input.state === "closed" ? FAKE_BOT_LOGIN : null;
+                }
+                return toGithubPullRequest(repo, entry);
+            });
+        },
+
+        getMergeSettings(repo) {
+            return settle(() => {
+                findSample(repo);
+                return { allowMergeCommit: true };
+            });
+        },
+
+        getBranchRules(repo) {
+            return settle(() => {
+                findSample(repo);
+                return [];
+            });
+        },
+
+        getCommitParents(repo, sha) {
+            return settle(() => {
+                const sample = findSample(repo);
+                const base = sha1(`base:${sample.defaultBranch}`);
+                const merged = [...pullRequests.values()].find(
+                    (entry) => entry.mergeCommitSha === sha
+                );
+                return merged ? [base, merged.headSha] : [base];
             });
         },
     };

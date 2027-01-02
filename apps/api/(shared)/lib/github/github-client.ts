@@ -135,6 +135,12 @@ export type GithubNewTreeEntry = {
 
 export type GithubTree = { entries: GithubTreeEntry[]; truncated: boolean };
 
+export type GithubBranchMerge =
+    | "merged"
+    | "up_to_date"
+    | "conflict"
+    | "refused";
+
 export type GithubClient = {
     /** `null` when the branch does not exist. */
     getTree(
@@ -256,6 +262,27 @@ export type GithubClient = {
         number: number,
         input: { sha: string; method: PullRequestMergeMethod }
     ): Promise<{ sha: string | null }>;
+    /** A branch that is already gone counts as deleted. */
+    deleteBranchRef(repo: GithubRepositoryRef, branch: string): Promise<void>;
+    /** Merges `head` into `base` with no pull request; `refused` is a repository rule or a missing permission. */
+    mergeBranch(
+        repo: GithubRepositoryRef,
+        input: { base: string; head: string }
+    ): Promise<GithubBranchMerge>;
+    updatePullRequest(
+        repo: GithubRepositoryRef,
+        number: number,
+        input: { state?: "open" | "closed"; base?: string; body?: string }
+    ): Promise<GithubPullRequest>;
+    getMergeSettings(
+        repo: GithubRepositoryRef
+    ): Promise<{ allowMergeCommit: boolean }>;
+    /** The types of the rules that apply to the branch, whether it exists yet or not. */
+    getBranchRules(
+        repo: GithubRepositoryRef,
+        branch: string
+    ): Promise<string[]>;
+    getCommitParents(repo: GithubRepositoryRef, sha: string): Promise<string[]>;
 };
 
 let restClient: GithubClient | null = null;
