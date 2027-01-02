@@ -5,7 +5,7 @@ task: -
 spec: preciso-que-voce-melhore-a-2
 branch: feat/preciso-que-voce-melhore-a-2
 epic: -
-updated: 2027-01-01 23:53
+updated: 2027-01-02 00:12
 ---
 
 # Pipeline: Instalação do runner por sistema operacional, com correções para Linux e Windows
@@ -13,7 +13,7 @@ updated: 2027-01-01 23:53
 | etapa   | status  | quando           | artefato        | resumo (1 linha) |
 |---------|---------|------------------|-----------------|------------------|
 | analyze | done    | 2027-01-01 23:53 | analyze/plan.md | Runner: instalador usa `~/.local/bin`, systemd conferido antes de gravar, avisos no `doctor` e recusa no Windows nativo; app: abas por sistema lidas no servidor e 17 problemas comuns |
-| develop | pending | -                | -               | -                |
+| develop | done    | 2027-01-02 00:12 | develop/handoff.md | Runner com fallback no instalador, checagem de systemd, avisos no `doctor` e recusa no Windows; abas por sistema e 17 problemas comuns; `turbo run lint typecheck test` 27/27; nada visto em browser |
 | review  | pending | -                | -               | -                |
 | test    | pending | -                | -               | -                |
 | observe | pending | -                | -               | - (opcional)     |
