@@ -2690,11 +2690,11 @@ export const commonBoardsPageTranslations = {
                         toolsMacos:
                             "git e GitHub CLI, pelo Homebrew. Sem o Homebrew, instale-o antes.",
                         toolsLinux:
-                            "git, curl e GitHub CLI. Os comandos desta aba são para Ubuntu e Debian; em outra distribuição, instale os mesmos programas pelo gerenciador dela.",
+                            "git, curl e GitHub CLI. Os comandos desta aba são para Ubuntu e Debian; em outra distribuição, instale os mesmos programas pelo gerenciador dela. No Ubuntu 22.04, o GitHub CLI do apt é antigo demais: instale-o pela página oficial.",
                         toolsWindows:
-                            "git, curl e GitHub CLI, dentro do Ubuntu.",
+                            "git, curl e GitHub CLI, dentro do Ubuntu. No Ubuntu 22.04, o GitHub CLI do apt é antigo demais: instale-o pela página oficial.",
                         node: "Node 22.12 ou mais novo e pnpm, pelo nvm. Rode a segunda linha num terminal novo.",
-                        claude: "Claude Code instalado e com login feito.",
+                        claude: "Claude Code instalado e com login feito. A segunda linha põe no `PATH` a pasta `~/.local/bin`, onde ele fica.",
                         github: "git ligado à sua conta do GitHub, com permissão de push no repositório de cada board.",
                         sandbox:
                             "Programas que o sandbox do Claude Code usa nos boards que o ligam.",
@@ -2770,6 +2770,7 @@ export const commonBoardsPageTranslations = {
                             symptom:
                                 "`node: bad option: --experimental-strip-types`",
                             cause: "O runner precisa do Node 22.12 ou mais novo.",
+                            fix: "Troque a versão pelo nvm. Sem o nvm, instale-o no passo Antes de começar.",
                         },
                         expiredCode: {
                             title: "Código de registro vencido",
@@ -2838,7 +2839,7 @@ export const commonBoardsPageTranslations = {
                             symptom:
                                 "`exec: node: not found`, ou `which node` devolve um caminho em `/mnt/c`",
                             cause: "O Ubuntu enxerga os programas do Windows.",
-                            fix: "Instale o Node dentro do Ubuntu e abra um terminal novo.",
+                            fix: "Instale o Node dentro do Ubuntu. Rode a segunda linha num terminal novo.",
                         },
                         mountedClone: {
                             title: "Clone em /mnt/c",
