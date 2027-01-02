@@ -1032,12 +1032,15 @@ export const commonBoardsPageTranslations = {
             itemStatus: {
                 pending: "Aguardando a vez",
                 running: "Rodando",
+                integrating: "Integrando",
+                integrated: "Integrada no ciclo",
                 done: "Pronta",
                 waiting_input: "Aguardando você",
                 failed: "Falhou",
                 skipped: "Pulada",
                 stopped: "Parada",
                 removed: "Tirada por {login}",
+                withdrawn: "Retirada",
             },
             until: {
                 testing: "até Testando",

@@ -259,6 +259,12 @@ export const sharedUtilsTranslations = {
             CYCLE_ITEM_NOT_FOUND: "Esta tarefa não está neste ciclo.",
             CYCLE_ITEM_STARTED: "Esta tarefa já começou a rodar.",
             CYCLE_ITEM_LEFT: "Esta tarefa já saiu da fila deste ciclo.",
+            CYCLE_ITEM_CONFLICT:
+                "O conflito com a branch do ciclo não foi resolvido.",
+            CYCLE_ITEM_GATE_FAILED:
+                "A verificação falhou depois de juntar a tarefa ao ciclo.",
+            CYCLE_ITEM_PULL_REQUEST_FAILED:
+                "O GitHub recusou o merge da tarefa na branch do ciclo.",
             CYCLE_ORDER_CHANGED:
                 "A ordem da fila mudou. Confira a ordem atual e tente de novo.",
             CYCLE_DECISION_NOT_FOUND: "Decisão não encontrada neste ciclo.",
