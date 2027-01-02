@@ -84,3 +84,58 @@ export function cycleGateOf(
         ? { kind: "off", reason: "sandbox" }
         : { kind: "on", stageKey: stage.key, verify: stage.verify };
 }
+
+export const CYCLE_WORK_STATES = [
+    "working",
+    "integrated",
+    "left",
+    "withdrawn",
+    "delivered",
+    "reverted",
+] as const;
+export type CycleWorkState = (typeof CYCLE_WORK_STATES)[number];
+
+/** What a card keeps about the cycle branch it was built in; it outlives the cycle. */
+export type CardCycleWork = {
+    cycleId: string;
+    branch: string;
+    state: CycleWorkState;
+    merges: CycleMerge[];
+    /** Commits on the cycle branch that took the task out of it. */
+    reverts: string[];
+    deliveredAt: string | null;
+    /** Reverts the task branch has to undo before it is worked on again. */
+    reapply: string[];
+};
+
+export const CYCLE_INTEGRATION_STEPS = [
+    "queued",
+    "measuring",
+    "fixing",
+] as const;
+export type CycleIntegrationStep = (typeof CYCLE_INTEGRATION_STEPS)[number];
+
+export type CycleIntegration = {
+    step: CycleIntegrationStep;
+    /** Place in the integration queue. */
+    queuedAt: string;
+    gateFailures: number;
+    conflictRuns: number;
+    headSha: string | null;
+    cycleSha: string | null;
+    error: string | null;
+};
+
+/** What an item of a cycle with its own branch adds to the item. */
+export type CycleItemProgress = {
+    dependsOn: string[];
+    files: string[];
+    merges: CycleMerge[];
+    reverts: string[];
+    integration: CycleIntegration | null;
+    /** An integrated task that went back to a stage. */
+    redo: "working" | "integrating" | null;
+};
+
+export const CYCLE_START_MODES = ["now", "queue"] as const;
+export type CycleStartMode = (typeof CYCLE_START_MODES)[number];
