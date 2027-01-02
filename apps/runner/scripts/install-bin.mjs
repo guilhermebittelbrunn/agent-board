@@ -17,6 +17,15 @@ const EXECUTABLE_MODE = 0o755;
 const PRIVATE_DIR_MODE = 0o700;
 const packageDir = path.resolve(import.meta.dirname, "..");
 
+// The same sentence as NATIVE_WINDOWS_REFUSAL in src/hostPlatform.ts, which this script,
+// run without TypeScript stripping, cannot import.
+if (process.platform === "win32") {
+    process.stderr.write(
+        "o runner não roda direto no Windows. Abra o Ubuntu do WSL2 (no PowerShell: wsl ~) e rode o comando lá dentro. Se você já está no WSL, o Node em uso é o do Windows: instale o Node dentro do Ubuntu. Passo a passo na aba Windows da Configuração do board.\n"
+    );
+    process.exit(1);
+}
+
 function option(argv, name) {
     const index = argv.indexOf(name);
     return index !== -1 && argv[index + 1]
@@ -27,15 +36,38 @@ function option(argv, name) {
 function binDir(argv, env) {
     const chosen = option(argv, "--dir");
     if (chosen !== null) {
-        return chosen;
+        return { dir: chosen, onPath: true };
     }
-    const onPath = new Set((env.PATH ?? "").split(path.delimiter));
-    const candidates = [
-        path.join(os.homedir(), ".local", "bin"),
+    const inPath = new Set((env.PATH ?? "").split(path.delimiter));
+    const localBin = path.join(os.homedir(), ".local", "bin");
+    const found = [
+        localBin,
         path.join(os.homedir(), "bin"),
         env.PNPM_HOME,
-    ].filter(Boolean);
-    return candidates.find((candidate) => onPath.has(candidate)) ?? null;
+    ].find((candidate) => candidate && inPath.has(candidate));
+    return { dir: found ?? localBin, onPath: found !== undefined };
+}
+
+/** What to add, and where, for the shell in use. The file is left for the person to edit. */
+function pathHint(env) {
+    const shell = path.basename(env.SHELL ?? "");
+    const bashFile =
+        process.platform === "darwin" ? "~/.bash_profile" : "~/.bashrc";
+    const file =
+        {
+            zsh: "~/.zshrc",
+            bash: bashFile,
+            fish: "~/.config/fish/config.fish",
+        }[shell] ?? "~/.profile";
+    const addition =
+        shell === "fish"
+            ? "fish_add_path ~/.local/bin"
+            : 'export PATH="$HOME/.local/bin:$PATH"';
+    return [
+        `~/.local/bin não está no PATH deste terminal. Ponha esta linha em ${file} e abra um terminal novo:`,
+        "",
+        `  ${addition}`,
+    ];
 }
 
 function checkoutVersion() {
@@ -93,24 +125,19 @@ async function link(dir, target) {
 }
 
 const cliArgs = process.argv.slice(2);
-const linkDir = binDir(cliArgs, process.env);
-if (linkDir === null) {
-    process.stderr.write(
-        "nenhuma pasta conhecida no PATH (~/.local/bin, ~/bin, $PNPM_HOME); rode de novo com --dir <pasta no PATH>\n"
-    );
-    process.exit(1);
-}
+const bin = binDir(cliArgs, process.env);
 const runnerHome =
     option(cliArgs, "--home") ??
     (process.env.AGENT_BOARD_RUNNER_HOME ||
         path.join(os.homedir(), ".agent-board-runner"));
 const installed = await installCopy(runnerHome);
-const linkFile = await link(linkDir, path.join(installed.app, "bin", COMMAND));
+const linkFile = await link(bin.dir, path.join(installed.app, "bin", COMMAND));
 process.stdout.write(
     [
         `${COMMAND} ${installed.version}`,
         `cópia em ${installed.app}; comando em ${linkFile}`,
         "terminais com start já abertos seguem na versão anterior até você reiniciá-los",
+        ...(bin.onPath ? [] : pathHint(process.env)),
         "",
     ].join("\n")
 );

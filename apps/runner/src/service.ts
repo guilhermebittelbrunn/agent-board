@@ -41,6 +41,9 @@ export type ServiceDeps = {
     user: string;
     homedir: string;
     xdgConfigHome: string | undefined;
+    wsl: boolean;
+    /** Whether systemd started this machine, which `/run/systemd/system` tells. */
+    systemdBooted: boolean;
 };
 
 export type ServiceReport = { ok: boolean; lines: string[] };
@@ -51,6 +54,7 @@ export const SERVICE_STOP_TIMEOUT_S = 60;
 export const SERVICE_RESTART_DELAY_S = 60;
 const BOOTOUT_POLL_MS = 500;
 const BOOTOUT_MARGIN_S = 5;
+const SYSTEMD_PROBE_TIMEOUT_MS = 5000;
 const MS_PER_SECOND = 1000;
 const PRIVATE_DIR_MODE = 0o700;
 const NODE_FLAGS = [
@@ -414,6 +418,39 @@ async function loadLinux(
     return null;
 }
 
+export type SystemdProblem = { what: string; fix: string };
+
+/**
+ * `show` answers even on a degraded system, where `is-system-running` exits non-zero and
+ * services still run.
+ */
+export async function userSystemdProblem(
+    deps: Pick<ServiceDeps, "exec" | "wsl" | "systemdBooted">
+): Promise<SystemdProblem | null> {
+    if (!deps.systemdBooted) {
+        return deps.wsl
+            ? {
+                  what: "o systemd está desligado neste WSL",
+                  fix: "Ponha systemd=true na seção [boot] de /etc/wsl.conf, rode wsl --shutdown no PowerShell e abra o Ubuntu de novo.",
+              }
+            : {
+                  what: "o systemd não está rodando nesta máquina",
+                  fix: "Deixe agent-board-runner start aberto num terminal.",
+              };
+    }
+    const shown = await deps.exec(
+        SYSTEMCTL,
+        ["--user", "show", "-p", "Version", "--value"],
+        SYSTEMD_PROBE_TIMEOUT_MS
+    );
+    return shown.code === 0
+        ? null
+        : {
+              what: `o systemd do seu usuário não respondeu (${shown.stderr.trim()})`,
+              fix: "Isso acontece em sessão aberta com su ou sudo: entre direto com o seu usuário e rode de novo.",
+          };
+}
+
 export async function installService(
     spec: ServiceSpec,
     deps: ServiceDeps
@@ -421,6 +458,16 @@ export async function installService(
     const refused = refusal(serviceInputProblem(spec));
     if (refused !== null) {
         return refused;
+    }
+    const systemd =
+        spec.platform === "linux" ? await userSystemdProblem(deps) : null;
+    if (systemd !== null) {
+        return {
+            ok: false,
+            lines: [
+                `${systemd.what}, então o serviço não foi instalado. ${systemd.fix}`,
+            ],
+        };
     }
     const holder = deps.holder(spec.runnerId);
     if (holder !== null && holder !== (await servicePid(spec, deps))) {

@@ -28,9 +28,11 @@ import {
     createHealthMonitor,
     describeHealth,
 } from "./health.ts";
+import { isWsl, NATIVE_WINDOWS_REFUSAL } from "./hostPlatform.ts";
 import { createInterruptHandler } from "./interrupt.ts";
 import { sweepKeptWorktrees, sweepLeftoverRuns } from "./leftovers.ts";
 import { acquireRunnerLock, runnerHolder } from "./lock.ts";
+import { checkGitCredential, machineNotices } from "./machineNotices.ts";
 import {
     BYTES_PER_GIB,
     DEFAULT_SLOTS,
@@ -43,6 +45,7 @@ import {
 } from "./poll.ts";
 import type { AgentCommand } from "./run-job.ts";
 import { removeWorktree, reportLeftovers } from "./run-job.ts";
+import { findOnPath } from "./sandbox.ts";
 import {
     type ExecResult,
     installService,
@@ -153,7 +156,7 @@ export const USAGE = [
     "",
     "Cada register adiciona um runner nesta máquina. Para rodar etapas ao mesmo tempo, use start --slots <n> ou inicie runners separados, cada um num terminal novo.",
     "service install deixa um runner rodando como serviço do sistema (launchd no macOS, systemd no Linux).",
-    "doctor confere Claude Code, login, git, gh e Node nesta máquina.",
+    "doctor confere Claude Code, login, git, gh, Node, credencial do GitHub, sandbox e systemd nesta máquina.",
 ].join("\n");
 
 const error = (message: string): ParsedArgs => ({ command: "error", message });
@@ -567,19 +570,36 @@ async function doctor(): Promise<number> {
     for (const line of describeHealth(health, now)) {
         say(line);
     }
+    const { exec, wsl, systemdBooted } = systemdDeps();
+    for (const line of await machineNotices({
+        exec,
+        wsl,
+        systemdBooted,
+        platform: process.platform,
+        find: (bin) => findOnPath(bin),
+        gitCredential: () => checkGitCredential(),
+    })) {
+        say(line);
+    }
     const blocked = blocksWork(health, now);
     if (blocked) {
         say(BLOCKED_NOTICE);
     }
     say(
-        "o serviço usa o PATH gravado no service install; a tela Minhas credenciais mostra o que o runner em execução enxerga"
+        "o serviço usa o PATH gravado no service install; a Configuração do board, em Runners, mostra o que o runner em execução enxerga"
     );
     return blocked ? 1 : 0;
 }
 
+const systemdDeps = () => ({
+    exec: execQuietly,
+    wsl: isWsl(process.platform, os.release(), process.env),
+    systemdBooted: existsSync("/run/systemd/system"),
+});
+
 function systemServiceDeps(home: string): ServiceDeps {
     return {
-        exec: execQuietly,
+        ...systemdDeps(),
         readFile: (file) => readFile(file, "utf8").catch(() => null),
         writeFile: async (file, content) => {
             // launchd refuses an agent whose plist others can write; 0644 is what it expects.
@@ -718,7 +738,10 @@ async function service(options: ServiceOptions): Promise<number> {
     );
 }
 
-export function main(argv: string[]): Promise<number> {
+export function main(
+    argv: string[],
+    platform: NodeJS.Platform = process.platform
+): Promise<number> {
     const parsed = parseArgs(argv);
     if (parsed.command === "error") {
         process.stderr.write(`${parsed.message}\n`);
@@ -727,6 +750,11 @@ export function main(argv: string[]): Promise<number> {
     if (parsed.command === "version") {
         process.stdout.write(`${runnerVersion()}\n`);
         return Promise.resolve(0);
+    }
+    // Before any credential is read: `list` converts the state of older runners on the way.
+    if (platform === "win32") {
+        process.stderr.write(`${NATIVE_WINDOWS_REFUSAL}\n`);
+        return Promise.resolve(1);
     }
     if (parsed.command === "register") {
         return register(parsed);
