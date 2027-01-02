@@ -629,8 +629,11 @@ runner roda no macOS, no Linux e no Windows pelo WSL2. **O Windows nativo não �
 ```bash
 brew install git gh
 touch ~/.zshrc && curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/master/install.sh | bash
-nvm install 22 && npm install -g pnpm@10        # num terminal novo
+# num terminal novo:
+nvm install 22 && npm install -g pnpm@10
 curl -fsSL https://claude.ai/install.sh | bash
+# o instalador do Claude Code não mexe no PATH:
+echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc && source ~/.zshrc
 claude auth login
 gh auth login --hostname github.com --git-protocol https --web && gh auth setup-git
 git clone https://github.com/guilhermebittelbrunn/agent-board.git && cd agent-board
@@ -640,15 +643,20 @@ pnpm install && pnpm --filter runner install-bin
 #### Linux
 
 Os comandos são para Ubuntu e Debian. Em outra distribuição, instale os mesmos programas pelo gerenciador dela.
+No Ubuntu 22.04, o `gh` do apt não aceita o `--git-protocol` do login abaixo; instale-o por <https://cli.github.com>.
 
 ```bash
 sudo apt-get update && sudo apt-get install -y git curl gh
 curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/master/install.sh | bash
-nvm install 22 && npm install -g pnpm@10        # num terminal novo
+# num terminal novo:
+nvm install 22 && npm install -g pnpm@10
 curl -fsSL https://claude.ai/install.sh | bash
+# o instalador do Claude Code não mexe no PATH:
+echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.bashrc && source ~/.bashrc
 claude auth login
 gh auth login --hostname github.com --git-protocol https --web && gh auth setup-git
-sudo apt-get install -y bubblewrap socat        # sandbox dos boards que o ligam
+# sandbox dos boards que o ligam:
+sudo apt-get install -y bubblewrap socat
 git clone https://github.com/guilhermebittelbrunn/agent-board.git && cd agent-board
 pnpm install && pnpm --filter runner install-bin
 ```
