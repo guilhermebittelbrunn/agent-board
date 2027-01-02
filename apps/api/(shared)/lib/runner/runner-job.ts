@@ -45,6 +45,7 @@ export function toRunnerJob(
         discovery: run.discoveryId,
         audit: run.auditId,
         setup: run.setupId,
+        cycle: run.cycleId,
         card: run.cardId,
     }[run.kind];
     return {
