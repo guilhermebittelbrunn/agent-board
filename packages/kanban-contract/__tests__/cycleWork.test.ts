@@ -3,6 +3,7 @@ import {
     CYCLE_WORK_STAGE_KEY,
     cycleWorkOpSchema,
     cycleWorkResultSchema,
+    integrationVerdict,
     nextCycleWork,
 } from "../src";
 
@@ -93,6 +94,119 @@ describe("nextCycleWork", () => {
         const finishing = { ...branch, phase: "finishing" as const };
         expect(next({ branch: finishing, items: [] })).toEqual({
             kind: "finish",
+        });
+    });
+});
+
+describe("integrationVerdict", () => {
+    const measuring = {
+        step: "measuring" as const,
+        queuedAt: "2027-01-02T00:00:00.000Z",
+        gateFailures: 0,
+        conflictRuns: 0,
+        headSha: null,
+        cycleSha: null,
+        error: null,
+    };
+    const commands = {
+        onConflict: "/resolve-conflicts",
+        onChecksFailed: "/fix-checks",
+    };
+    const conflict = { status: "conflict" as const, files: ["a.ts"] };
+    const gateFailed = {
+        status: "gate_failed" as const,
+        verification: {} as never,
+    };
+
+    it("merges the measured head against the cycle head it was measured with", () => {
+        const verdict = integrationVerdict(
+            measuring,
+            {
+                status: "ready",
+                headSha: sha,
+                baseSha: "b".repeat(SHA_LENGTH),
+                files: ["a.ts"],
+                verification: null,
+            },
+            commands
+        );
+
+        expect(verdict).toEqual({
+            kind: "merge",
+            headSha: sha,
+            cycleSha: "b".repeat(SHA_LENGTH),
+            files: ["a.ts"],
+        });
+    });
+
+    it("measures again in the same place when the branch moved", () => {
+        expect(
+            integrationVerdict(measuring, { status: "stale" }, commands)
+        ).toEqual({
+            kind: "requeue",
+            integration: { ...measuring, step: "queued" },
+        });
+    });
+
+    it("gives a conflict two sessions before the task leaves", () => {
+        expect(
+            integrationVerdict(
+                { ...measuring, conflictRuns: 1 },
+                conflict,
+                commands
+            )
+        ).toMatchObject({
+            kind: "fix",
+            command: "/resolve-conflicts",
+            integration: { step: "fixing", conflictRuns: 2 },
+        });
+        expect(
+            integrationVerdict(
+                { ...measuring, conflictRuns: 2 },
+                conflict,
+                commands
+            )
+        ).toEqual({ kind: "leave", code: "CYCLE_ITEM_CONFLICT" });
+    });
+
+    it("gives a failed gate one session, counting the failure that just happened", () => {
+        expect(
+            integrationVerdict(measuring, gateFailed, commands)
+        ).toMatchObject({
+            kind: "fix",
+            command: "/fix-checks",
+            integration: { step: "fixing", gateFailures: 1 },
+        });
+        expect(
+            integrationVerdict(
+                { ...measuring, gateFailures: 1 },
+                gateFailed,
+                commands
+            )
+        ).toEqual({ kind: "leave", code: "CYCLE_ITEM_GATE_FAILED" });
+    });
+
+    it("leaves at once when the stage has no command for it", () => {
+        expect(integrationVerdict(measuring, conflict, {})).toEqual({
+            kind: "leave",
+            code: "CYCLE_ITEM_CONFLICT",
+        });
+        expect(integrationVerdict(measuring, gateFailed, {})).toEqual({
+            kind: "leave",
+            code: "CYCLE_ITEM_GATE_FAILED",
+        });
+    });
+
+    it("takes the task out when the runner cannot push", () => {
+        expect(
+            integrationVerdict(
+                measuring,
+                { status: "error", message: "protected branch" },
+                commands
+            )
+        ).toEqual({
+            kind: "leave",
+            code: "CYCLE_ITEM_PULL_REQUEST_FAILED",
         });
     });
 });

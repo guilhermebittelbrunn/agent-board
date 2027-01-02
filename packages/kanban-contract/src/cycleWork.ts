@@ -141,3 +141,68 @@ export function nextCycleWork(cycle: CycleWorkInput): CycleNextWork {
     }
     return branch.phase === "finishing" ? { kind: "finish" } : NOTHING;
 }
+
+export const MAX_CYCLE_CONFLICT_RUNS = 2;
+export const MAX_CYCLE_GATE_FAILURES = 2;
+
+export type CycleIntegrationLeaveCode =
+    | "CYCLE_ITEM_CONFLICT"
+    | "CYCLE_ITEM_GATE_FAILED"
+    | "CYCLE_ITEM_PULL_REQUEST_FAILED";
+
+export type CycleIntegrationVerdict =
+    | { kind: "merge"; headSha: string; cycleSha: string; files: string[] }
+    | { kind: "requeue"; integration: CycleIntegration }
+    | { kind: "fix"; command: string; integration: CycleIntegration }
+    | { kind: "leave"; code: CycleIntegrationLeaveCode };
+
+/**
+ * What a measured integration means for the task. `commands` come from the pull request stage; a
+ * task keeps its place in the queue while it is measured again or fixed.
+ */
+export function integrationVerdict(
+    integration: CycleIntegration,
+    result: CycleWorkResult,
+    commands: { onConflict?: string; onChecksFailed?: string }
+): CycleIntegrationVerdict {
+    if (result.status === "ready") {
+        return {
+            kind: "merge",
+            headSha: result.headSha,
+            cycleSha: result.baseSha,
+            files: result.files,
+        };
+    }
+    if (result.status === "stale") {
+        return {
+            kind: "requeue",
+            integration: { ...integration, step: "queued" },
+        };
+    }
+    if (result.status === "error") {
+        return { kind: "leave", code: "CYCLE_ITEM_PULL_REQUEST_FAILED" };
+    }
+    if (result.status === "conflict") {
+        const command = commands.onConflict;
+        return command && integration.conflictRuns < MAX_CYCLE_CONFLICT_RUNS
+            ? {
+                  kind: "fix",
+                  command,
+                  integration: {
+                      ...integration,
+                      step: "fixing",
+                      conflictRuns: integration.conflictRuns + 1,
+                  },
+              }
+            : { kind: "leave", code: "CYCLE_ITEM_CONFLICT" };
+    }
+    const command = commands.onChecksFailed;
+    const gateFailures = integration.gateFailures + 1;
+    return command && gateFailures < MAX_CYCLE_GATE_FAILURES
+        ? {
+              kind: "fix",
+              command,
+              integration: { ...integration, step: "fixing", gateFailures },
+          }
+        : { kind: "leave", code: "CYCLE_ITEM_GATE_FAILED" };
+}
