@@ -177,6 +177,8 @@ export const sharedUtilsTranslations = {
                 "Este tipo de arquivo não tem leitura no board. Abra no GitHub para ver.",
             CARD_RUN_ACTIVE:
                 "Este card já está rodando uma etapa. Pare a execução ou espere ela terminar.",
+            CARD_INTEGRATED_IN_CYCLE:
+                "Esta tarefa já está na branch de um ciclo. Para mexer nela, retire a tarefa do ciclo.",
             CARD_RUN_NOT_ACTIVE: "Este card não está rodando nenhuma etapa.",
             LIVE_COMMENT_CLOUD_RUN:
                 "Esta etapa roda na nuvem e não recebe mensagens. Publique como comentário.",
