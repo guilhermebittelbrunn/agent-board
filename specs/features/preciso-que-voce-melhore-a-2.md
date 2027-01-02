@@ -16,16 +16,16 @@ updated: 2027-01-01
 # Instalação do runner por sistema operacional, com correções para Linux e Windows
 
 > **Resumo**
-> - **O quê:** o passo a passo de ligar um runner ganha abas macOS, Linux e Windows, cada uma só com os comandos daquele sistema. O instalador e o serviço deixam de falhar em Linux sem preparo, o Windows passa a ter um caminho definido e a tela ganha uma seção de problemas comuns com a solução de cada um.
+> - **O quê:** o passo a passo de ligar um runner ganha abas macOS, Linux e Windows, cada uma só com os comandos daquele sistema. O instalador e o serviço deixam de falhar em Linux sem preparo, o Windows passa a ser atendido pelo WSL2 e a tela ganha uma seção de problemas comuns com a solução de cada um.
 > - **Por quê:** a tela mostra um roteiro único, escrito para macOS. No Linux o primeiro comando pode falhar, e no Windows o runner não funciona, sem que nada avise.
 > - **Status:** `proposed` · valor alto · esforço M · time
-> - **Próximo passo:** responder às perguntas em aberto no card. A resposta sobre o Windows pode mudar o esforço para G.
+> - **Próximo passo:** `/analyze preciso-que-voce-melhore-a-2`
 
 ## Problema
 
 Quem liga um runner segue seis passos iguais para qualquer máquina. As diferenças entre sistemas cabem em duas frases dentro do passo do serviço. O passo de instalação pede "um clone do agent-board", mas não diz como clonar.
 
-No Linux, o instalador para quando `~/.local/bin` não está no `PATH`. Mesmo instalado, o runner pode não conseguir clonar o repositório, porque o git não tem onde buscar a credencial do GitHub. No Windows, o comando instalado é um script de shell Unix e o runner depende de recursos que o Windows não tem. A pessoa descobre isso por um erro cru do Node.
+No Linux, o instalador para quando `~/.local/bin` não está no `PATH`. Mesmo instalado, o runner pode não conseguir clonar o repositório, porque o git não tem onde buscar a credencial do GitHub. No Windows, o comando instalado é um script de shell Unix e o runner depende de recursos que o Windows não tem. A pessoa descobre isso por um erro cru do terminal ou do Node. Já aconteceu com quem pediu esta spec: a instalação falhou no Windows, fora do WSL. A mensagem exata não foi registrada.
 
 Cada falha dessas hoje se resolve lendo código ou o [`SETUP.md`](../../docs/SETUP.md). A tela não ajuda.
 
@@ -48,7 +48,9 @@ Cada falha dessas hoje se resolve lendo código ou o [`SETUP.md`](../../docs/SET
 
 **Windows nativo** (leitura do código; nada foi executado em Windows)
 
-- `apps/runner/bin/agent-board-runner`: script `#!/bin/sh`, ligado por link simbólico (`install-bin.mjs:91`).
+- `runnerCommands.ts:7`: o comando de instalar encadeia com `&&`, que o PowerShell só aceita a partir da versão 7. No Windows PowerShell 5.1, a linha falha antes de chegar ao código do runner.
+- `install-bin.mjs:113-114`: a cópia do runner é gravada antes do link. Por padrão, só administradores podem criar link simbólico no Windows. Sem essa permissão, a instalação falha no meio e deixa a cópia no disco.
+- `apps/runner/bin/agent-board-runner`: script `#!/bin/sh`, ligado por link simbólico (`install-bin.mjs:91`). Mesmo com o link criado, o Windows não o executa.
 - `cli.ts:672-676`: `service` responde "só existe no macOS e no Linux".
 - `supervisor.ts:98-104` e `:209-218`: encerrar a etapa depende de matar o grupo de processos, o que o Windows não aceita. O plano B do código encerra só o processo principal, e as ferramentas abertas por ele podem continuar rodando.
 - `run-job.ts:216` e `stage-gate.ts:59`: o setup e o `verify` do board rodam com `sh -c`.
@@ -65,11 +67,13 @@ Consultadas em 2027-01-01.
 - [Problemas de instalação do Claude Code](https://code.claude.com/docs/en/troubleshoot-install): `PATH` e Node do Windows usado por engano dentro do WSL.
 - [systemd no WSL](https://learn.microsoft.com/en-us/windows/wsl/systemd): exige WSL 0.67.6 ou mais novo e `systemd=true` em `/etc/wsl.conf`; já vem ligado no Ubuntu atual. Serviços do systemd não mantêm a instância do WSL aberta.
 - [`child_process`](https://nodejs.org/api/child_process.html) e [`process.kill`](https://nodejs.org/api/process.html) do Node: limites com arquivos `.cmd` e grupos de processos no Windows.
+- [Encadeamento no PowerShell](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_pipeline_chain_operators): `&&` existe a partir do PowerShell 7.
+- [Permissão para criar links simbólicos no Windows](https://learn.microsoft.com/en-us/windows/security/threat-protection/security-policy-settings/create-symbolic-links): por padrão, só do grupo de administradores.
 - Specs entregues: [`runner-service`](../../docs/features/runner-service/spec.md), que deixou o Windows fora e o systemd sem medição, e [`runner-sandbox`](../../docs/features/runner-sandbox/spec.md).
 
 ## Proposta — corte de MVP
 
-O corte abaixo segue as recomendações das perguntas em aberto.
+Decisões de quem pediu, em 2027-01-01: o Windows é atendido pelo WSL2, com recusa clara fora dele, e os problemas comuns ficam na tela de runners, filtrados pela aba aberta.
 
 **1. Abas por sistema**
 
@@ -78,7 +82,7 @@ O corte abaixo segue as recomendações das perguntas em aberto.
 - [ ] A instalação começa pelo comando que clona o agent-board, e os pré-requisitos trazem o comando de instalar o Claude Code e o de ligar o git ao GitHub.
 - [ ] Trocar de aba não apaga o código de registro gerado nem reinicia o prazo dele.
 - [ ] A aba Linux cobre o que o sandbox precisa e como o serviço sobe antes do login.
-- [ ] A aba Windows começa pelo WSL2 e diz que todos os comandos seguintes rodam dentro dele. Ela avisa que o serviço só roda enquanto o WSL estiver aberto.
+- [ ] A aba Windows começa pelo WSL2: o comando de instalar, o de conferir que a versão é a 2 e o de abrir o Ubuntu. Esse passo é o único que roda no PowerShell, e a aba diz isso. Os comandos seguintes rodam dentro do WSL, e cada bloco mostra em qual dos dois terminais colar. Ela avisa que o serviço só roda enquanto o WSL estiver aberto.
 
 **2. Correções no Linux (valem também dentro do WSL2)**
 
@@ -89,6 +93,7 @@ O corte abaixo segue as recomendações das perguntas em aberto.
 **3. Windows nativo**
 
 - [ ] `install-bin`, `register`, `start` e `service` param no início quando rodam direto no Windows, sem gravar nada, com uma mensagem que manda usar o WSL2. `doctor` diz a mesma coisa.
+- [ ] A recusa não alcança o Windows PowerShell 5.1, que rejeita a linha com `&&` antes de rodar qualquer comando. Esse caso é coberto pela aba Windows e pelo primeiro item dos problemas comuns dela, com o sintoma do PowerShell e o da recusa.
 
 **4. Problemas comuns**
 
@@ -99,7 +104,7 @@ O corte abaixo segue as recomendações das perguntas em aberto.
 |---------|-----------|
 | Todos | comando `agent-board-runner` não encontrado; git sem credencial para o GitHub; Claude Code ausente ou sem login; versão antiga do Node; código de registro vencido; runner já aberto num terminal ao instalar o serviço; serviço parado depois de trocar a versão do Node |
 | Linux | systemd do usuário indisponível; serviço que para ao sair da sessão; `bubblewrap` ou `socat` ausentes; AppArmor do Ubuntu bloqueando o sandbox |
-| Windows | comando rodado fora do WSL; WSL 1 em vez do WSL 2; systemd desligado no WSL; Node do Windows usado dentro do WSL; clone em `/mnt/c`, que fica lento; runner offline porque o WSL fechou |
+| Windows | comando rodado fora do WSL (PowerShell recusa o `&&`, ou o runner recusa o Windows), que abre a lista; WSL 1 em vez do WSL 2; systemd desligado no WSL; Node do Windows usado dentro do WSL; clone em `/mnt/c`, que fica lento; runner offline porque o WSL fechou |
 
 - [ ] Os comandos citados no meio dos textos desta tela aparecem com formatação de código. Isso fecha o achado A41 do [`AUDIT.md`](../reference/AUDIT.md).
 - [ ] O `SETUP.md` descreve o caminho de cada sistema e diz que o Windows nativo não é suportado.
@@ -135,7 +140,8 @@ O corte abaixo segue as recomendações das perguntas em aberto.
 
 - Num Ubuntu sem `~/.local/bin` no `PATH`, o instalador termina com sucesso. Depois de aplicar a linha impressa, `agent-board-runner version` responde num terminal novo.
 - Numa máquina sem systemd, `service install` explica o que fazer e não deixa arquivo de unit no disco.
-- No Windows nativo, nenhum comando do runner deixa arquivo para trás, e a mensagem cita o WSL2.
+- No Windows nativo, `install-bin`, `register`, `start` e `service` não deixam arquivo para trás, e a mensagem cita o WSL2. Um teste que simula a plataforma prova isso sem precisar de um Windows.
+- Na aba Windows, o primeiro problema da lista é o comando rodado fora do WSL, e cada bloco de comando diz em qual terminal colar.
 - Abrir a tela num user agent de Windows, Linux ou macOS seleciona a aba correspondente.
 - Com um código gerado, trocar de aba mantém o mesmo código e o mesmo prazo.
 - Cada problema da tabela aparece na aba certa, com sintoma, causa e solução.
@@ -143,6 +149,4 @@ O corte abaixo segue as recomendações das perguntas em aberto.
 
 ## Perguntas em aberto
 
-- **Até onde vai o suporte a Windows?** Define as seções 1 (aba Windows), 3 e 4 (linha Windows), o "Fora do corte" e o esforço. **Recomendação:** WSL2, com recusa clara no Windows nativo.
-- **Onde fica a seção de problemas comuns?** Define a seção 4 da proposta. **Recomendação:** na própria tela de runners, filtrada pela aba aberta.
-- **Que falhas você já viu no Linux ou no Windows?** Define o que as seções 2 e 3 precisam cobrir além do que a leitura do código mostrou.
+Nenhuma. Se a mensagem de erro vista no Windows aparecer num comentário do card, ela entra como sintoma no primeiro problema da aba Windows.
