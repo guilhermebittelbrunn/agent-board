@@ -9,6 +9,7 @@ import {
     type DeliveryRevert,
     deliveryRevertStatus,
     hasPendingSplit,
+    isIntegratedInCycle,
     isOnACycleBranch,
     type ReopenPlacement,
     type RunPerson,
@@ -82,7 +83,8 @@ export type CardMoveResult =
           code:
               | "CARD_NOT_FOUND"
               | "CARD_RUN_ACTIVE"
-              | "CARD_DRAFT_NOT_APPROVED";
+              | "CARD_DRAFT_NOT_APPROVED"
+              | "CARD_INTEGRATED_IN_CYCLE";
       };
 
 export type CardDiscardResult =
@@ -550,6 +552,13 @@ class CardRepository extends BaseRepository<CardRecord> {
             }
             if (isLiveRun(data.activeRunId)) {
                 return "CARD_RUN_ACTIVE" as const;
+            }
+            // The card may have been integrated after the caller read it.
+            if (
+                patch.movedByUserId !== null &&
+                isIntegratedInCycle(data as Pick<CardRecord, "cycleWork">)
+            ) {
+                return "CARD_INTEGRATED_IN_CYCLE" as const;
             }
             transaction.update(ref, {
                 lane: patch.lane,
