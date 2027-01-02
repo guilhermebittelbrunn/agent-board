@@ -82,7 +82,7 @@ describe("driveCycle", () => {
 });
 
 describe("endCycleRun", () => {
-    const end = (endReason: "runner_lost" | "agent") =>
+    const end = (endReason: "runner_lost" | "stopped") =>
         endCycleRun({
             board,
             runId: "r1",
