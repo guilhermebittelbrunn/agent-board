@@ -6,15 +6,18 @@ import {
     CYCLE_ORIGINS,
     CYCLE_STATUSES,
     CYCLE_UNTIL,
+    type CycleBranch,
     type CycleEndReason,
     type CycleExecutorFallback,
     type CycleExecutorPlanEntry,
+    type CycleItemProgress,
     type CycleItemState,
     type CycleItemStatus,
     type CycleOnFailure,
     type CycleOptions,
     type CycleOrigin,
     type CycleQueueChange,
+    type CycleStartMode,
     type CycleStatus,
     type CycleUntil,
     REQUESTED_EXECUTORS,
@@ -24,6 +27,14 @@ import {
 import type { CycleDTO } from "@repo/sdk/src/types";
 import type { AllOptional } from "@repo/shared/utils";
 import { normalizeFirestoreInstant } from "@repo/shared/utils";
+import {
+    deliveryRevertDocument,
+    pullRequestDocument,
+    toDeliveryRevert,
+    toPullRequest,
+    toPullRequestDTO,
+} from "./card.mapper";
+import { toCycleBranch, toItemProgress } from "./cycle-branch.mapper";
 import Mapper from "./Mapper";
 import { toRunPerson } from "./run.mapper";
 
@@ -31,11 +42,12 @@ export const CYCLE_TABLE = "cycle";
 
 export type CycleFirestoreRow = Record<string, unknown> & { id: string };
 
-export type CycleItemRecord = CycleItemState & {
-    cardId: string;
-    title: string;
-    removedBy: RunPerson | null;
-};
+export type CycleItemRecord = CycleItemState &
+    Partial<CycleItemProgress> & {
+        cardId: string;
+        title: string;
+        removedBy: RunPerson | null;
+    };
 
 export type CycleQueueChangeRecord = CycleQueueChange & {
     by: RunPerson;
@@ -56,6 +68,11 @@ export type CycleRecord = {
     queueChanges: CycleQueueChangeRecord[];
     startedBy: RunPerson;
     stoppedBy: RunPerson | null;
+    /** `null` on a cycle whose tasks keep their own branch and pull request. */
+    branch?: CycleBranch | null;
+    startMode?: CycleStartMode;
+    /** Why a queued cycle could not start on its turn. */
+    startError?: { code: string; at: string } | null;
     pausedAt: string | null;
     pausedBy: RunPerson | null;
     startedAt: string | null;
@@ -80,6 +97,9 @@ const PERSISTED_KEYS = [
     "pausedBy",
     "startedAt",
     "finishedAt",
+    "branch",
+    "startMode",
+    "startError",
 ] as const;
 
 const asRecord = (value: unknown): Record<string, unknown> =>
@@ -173,6 +193,7 @@ function toItem(value: unknown): CycleItemRecord | null {
         endedAt: instantOrNull(item.endedAt),
         contendsOn: textList(item.contendsOn),
         removedBy: toRunPerson(item.removedBy),
+        ...toItemProgress(item),
     };
 }
 
@@ -195,6 +216,12 @@ function toQueueChange(value: unknown): CycleQueueChangeRecord | null {
         : null;
 }
 
+function toStartError(value: unknown): CycleRecord["startError"] {
+    const error = asRecord(value);
+    const code = textOrNull(error.code);
+    return code === null ? null : { code, at: instantOrNull(error.at) ?? "" };
+}
+
 const toDate = (iso: string | null): Date | null =>
     iso === null ? null : new Date(iso);
 
@@ -204,7 +231,28 @@ export const cycleItemsDocument = (items: CycleItemRecord[]) =>
         ...item,
         startedAt: toDate(item.startedAt),
         endedAt: toDate(item.endedAt),
+        ...(item.integration
+            ? {
+                  integration: {
+                      ...item.integration,
+                      queuedAt: toDate(item.integration.queuedAt || null),
+                  },
+              }
+            : {}),
     }));
+
+/** The stored shape of `branch`, with every instant as a `Date`. */
+export const cycleBranchDocument = (branch: CycleBranch) => ({
+    ...branch,
+    request: branch.request && {
+        ...branch.request,
+        at: new Date(branch.request.at),
+    },
+    pullRequest: branch.pullRequest && pullRequestDocument(branch.pullRequest),
+    error: branch.error && { ...branch.error, at: new Date(branch.error.at) },
+    revert: branch.revert && deliveryRevertDocument(branch.revert),
+    log: branch.log.map((entry) => ({ ...entry, at: new Date(entry.at) })),
+});
 
 export const cycleQueueChangesDocument = (changes: CycleQueueChangeRecord[]) =>
     changes.map((change) => ({ ...change, at: new Date(change.at) }));
@@ -242,6 +290,12 @@ class CycleMapper extends Mapper<CycleFirestoreRow, CycleRecord> {
                 login: "",
             },
             stoppedBy: toRunPerson(record.stoppedBy),
+            branch: toCycleBranch(record.branch, {
+                pullRequest: toPullRequest,
+                revert: toDeliveryRevert,
+            }),
+            startMode: record.startMode === "queue" ? "queue" : "now",
+            startError: toStartError(record.startError),
             pausedAt: instantOrNull(record.pausedAt),
             pausedBy: toRunPerson(record.pausedBy),
             startedAt: instantOrNull(record.startedAt),
@@ -268,6 +322,27 @@ class CycleMapper extends Mapper<CycleFirestoreRow, CycleRecord> {
 
 export const cycleMapper = new CycleMapper();
 
+function toCycleBranchDTO(branch: CycleBranch | null): CycleDTO["branch"] {
+    if (branch === null) {
+        return null;
+    }
+    const {
+        activeRunId,
+        request,
+        gateFailures: _gateFailures,
+        conflictRuns: _conflictRuns,
+        pullRequest,
+        revert: _revert,
+        ...visible
+    } = branch;
+    return {
+        ...visible,
+        working: activeRunId !== null,
+        requested: request?.kind ?? null,
+        pullRequest: toPullRequestDTO(pullRequest),
+    };
+}
+
 export function toCycleDTO(cycle: CycleRecord): CycleDTO {
     return {
         id: cycle.id,
@@ -277,12 +352,17 @@ export function toCycleDTO(cycle: CycleRecord): CycleDTO {
         origin: cycle.origin,
         options: cycle.options,
         executorPlan: cycle.executorPlan,
-        items: cycle.items.map(({ cardId: _cardId, removedBy, ...item }) => ({
-            ...item,
-            removedByLogin: removedBy?.login ?? null,
-        })),
+        items: cycle.items.map(
+            ({ cardId: _cardId, removedBy, files: _files, ...item }) => ({
+                ...item,
+                removedByLogin: removedBy?.login ?? null,
+            })
+        ),
         startedByLogin: cycle.startedBy.login,
         stoppedByLogin: cycle.stoppedBy?.login ?? null,
+        branch: toCycleBranchDTO(cycle.branch ?? null),
+        startMode: cycle.startMode ?? "now",
+        startError: cycle.startError ?? null,
         pausedAt: cycle.pausedAt,
         pausedByLogin: cycle.pausedBy?.login ?? null,
         startedAt: cycle.startedAt,

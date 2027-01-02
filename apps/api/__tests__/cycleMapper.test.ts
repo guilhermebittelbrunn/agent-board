@@ -1,6 +1,7 @@
 import { Timestamp } from "firebase-admin/firestore";
 import { describe, expect, it } from "vitest";
 import {
+    cycleBranchDocument,
     cycleItemsDocument,
     cycleMapper,
     cycleQueueChangesDocument,
@@ -8,6 +9,67 @@ import {
 } from "@/(shared)/mappers/cycle.mapper";
 
 const AT = "2026-11-27T22:00:00.000Z";
+
+describe("cycleMapper and the cycle branch", () => {
+    const readBack = (document: Record<string, unknown>) =>
+        cycleMapper.toDTO({ id: "c1", boardId: "b1", ...document });
+
+    it("reads a cycle written before branches as one without", () => {
+        const cycle = readBack({
+            items: [{ slug: "alpha", status: "pending" }],
+        });
+
+        expect(cycle).toMatchObject({
+            branch: null,
+            startMode: "now",
+            startError: null,
+        });
+        expect(cycle.items[0]).toMatchObject({
+            dependsOn: [],
+            merges: [],
+            integration: null,
+            redo: null,
+        });
+    });
+
+    it("keeps a branch and an integration through a write and a read", () => {
+        const branch = {
+            name: "cycle/2026-11-27-abcdef",
+            phase: "finishing" as const,
+            activeRunId: "r1",
+            request: { kind: "finish" as const, slugs: [], by: "u1", at: AT },
+            gateFailures: 1,
+            conflictRuns: 0,
+            pullRequest: null,
+            error: { code: "CYCLE_FINISH_FAILED", at: AT, slugs: ["alpha"] },
+            isolatedRevert: null,
+            revert: null,
+            log: [{ kind: "opened", params: { number: 3 }, at: AT }],
+        };
+        const integration = {
+            step: "measuring" as const,
+            queuedAt: AT,
+            gateFailures: 1,
+            conflictRuns: 0,
+            headSha: null,
+            cycleSha: "abc",
+            error: null,
+        };
+        const stored = readBack({ items: [{ slug: "alpha" }] });
+
+        const cycle = readBack({
+            branch: cycleBranchDocument(branch),
+            items: cycleItemsDocument([{ ...stored.items[0], integration }]),
+        });
+
+        expect(cycle.branch).toEqual(branch);
+        expect(cycle.items[0].integration).toEqual(integration);
+        expect(toCycleDTO(cycle).branch).toMatchObject({
+            working: true,
+            requested: "finish",
+        });
+    });
+});
 
 describe("cycleMapper", () => {
     it("turns timestamps into ISO, at the top and on each item", () => {
@@ -107,6 +169,12 @@ describe("cycleMapper", () => {
                 endedAt: null,
                 contendsOn: [],
                 removedBy: null,
+                dependsOn: [],
+                files: [],
+                merges: [],
+                reverts: [],
+                integration: null,
+                redo: null,
             },
         ]);
         expect(cycle.startedBy).toEqual({ userId: "", login: "" });

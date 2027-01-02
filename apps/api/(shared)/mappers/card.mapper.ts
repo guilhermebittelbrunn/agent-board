@@ -8,6 +8,7 @@ import {
     CARD_STATES,
     type CardActiveRun,
     type CardBlocker,
+    type CardCycleWork,
     type CardDiscard,
     type CardLane,
     type CardLastRun,
@@ -67,6 +68,7 @@ import type {
 } from "@repo/sdk/src/types";
 import type { AllOptional } from "@repo/shared/utils";
 import { normalizeFirestoreInstant } from "@repo/shared/utils";
+import { toCardCycleWork } from "./cycle-branch.mapper";
 import Mapper from "./Mapper";
 import { toRunPerson } from "./run.mapper";
 
@@ -108,6 +110,8 @@ export type CardRecord = Omit<
 > & {
     startOnRelease?: CardStartOnReleaseRecord | null;
     deliveryRevert?: DeliveryRevert | null;
+    /** Absent on a card never worked in a cycle branch. */
+    cycleWork?: CardCycleWork | null;
     request: CardRequestRecord | null;
     split?: RequestSplit | null;
     pullRequest: CardPullRequest | null;
@@ -155,6 +159,7 @@ const PERSISTED_KEYS = [
     "pullRequestError",
     "deliveryRevert",
     "cycleId",
+    "cycleWork",
     "startOnRelease",
     "movedAt",
     "movedByUserId",
@@ -711,7 +716,7 @@ function toBaseCheckFailure(value: unknown): BaseCheckFailure | null {
     };
 }
 
-function toPullRequest(value: unknown): CardPullRequest | null {
+export function toPullRequest(value: unknown): CardPullRequest | null {
     const pr = asRecord(value);
     if (typeof pr.number !== "number" || !Number.isInteger(pr.number)) {
         return null;
@@ -841,7 +846,7 @@ function toPullRequestError(value: unknown): CardPullRequestErrorDTO | null {
         : { code, at: normalizeFirestoreInstant(error.at) };
 }
 
-function toDeliveryRevert(value: unknown): DeliveryRevert | null {
+export function toDeliveryRevert(value: unknown): DeliveryRevert | null {
     const revert = asRecord(value);
     if (
         typeof revert.deliveryNumber !== "number" ||
@@ -941,6 +946,7 @@ class CardMapper extends Mapper<CardFirestoreRow, CardRecord> {
             pullRequestSyncedAt: instantOrNull(record.pullRequestSyncedAt),
             pullRequestCheckedAt: instantOrNull(record.pullRequestCheckedAt),
             cycleId: textOrNull(record.cycleId),
+            cycleWork: toCardCycleWork(record.cycleWork),
             coverImage: toCoverImage(record.coverImage),
             startOnRelease: toStartOnRelease(record.startOnRelease),
             artifactUploads: toArtifactUploads(record.artifactUploads),
@@ -977,7 +983,7 @@ class CardMapper extends Mapper<CardFirestoreRow, CardRecord> {
 
 export const cardMapper = new CardMapper();
 
-function toPullRequestDTO(
+export function toPullRequestDTO(
     pullRequest: CardPullRequest | null
 ): CardDTO["pullRequest"] {
     if (pullRequest === null) {
@@ -1050,6 +1056,7 @@ export function toCardDTO(
         startOnRelease,
         split,
         deliveryRevert,
+        cycleWork: _cycleWork,
         ...dto
     } = card;
     return {

@@ -1,4 +1,6 @@
 import {
+    type CycleWorkOp,
+    cycleWorkOpSchema,
     isAutomaticResume,
     REQUESTED_EXECUTORS,
     type RequestedExecutor,
@@ -92,6 +94,10 @@ export type RunRecord = {
     triggeredBy: RunPerson;
     /** The cycle the run belongs to, copied from the card when the run is queued. */
     cycleId: string | null;
+    /** Where the task branch is born, copied when queued; `null` means the configured base branch. */
+    workBase?: string | null;
+    /** Only on a run of kind `cycle`. */
+    cycleWork?: CycleWorkOp | null;
     /** What the person who triggered asked for; `executor` is who ran it. */
     requestedExecutor: RequestedExecutor;
     modelOverride: RunModelChoice | null;
@@ -341,6 +347,9 @@ class RunMapper extends Mapper<RunFirestoreRow, RunRecord> {
                 login: "",
             },
             cycleId: textOrNull(record.cycleId),
+            workBase: textOrNull(record.workBase),
+            cycleWork:
+                cycleWorkOpSchema.safeParse(record.cycleWork).data ?? null,
             requestedExecutor: oneOf(
                 REQUESTED_EXECUTORS,
                 record.requestedExecutor,
