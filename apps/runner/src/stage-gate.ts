@@ -1,17 +1,11 @@
-import { spawn } from "node:child_process";
-import { stripVTControlCharacters } from "node:util";
 import type { StageVerification, StageVerify } from "@repo/kanban-contract";
-import { formatElapsed, redactHome } from "./report.ts";
-import { maskSecrets } from "./secret-mask.ts";
-import { trackGroup, untrackGroup } from "./supervisor.ts";
+import { type CommandResult, startCommand, treatOutput } from "./measure.ts";
+import { formatElapsed } from "./report.ts";
 
-/** Copies of the limits in `@repo/kanban-contract` (see `config.ts`). */
-export const VERIFICATION_OUTPUT_MAX = 8000;
+/** Copy of the limit in `@repo/kanban-contract` (see `config.ts`). */
 export const VERIFICATION_MAX_FAILURES = 2;
 
 const DEADLINE_RESERVE_MS = 60_000;
-const KILL_GRACE_MS = 5000;
-const OUTPUT_BUFFER_MAX = 65_536;
 const REPORT_ATTEMPTS = 3;
 const REPORT_TIMEOUT_MS = 10_000;
 const MS_PER_MINUTE = 60_000;
@@ -38,94 +32,6 @@ export type StageGateInput = {
     onSpawn?: (pid: number) => void;
     killGraceMs?: number;
 };
-
-type CommandResult = {
-    exitCode: number | null;
-    timedOut: boolean;
-    output: string;
-};
-
-/** Masked before the cut, so a token split by it never slips under a pattern's minimum length. */
-const treatOutput = (raw: string): string =>
-    maskSecrets(redactHome(stripVTControlCharacters(raw))).slice(
-        -VERIFICATION_OUTPUT_MAX
-    );
-
-function startCommand(
-    input: StageGateInput,
-    timeoutMs: number
-): { done: Promise<CommandResult>; stop: () => void } {
-    const graceMs = input.killGraceMs ?? KILL_GRACE_MS;
-    const child = spawn("sh", ["-c", input.verify.command], {
-        cwd: input.worktreeDir,
-        env: input.env,
-        stdio: ["ignore", "pipe", "pipe"],
-        detached: true,
-    });
-    const { pid } = child;
-    if (pid !== undefined) {
-        trackGroup(pid);
-        input.onSpawn?.(pid);
-    }
-    const signalGroup = (name: NodeJS.Signals) => {
-        if (pid === undefined) {
-            return;
-        }
-        try {
-            process.kill(-pid, name);
-        } catch {
-            // The group is already gone.
-        }
-    };
-
-    let output = "";
-    for (const stream of [child.stdout, child.stderr]) {
-        stream.setEncoding("utf8");
-        stream.on("data", (chunk: string) => {
-            output = (output + chunk).slice(-OUTPUT_BUFFER_MAX);
-        });
-    }
-
-    let timedOut = false;
-    let killTimer: NodeJS.Timeout | undefined;
-    let drainTimer: NodeJS.Timeout | undefined;
-    const stop = () => {
-        signalGroup("SIGTERM");
-        killTimer ??= setTimeout(() => signalGroup("SIGKILL"), graceMs);
-    };
-    const timeoutTimer = setTimeout(() => {
-        timedOut = true;
-        stop();
-    }, timeoutMs);
-
-    const done = new Promise<CommandResult>((resolve) => {
-        const finish = (exitCode: number | null) => {
-            clearTimeout(timeoutTimer);
-            clearTimeout(killTimer);
-            clearTimeout(drainTimer);
-            if (pid !== undefined) {
-                untrackGroup(pid);
-            }
-            resolve({
-                exitCode: timedOut ? null : exitCode,
-                timedOut,
-                output,
-            });
-        };
-        // A test server the command left behind would outlive it and hold the output open.
-        child.on("exit", () => {
-            clearTimeout(timeoutTimer);
-            signalGroup("SIGKILL");
-            drainTimer = setTimeout(() => {
-                child.stdout.destroy();
-                child.stderr.destroy();
-            }, graceMs);
-        });
-        child.on("error", () => finish(null));
-        child.on("close", (code) => finish(code));
-    });
-    return { done, stop };
-}
 
 function withTimeout(work: Promise<void>, ms: number): Promise<void> {
     let timer: NodeJS.Timeout | undefined;
@@ -228,7 +134,16 @@ export function createStageGate(input: StageGateInput): StageGate {
         }
         input.log(`verificação começou: ${input.verify.command}`);
         const startedAt = Date.now();
-        const command = startCommand(input, budgetMs);
+        const command = startCommand(
+            {
+                command: input.verify.command,
+                cwd: input.worktreeDir,
+                env: input.env,
+                onSpawn: input.onSpawn,
+                killGraceMs: input.killGraceMs,
+            },
+            budgetMs
+        );
         stopCommand = command.stop;
         const result = await command.done;
         stopCommand = null;

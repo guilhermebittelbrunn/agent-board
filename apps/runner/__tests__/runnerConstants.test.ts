@@ -44,6 +44,7 @@ import {
     MAX_VERIFY_TIMEOUT_MINUTES,
     RUN_KINDS,
 } from "../src/job.ts";
+import { VERIFICATION_OUTPUT_MAX } from "../src/measure.ts";
 import {
     IDLE_AFTER_MS,
     IDLE_POLL_MS,
@@ -61,10 +62,7 @@ import {
     RUN_SESSION_TOOL_DETAIL_MAX,
     RUN_SESSION_TOOL_NAME_MAX,
 } from "../src/secret-mask.ts";
-import {
-    VERIFICATION_MAX_FAILURES,
-    VERIFICATION_OUTPUT_MAX,
-} from "../src/stage-gate.ts";
+import { VERIFICATION_MAX_FAILURES } from "../src/stage-gate.ts";
 import { DEFAULT_HEARTBEAT_MS } from "../src/supervisor.ts";
 import {
     MAX_UNPUSHED_FILE_LENGTH,
