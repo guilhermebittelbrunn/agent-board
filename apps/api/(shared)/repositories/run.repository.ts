@@ -2,6 +2,7 @@ import {
     type BacklogAuditStatus,
     backlogAuditBranch,
     type CardActiveRun,
+    type CardCycleWork,
     type CardDiscard,
     type CardEventAuthor,
     type CardLane,
@@ -70,6 +71,7 @@ import {
 } from "../mappers/card-event.mapper";
 import {
     CYCLE_TABLE,
+    type CycleItemRecord,
     type CycleRecord,
     cycleItemsDocument,
     cycleMapper,
@@ -862,6 +864,19 @@ class RunRepository extends BaseRepository<RunRecord> {
         );
     }
 
+    /** The cycle a run belongs to, for the readers that only hold this repository. */
+    async findCycleOfRun(cycleId: string): Promise<CycleRecord | null> {
+        if (!isUsableDocumentId(cycleId)) {
+            return null;
+        }
+        const snapshot = await this.db
+            .collection(CYCLE_TABLE)
+            .doc(cycleId)
+            .get();
+        const data = snapshot.data();
+        return data ? cycleMapper.toDTO({ id: cycleId, ...data }) : null;
+    }
+
     /**
      * Queues the run of a cycle's own branch and records it on the cycle, in one transaction.
      * It starts already running, for the creator's local runner. Answers `null` when the cycle
@@ -925,6 +940,11 @@ class RunRepository extends BaseRepository<RunRecord> {
     async settleCycleRun(input: {
         runId: string;
         close: RunClose;
+        /** What a measurement decided about its task, written with the end of the run. */
+        measured?: {
+            item: Partial<CycleItemRecord>;
+            card?: { id: string; cycleWork: CardCycleWork };
+        };
         now: Date;
     }): Promise<{ ignored: true } | { ignored: false; cycleId: string }> {
         if (!isUsableDocumentId(input.runId)) {
@@ -965,14 +985,23 @@ class RunRepository extends BaseRepository<RunRecord> {
                                       ...item,
                                       integration: {
                                           ...item.integration,
-                                          step: "queued",
+                                          step: "queued" as const,
                                       },
+                                      ...input.measured?.item,
                                   }
                                 : item
                         )
                     ),
                     updatedAt: now,
                 });
+                const card = input.measured?.card;
+                if (card) {
+                    transaction.update(this.cardRef(card.id), {
+                        cycleWork: card.cycleWork,
+                        state: "idle",
+                        updatedAt: now,
+                    });
+                }
             }
             bumpBoardInTransaction(transaction, this.db, run.boardId, {
                 now,

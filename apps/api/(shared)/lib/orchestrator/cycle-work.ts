@@ -1,7 +1,6 @@
 import {
     CYCLE_WORK_STAGE_KEY,
     type CycleWorkOp,
-    type CycleWorkResult,
     cycleGateOf,
     findPullRequestStage,
     nextCycleWork,
@@ -9,7 +8,6 @@ import {
     type StageOutcome,
 } from "@repo/kanban-contract";
 import type { CycleRecord } from "@/(shared)/mappers/cycle.mapper";
-import type { RunRecord } from "@/(shared)/mappers/run.mapper";
 import { cycleRepository } from "@/(shared)/repositories/cycle.repository";
 import { runRepository } from "@/(shared)/repositories/run.repository";
 import type { Board } from "./orchestrator";
@@ -104,7 +102,7 @@ export async function driveCycle(
     });
 }
 
-const close = (outcome: StageOutcome, endReason: RunEndReason) => ({
+export const close = (outcome: StageOutcome, endReason: RunEndReason) => ({
     status: "finished" as const,
     outcome,
     endReason,
@@ -128,19 +126,4 @@ export async function endCycleRun(input: {
         await driveCycle(input.board, settled.cycleId, input.now);
     }
     return { ignored: settled.ignored };
-}
-
-export function onCycleWorkResult(input: {
-    board: Board;
-    run: Pick<RunRecord, "id">;
-    result: CycleWorkResult;
-    now: Date;
-}): Promise<{ ignored: boolean }> {
-    return endCycleRun({
-        board: input.board,
-        runId: input.run.id,
-        outcome: input.result.status === "ready" ? "success" : "failed",
-        endReason: "agent",
-        now: input.now,
-    });
 }

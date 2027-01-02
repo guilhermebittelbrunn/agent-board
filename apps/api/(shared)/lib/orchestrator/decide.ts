@@ -19,6 +19,7 @@ import {
     cycleItemResult,
     discardReasonFromSummary,
     findDiscardStage,
+    findPullRequestStage,
     findStageConfig,
     inheritedExecutor,
     isAwaitingApproval,
@@ -389,6 +390,8 @@ export function planTrigger(
         now: Date;
         trigger?: RunTrigger;
         cycleId?: string;
+        /** Replaces the stage's command on a run the cycle starts to fix a task. */
+        command?: string;
         requestedExecutor?: RequestedExecutor;
         modelChoice?: Partial<RunModelChoice> | null;
         /** What the person asked to change; a finished spec draft only runs again with it. */
@@ -443,7 +446,7 @@ export function planTrigger(
             trigger: input.trigger ?? decision.trigger,
             by: input.by,
             cycleId,
-            command: prRun?.command,
+            command: prRun?.command ?? input.command,
             requestedExecutor: input.requestedExecutor ?? "auto",
             modelChoice: input.modelChoice,
         }),
@@ -922,7 +925,19 @@ function planUsageWaitIfAny(
  * Where a stage result takes the card. This is the only caller of `resolveTransition` in
  * the API: an agent's report, a timeout and a failed dispatch all come through here.
  */
-export function planCompletion(input: {
+export function planCompletion(
+    input: Parameters<typeof planStageCompletion>[0]
+): CompletionPlan {
+    const plan = planStageCompletion(input);
+    const built =
+        input.cycle?.branch &&
+        plan.cycleItem === "done" &&
+        input.outcome === "success" &&
+        findPullRequestStage(input.config)?.key === input.run.stageKey;
+    return built ? { ...plan, cycleItem: "integrating" } : plan;
+}
+
+function planStageCompletion(input: {
     card: Pick<
         CardRecord,
         "state" | "reworkLoops" | "retries" | "pullRequest"

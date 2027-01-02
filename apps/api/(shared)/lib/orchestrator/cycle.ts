@@ -13,6 +13,7 @@ import {
     cycleStageKeys,
     editCycleQueue,
     holdsCycleLock,
+    occupiesCycleSlot,
     pickCycleStarts,
     planCycleExecutors,
     plannedExecutor,
@@ -34,11 +35,17 @@ import {
     type QueueEditDecision,
 } from "@/(shared)/repositories/cycle.repository";
 import { applyDecisionChanges } from "./cycle-decisions";
+import { driveCycle, endCycleRun } from "./cycle-work";
 import type { OrchestratorRefusal } from "./decide";
 import { executorContextFor } from "./executor-choice";
 import { chooseStageExecutorMode } from "./executor-mode";
 import { executorRefusal } from "./executor-refusal";
-import { pumpBoard, stopRun, triggerStage } from "./orchestrator";
+import {
+    pumpBoard,
+    stopRun,
+    triggerStage,
+    updateCycleBranch,
+} from "./orchestrator";
 
 type Board = Pick<BoardDTO, "id" | "config" | "repository" | "stageSettings">;
 
@@ -249,6 +256,16 @@ async function startItem(
     }
 }
 
+/** What the cycle's own integration decided about its items. */
+export async function advanceOnIntegration(
+    board: Board,
+    cycleId: string,
+    events: CycleEvent[],
+    now: Date
+): Promise<void> {
+    await advance(board, cycleId, events, now);
+}
+
 /** Records the events on the cycle and triggers the first stage of the items that fit now. */
 async function advance(
     board: Board,
@@ -291,6 +308,9 @@ async function startItems(
     now: Date
 ): Promise<CycleEvent[]> {
     const failures: CycleEvent[] = [];
+    if (advanced.start.length > 0 && advanced.cycle.branch) {
+        await updateCycleBranch(board, advanced.cycle);
+    }
     for (const slug of advanced.start) {
         const code = await startItem(board, {
             cycleId: advanced.cycle.id,
@@ -315,6 +335,22 @@ async function closeAdvance(
     advanced: { cycle: CycleRecord; ended: boolean },
     now: Date
 ): Promise<void> {
+    if (advanced.cycle.branch) {
+        await cardRepository.leaveCycleWork(
+            advanced.cycle.items
+                .filter(
+                    (item) =>
+                        !(
+                            item.status === "pending" ||
+                            item.status === "integrated" ||
+                            occupiesCycleSlot(item.status)
+                        )
+                )
+                .map((item) => item.cardId),
+            advanced.cycle.id
+        );
+        await driveCycle(board, advanced.cycle.id, now);
+    }
     if (advanced.ended) {
         await notifyCycleFinished(board, advanced.cycle);
     }
@@ -496,6 +532,22 @@ export async function stopCycle(input: {
         linked.map((card) => card.id),
         stopped.cycle.id
     );
+    const { branch } = stopped.cycle;
+    if (branch) {
+        if (branch.activeRunId !== null) {
+            await endCycleRun({
+                board,
+                runId: branch.activeRunId,
+                outcome: "failed",
+                endReason: "stopped",
+                now,
+            });
+        }
+        await cardRepository.leaveCycleWork(
+            stopped.cycle.items.map((item) => item.cardId),
+            stopped.cycle.id
+        );
+    }
     if (stopped.wasRunning) {
         await startNextQueued(board, now);
     }
@@ -520,6 +572,9 @@ export async function reconcileCycle(
     // that end, nothing else would start it.
     if (cycle.status === "queued") {
         return await startNextQueued(board, now);
+    }
+    if (cycle.branch) {
+        await driveCycle(board, cycle.id, now);
     }
     if (!holdsCycleLock(cycle)) {
         return false;
@@ -562,8 +617,8 @@ export async function reconcileCycle(
  * lost advance.
  */
 function hasIdleSlot(cycle: CycleRecord): boolean {
-    const running = cycle.items.filter(
-        (item) => item.status === "running"
+    const running = cycle.items.filter((item) =>
+        occupiesCycleSlot(item.status)
     ).length;
     const slots = cycle.options.concurrency - running;
     return slots > 0 && pickCycleStarts(cycle.items, slots).length > 0;

@@ -1,5 +1,5 @@
 import { HTTP_STATUS } from "@repo/shared/utils/helpers/httpStatus";
-import { onCycleWorkResult } from "@/(shared)/lib/orchestrator/cycle-work";
+import { onCycleWorkResult } from "@/(shared)/lib/orchestrator/cycle-integration";
 import { parseRequestJson } from "@/(shared)/lib/parse-request-json";
 import { requireRunnerApi } from "@/(shared)/lib/runner/runner-guard";
 import { boardRepository } from "@/(shared)/repositories/board.repository";

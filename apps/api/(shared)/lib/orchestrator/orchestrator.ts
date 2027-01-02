@@ -43,11 +43,15 @@ import {
     appendBoardUpdate,
     pullRequestEventText,
 } from "@/(shared)/lib/pull-request/pull-request-events";
-import { ensurePullRequest } from "@/(shared)/lib/pull-request/pull-request-open";
+import {
+    ensurePullRequest,
+    mergeBaseIntoCycle,
+} from "@/(shared)/lib/pull-request/pull-request-open";
 import { findLost, findUnclaimed } from "@/(shared)/lib/runner/runner-claim";
 import type { BoardSyncState } from "@/(shared)/mappers/board.mapper";
 import { type CardRecord, cardIdFor } from "@/(shared)/mappers/card.mapper";
 import type { CardEventAttachment } from "@/(shared)/mappers/card-event.mapper";
+import type { CycleRecord } from "@/(shared)/mappers/cycle.mapper";
 import type { RunRecord } from "@/(shared)/mappers/run.mapper";
 import { cardRepository } from "@/(shared)/repositories/card.repository";
 import { cardEventRepository } from "@/(shared)/repositories/card-event.repository";
@@ -111,6 +115,8 @@ export async function triggerStage(input: {
     by: RunPerson;
     trigger?: RunTrigger;
     cycleId?: string;
+    /** Replaces the stage's command; only the cycle sets it. */
+    command?: string;
     feedback?: string | null;
     /** Already checked against the bucket; the queueing transaction links them. */
     feedbackAttachments?: CardEventAttachment[];
@@ -132,6 +138,7 @@ export async function triggerStage(input: {
                 now,
                 trigger: input.trigger,
                 cycleId: input.cycleId,
+                command: input.command,
                 requestedExecutor: input.requestedExecutor,
                 modelChoice: input.modelChoice,
                 feedback: input.feedback,
@@ -502,6 +509,14 @@ export function endRun(input: {
         });
     }
     return completeRun({ board, runId: run.id, outcome, endReason, now });
+}
+
+/** The cycle reaches GitHub through here, next to the other calls a stage makes on entry. */
+export function updateCycleBranch(
+    board: Board,
+    cycle: Pick<CycleRecord, "id" | "branch">
+): Promise<void> {
+    return mergeBaseIntoCycle(board, cycle);
 }
 
 /**

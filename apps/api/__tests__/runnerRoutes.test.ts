@@ -86,7 +86,7 @@ vi.mock("@/(shared)/repositories/run.repository", () => ({
     },
 }));
 
-vi.mock("@/(shared)/lib/orchestrator/cycle-work", () => ({
+vi.mock("@/(shared)/lib/orchestrator/cycle-integration", () => ({
     onCycleWorkResult: (...args: unknown[]) => onCycleResultMock(...args),
 }));
 

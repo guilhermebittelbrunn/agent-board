@@ -122,6 +122,10 @@ const contextOf = (overrides: Partial<Context> = {}): Context => ({
     ...overrides,
 });
 
+vi.mock("@/(shared)/lib/orchestrator/cycle-work", () => ({
+    driveCycle: vi.fn(),
+    endCycleRun: vi.fn(),
+}));
 vi.mock("@/(shared)/repositories/card.repository", () => ({
     cardRepository: new Proxy(
         {},

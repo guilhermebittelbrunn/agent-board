@@ -6,6 +6,7 @@ import {
     type AgentCardView,
     type AgentFeedbackItem,
     canTriggerStages,
+    cycleGateOf,
     displayCardState,
     failedChecks,
     type RunTrigger,
@@ -293,6 +294,22 @@ export function feedbackOf(input: {
     };
 }
 
+/** The failed check a fix session of a cycle has to look at: it ran on the runner, not on GitHub. */
+async function cycleGateOfRun(
+    run: RunRecord,
+    board: BoardDTO,
+    slug: string
+): Promise<AgentCardView["cycleGate"]> {
+    const gate = cycleGateOf(board.config);
+    if (run.trigger !== "cycle_gate" || gate.kind !== "on") {
+        return null;
+    }
+    const cycle = await runRepository.findCycleOfRun(run.cycleId ?? "");
+    const output = cycle?.items.find((item) => item.slug === slug)?.integration
+        ?.error;
+    return { command: gate.verify.command, output: output ?? "" };
+}
+
 export async function buildAgentCardView(input: {
     run: RunRecord;
     board: BoardDTO;
@@ -362,6 +379,7 @@ export async function buildAgentCardView(input: {
         },
         request: agentRequestOf(card, splitDependencies),
         pendingAsk: card.pendingAsk,
+        cycleGate: await cycleGateOfRun(run, board, card.slug),
         answers: answeredQuestionsOf(events),
         artifacts: artifactsOf(events),
         feedback: feedbackOf({

@@ -1,3 +1,4 @@
+import { workBaseOf } from "@repo/kanban-contract";
 import type { BoardDTO } from "@repo/sdk/src/types";
 import { notifyPullRequest } from "@/(shared)/lib/board-notifications";
 import { settlePullRequest } from "@/(shared)/lib/orchestrator/orchestrator";
@@ -17,7 +18,8 @@ export async function recordPullRequestClosed(
     card: Pick<
         CardRecord,
         "id" | "boardId" | "lane" | "stageKey" | "slug" | "title"
-    >,
+    > &
+        Partial<Pick<CardRecord, "cycleWork">>,
     closure: {
         number: number;
         merged: boolean;
@@ -40,6 +42,11 @@ export async function recordPullRequestClosed(
                           closure.byLogin
                       ))
         );
+    }
+    // A pull request into a cycle branch delivers nothing yet: nobody is told and nothing is released.
+    if (workBaseOf(card) !== null) {
+        await settlePullRequest(board, card.id);
+        return;
     }
     if (closure.wasOpen && closure.merged) {
         await notifyPullRequest("pr_merged", board, card, closure);

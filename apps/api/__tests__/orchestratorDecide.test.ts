@@ -738,6 +738,14 @@ describe("cycles in the trigger and the completion", () => {
         expect(plan.cycleItem).toBe("done");
     });
 
+    it("sends the item to integration when the pull request stage succeeds", () => {
+        const plan = completeIn("success", "pr", {
+            ...cycleOf("running"),
+            branch: { name: "cycle/x", phase: "active" },
+        } as Parameters<typeof completeIn>[2]);
+        expect(plan.cycleItem).toBe("integrating");
+    });
+
     it("reports failed and waiting_input as the item's result", () => {
         expect(
             completeIn("failed", "develop", cycleOf("running"), {

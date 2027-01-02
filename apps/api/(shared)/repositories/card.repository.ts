@@ -712,6 +712,30 @@ class CardRepository extends BaseRepository<CardRecord> {
     }
 
     /** Unlinks the cards still pointing at a cycle that ended; a card moved on is left alone. */
+    /** A task that left its cycle unintegrated no longer counts as being built on its branch. */
+    async leaveCycleWork(cardIds: string[], cycleId: string): Promise<void> {
+        for (const id of cardIds.filter(isUsableDocumentId)) {
+            const ref = this.db.collection(this.table).doc(id);
+            await this.db.runTransaction(async (transaction) => {
+                const data = (await transaction.get(ref)).data();
+                const work = data?.cycleWork;
+                if (work?.cycleId === cycleId && work.state === "working") {
+                    const at = new Date();
+                    transaction.update(ref, {
+                        "cycleWork.state": "left",
+                        updatedAt: at,
+                    });
+                    bumpBoardInTransaction(
+                        transaction,
+                        this.db,
+                        boardIdOf(data ?? {}),
+                        { now: at }
+                    );
+                }
+            });
+        }
+    }
+
     async detachCycle(cardIds: string[], cycleId: string): Promise<void> {
         for (const id of cardIds.filter(isUsableDocumentId)) {
             const ref = this.db.collection(this.table).doc(id);

@@ -15,6 +15,10 @@ vi.mock("@/(shared)/repositories/cycle.repository", () => ({
         startNextQueued: vi.fn(),
     },
 }));
+vi.mock("@/(shared)/lib/orchestrator/cycle-work", () => ({
+    driveCycle: vi.fn(),
+    endCycleRun: vi.fn(),
+}));
 vi.mock("@/(shared)/repositories/card.repository", () => ({
     cardRepository: {},
 }));

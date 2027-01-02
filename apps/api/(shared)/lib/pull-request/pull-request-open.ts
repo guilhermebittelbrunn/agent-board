@@ -21,6 +21,7 @@ import {
     githubErrorCode,
 } from "@/(shared)/lib/github/github-errors";
 import type { CardRecord } from "@/(shared)/mappers/card.mapper";
+import type { CycleRecord } from "@/(shared)/mappers/cycle.mapper";
 import { cardRepository } from "@/(shared)/repositories/card.repository";
 import { cardEventRepository } from "@/(shared)/repositories/card-event.repository";
 import { env } from "@/env";
@@ -304,4 +305,29 @@ export async function ensurePullRequest(input: {
     return stored === null
         ? { ok: false, code: "CARD_NOT_FOUND", status: HTTP_STATUS.NOT_FOUND }
         : { ok: true, card: stored };
+}
+
+/**
+ * Brings the configured base into the cycle branch before a task starts on it. A conflict or a
+ * refusal is left for the checks of the finished branch, which measure it with the base.
+ */
+export async function mergeBaseIntoCycle(
+    board: Pick<BoardDTO, "id" | "config" | "repository">,
+    cycle: Pick<CycleRecord, "id" | "branch">
+): Promise<void> {
+    const client = getGithubClient();
+    if (!(client && cycle.branch) || cycle.branch.activeRunId !== null) {
+        return;
+    }
+    try {
+        await client.mergeBranch(board.repository, {
+            base: cycle.branch.name,
+            head: board.config.baseBranch,
+        });
+    } catch {
+        logEvent("orchestrator", "cycle_base_update_failed", {
+            boardId: board.id,
+            cycleId: cycle.id,
+        });
+    }
 }
