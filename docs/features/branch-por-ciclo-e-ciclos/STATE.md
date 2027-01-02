@@ -5,7 +5,7 @@ task: -
 spec: branch-por-ciclo-e-ciclos
 branch: feat/branch-por-ciclo-e-ciclos
 epic: -
-updated: 2027-01-02 01:06
+updated: 2027-01-02 01:52
 ---
 
 # Pipeline — Branch por ciclo e ciclos simultâneos
@@ -13,7 +13,7 @@ updated: 2027-01-02 01:06
 | etapa   | status  | quando           | artefato        | resumo (1 linha) |
 |---------|---------|------------------|-----------------|------------------|
 | analyze | done    | 2027-01-02 01:06 | analyze/plan.md | Quatro partes em 28 blocos: branch `cycle/*` com fila de integração no runner local (run `cycle`), PR única para a `main`, dependências no ciclo, até três ciclos, retirar e reverter tarefa |
-| develop | pending | -                | -               | -                |
+| develop | partial | 2027-01-02 01:52 | develop/handoff.md | B1 a B7 de 28 commitados; próximo B8 (integração na branch do ciclo). Nenhum ciclo usa branch até o B14 |
 | review  | pending | -                | -               | -                |
 | test    | pending | -                | -               | -                |
 | observe | pending | -                | -               | - (opcional)     |
