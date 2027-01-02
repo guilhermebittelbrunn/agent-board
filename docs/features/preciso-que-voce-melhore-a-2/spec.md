@@ -1,7 +1,7 @@
 ---
 id: preciso-que-voce-melhore-a-2
 title: Instalação do runner por sistema operacional, com correções para Linux e Windows
-status: in-progress
+status: done
 value: alto
 effort: M
 audience: time
@@ -10,7 +10,7 @@ area: [apps/runner, apps/app, packages/internationalization]
 depends_on: []
 contends_on: ["apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/RunnerRegistrationPanel.tsx", apps/runner/scripts/install-bin.mjs, apps/runner/src/service.ts]
 feature: preciso-que-voce-melhore-a-2
-updated: 2027-01-01
+updated: 2027-01-02
 ---
 
 # Instalação do runner por sistema operacional, com correções para Linux e Windows
@@ -18,8 +18,8 @@ updated: 2027-01-01
 > **Resumo**
 > - **O quê:** o passo a passo de ligar um runner ganha abas macOS, Linux e Windows, cada uma só com os comandos daquele sistema. O instalador e o serviço deixam de falhar em Linux sem preparo, o Windows passa a ser atendido pelo WSL2 e a tela ganha uma seção de problemas comuns com a solução de cada um.
 > - **Por quê:** a tela mostra um roteiro único, escrito para macOS. No Linux o primeiro comando pode falhar, e no Windows o runner não funciona, sem que nada avise.
-> - **Status:** `in-progress` · valor alto · esforço M · time
-> - **Próximo passo:** `/develop preciso-que-voce-melhore-a-2`
+> - **Status:** `done` · valor alto · esforço M · time
+> - **Próximo passo:** nenhum; entrega registrada em `## Entrega`
 
 ## Problema
 
@@ -27,7 +27,7 @@ Quem liga um runner segue seis passos iguais para qualquer máquina. As diferen�
 
 No Linux, o instalador para quando `~/.local/bin` não está no `PATH`. Mesmo instalado, o runner pode não conseguir clonar o repositório, porque o git não tem onde buscar a credencial do GitHub. No Windows, o comando instalado é um script de shell Unix e o runner depende de recursos que o Windows não tem. A pessoa descobre isso por um erro cru do terminal ou do Node. Já aconteceu com quem pediu esta spec: a instalação falhou no Windows, fora do WSL. A mensagem exata não foi registrada.
 
-Cada falha dessas hoje se resolve lendo código ou o [`SETUP.md`](../../docs/SETUP.md). A tela não ajuda.
+Cada falha dessas hoje se resolve lendo código ou o [`SETUP.md`](../../SETUP.md). A tela não ajuda.
 
 ## O que já existe no repo
 
@@ -69,7 +69,7 @@ Consultadas em 2027-01-01.
 - [`child_process`](https://nodejs.org/api/child_process.html) e [`process.kill`](https://nodejs.org/api/process.html) do Node: limites com arquivos `.cmd` e grupos de processos no Windows.
 - [Encadeamento no PowerShell](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_pipeline_chain_operators): `&&` existe a partir do PowerShell 7.
 - [Permissão para criar links simbólicos no Windows](https://learn.microsoft.com/en-us/windows/security/threat-protection/security-policy-settings/create-symbolic-links): por padrão, só do grupo de administradores.
-- Specs entregues: [`runner-service`](../../docs/features/runner-service/spec.md), que deixou o Windows fora e o systemd sem medição, e [`runner-sandbox`](../../docs/features/runner-sandbox/spec.md).
+- Specs entregues: [`runner-service`](../runner-service/spec.md), que deixou o Windows fora e o systemd sem medição, e [`runner-sandbox`](../runner-sandbox/spec.md).
 
 ## Proposta — corte de MVP
 
@@ -106,7 +106,7 @@ Decisões de quem pediu, em 2027-01-01: o Windows é atendido pelo WSL2, com rec
 | Linux | systemd do usuário indisponível; serviço que para ao sair da sessão; `bubblewrap` ou `socat` ausentes; AppArmor do Ubuntu bloqueando o sandbox |
 | Windows | comando rodado fora do WSL (PowerShell recusa o `&&`, ou o runner recusa o Windows), que abre a lista; WSL 1 em vez do WSL 2; systemd desligado no WSL; Node do Windows usado dentro do WSL; clone em `/mnt/c`, que fica lento; runner offline porque o WSL fechou |
 
-- [ ] Os comandos citados no meio dos textos desta tela aparecem com formatação de código. Isso fecha o achado A41 do [`AUDIT.md`](../reference/AUDIT.md).
+- [ ] Os comandos citados no meio dos textos desta tela aparecem com formatação de código. Isso fecha o achado A41 do [`AUDIT.md`](../../../specs/reference/AUDIT.md).
 - [ ] O `SETUP.md` descreve o caminho de cada sistema e diz que o Windows nativo não é suportado.
 
 ### Fora do corte
@@ -150,3 +150,31 @@ Decisões de quem pediu, em 2027-01-01: o Windows é atendido pelo WSL2, com rec
 ## Perguntas em aberto
 
 Nenhuma. Se a mensagem de erro vista no Windows aparecer num comentário do card, ela entra como sintoma no primeiro problema da aba Windows.
+
+## Entrega
+
+Conferida em 2027-01-02 na branch `feat/preciso-que-voce-melhore-a-2`.
+
+| Item do corte | Evidência |
+|---------------|-----------|
+| Abas macOS, Linux e Windows, com a aba do sistema de quem abriu | `apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/RunnerRegistrationPanel.tsx:189-221`, `apps/app/shared/lib/machineSystem.ts:7-15` |
+| Cada aba com os próprios pré-requisitos e comandos; clone, Claude Code e git | `apps/app/shared/lib/runnerGuide.ts:150-235` |
+| Trocar de aba mantém o código e o prazo | `apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/RunnerRegistrationPanel.tsx:206-219`, medido no `/test` |
+| Linux: sandbox e serviço antes do login | `apps/app/shared/lib/runnerGuide.ts:98-122` e `:173-191` |
+| Windows começa pelo WSL2 e diz o terminal de cada bloco | `apps/app/shared/lib/runnerGuide.ts:192-204`, `apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/GuideCommands.tsx:36-40` |
+| Instalador usa `~/.local/bin` e imprime a linha do `PATH` | `apps/runner/scripts/install-bin.mjs:64-67` |
+| `service install` confere o systemd antes de gravar | `apps/runner/src/service.ts:427-471` |
+| `doctor` informa credencial do git, sandbox, systemd e Node do Windows | `apps/runner/src/cli.ts:578-598`, `apps/runner/src/machineNotices.ts` |
+| Recusa no Windows nativo | `apps/runner/src/cli.ts:754-758`, `apps/runner/scripts/install-bin.mjs:22-27` |
+| Problemas comuns por aba, com o do Windows fora do WSL em primeiro | `apps/app/shared/lib/runnerGuide.ts:124-148` e `:205-233`, `apps/app/app/[locale]/(authenticated)/(common)/(pages)/boards/(components)/RunnerProblems.tsx:23` |
+| Comandos no meio do texto com formatação de código (A41) | `apps/app/shared/components/ui/TextWithCode.tsx` |
+| `SETUP.md` por sistema, sem suporte a Windows nativo | `docs/SETUP.md:624-713` |
+
+**Placar do `/test`:** 19 critérios aprovados, nenhum reprovado, 1 não verificado.
+
+**Não verificado:** systemd de usuário real, linger, AppArmor, Windows, WSL2, a mensagem do PowerShell e os logins de `claude` e `gh`.
+
+**Deriva:** o comando `list` do runner também é recusado no Windows nativo, além dos quatro citados no corte. A recusa vem antes de qualquer leitura de credencial.
+
+**Ficou aberto:** a aba inativa no tema claro mede 4,49:1, cor do `TabsTrigger` do design system; os comandos dentro de listas saem em cinza.
+
