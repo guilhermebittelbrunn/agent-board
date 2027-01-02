@@ -65,7 +65,14 @@ profile bwrap /usr/bin/bwrap flags=(unconfined) {
 }
 EOF
 sudo systemctl reload apparmor`;
-const ADD_TO_PATH = `echo 'export PATH="$HOME/.local/bin:$PATH"' >>`;
+const addToPath = (shellFile: string) =>
+    `echo 'export PATH="$HOME/.local/bin:$PATH"' >> ${shellFile} && source ${shellFile}`;
+// Claude's installer leaves PATH alone, so without the middle command the login is not found.
+const claudeSetup = (shellFile: string) => [
+    CLAUDE_INSTALL,
+    addToPath(shellFile),
+    CLAUDE_LOGIN,
+];
 const WINDOWS_CLONE = `cd ~ && ${RUNNER_SETUP_COMMANDS.clone}`;
 
 const on = (
@@ -74,11 +81,12 @@ const on = (
 ): GuideCommand[] => commands.map((command) => ({ command, terminal }));
 
 const accountItems = (
+    shellFile: string,
     terminal?: MachineTerminal
 ): RunnerGuide["prerequisites"] => [
     {
         id: "claude",
-        commands: on(terminal, CLAUDE_INSTALL, CLAUDE_LOGIN),
+        commands: on(terminal, ...claudeSetup(shellFile)),
         link: LINKS.claudeSetup,
     },
     {
@@ -92,13 +100,17 @@ const linuxPrerequisites = (
     toolsId: "toolsLinux" | "toolsWindows",
     terminal?: MachineTerminal
 ): RunnerGuide["prerequisites"] => [
-    { id: toolsId, commands: on(terminal, APT_TOOLS) },
+    {
+        id: toolsId,
+        commands: on(terminal, APT_TOOLS),
+        link: LINKS.githubCli,
+    },
     {
         id: "node",
         commands: on(terminal, NVM_INSTALL, NODE_INSTALL),
         link: LINKS.nvm,
     },
-    ...accountItems(terminal),
+    ...accountItems("~/.bashrc", terminal),
     {
         id: "sandbox",
         commands: on(terminal, APT_SANDBOX),
@@ -112,15 +124,12 @@ const commonProblems = (
 ): RunnerProblem[] => [
     {
         id: "commandNotFound",
-        commands: on(
-            terminal,
-            `${ADD_TO_PATH} ${shellFile} && source ${shellFile}`
-        ),
+        commands: on(terminal, addToPath(shellFile)),
     },
     { id: "gitCredential", commands: on(terminal, GITHUB_LOGIN) },
     {
         id: "claudeCode",
-        commands: on(terminal, CLAUDE_INSTALL, CLAUDE_LOGIN),
+        commands: on(terminal, ...claudeSetup(shellFile)),
         link: LINKS.claudeInstallTroubleshoot,
     },
     {
@@ -156,7 +165,7 @@ export const RUNNER_GUIDES: Record<MachineSystem, RunnerGuide> = {
                 ),
                 link: LINKS.nvm,
             },
-            ...accountItems(),
+            ...accountItems("~/.zshrc"),
         ],
         clone: RUNNER_SETUP_COMMANDS.clone,
         problems: commonProblems("~/.zshrc"),
