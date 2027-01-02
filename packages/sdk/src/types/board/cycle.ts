@@ -1,17 +1,22 @@
 import type {
+    CycleBranch,
+    CycleBranchRequest,
     CycleEndReason,
     CycleExecutorPlanEntry,
+    CycleIntegration,
     CycleItemStatus,
+    CycleMerge,
     CycleOptions,
     CycleOrigin,
     CycleQueueChange,
     CycleQueueEdit,
+    CycleStartMode,
     CycleStatus,
     DecisionVerdict,
     ReviewCycleDecisionInput,
     StageDecision,
 } from "@repo/kanban-contract";
-import type { CardDTO } from "./card";
+import type { CardDTO, CardPullRequestDTO } from "./card";
 import type { InfraPendingDoneDTO } from "./cardEvent";
 
 export type CycleOptionsDTO = CycleOptions;
@@ -28,9 +33,30 @@ export type CycleItemDTO = {
     contendsOn: string[];
     /** Who took the item out of the cycle; `null` for every other status. */
     removedByLogin: string | null;
+    /** The fields below only matter in a cycle with its own branch; absent from an older API. */
+    dependsOn?: string[];
+    merges?: CycleMerge[];
+    reverts?: string[];
+    integration?: CycleIntegration | null;
+    redo?: "working" | "integrating" | null;
+};
+
+export type CycleBranchDTO = Pick<
+    CycleBranch,
+    "name" | "phase" | "error" | "isolatedRevert" | "log"
+> & {
+    /** A run of the cycle itself is queued or running. */
+    working: boolean;
+    /** What a person asked for and has not run yet. */
+    requested: CycleBranchRequest["kind"] | null;
+    pullRequest: CardPullRequestDTO | null;
 };
 
 export type CycleDTO = {
+    /** `null` when each task keeps its own branch and pull request; absent from an older API. */
+    branch?: CycleBranchDTO | null;
+    startMode?: CycleStartMode;
+    startError?: { code: string; at: string } | null;
     id: string;
     boardId: string;
     status: CycleStatus;
