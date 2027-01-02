@@ -108,6 +108,14 @@ describe("card repository sync relocation (emulator)", () => {
         expect((await read(cycling))?.lane).toBe("tasks");
     });
 
+    it("skips a card integrated into a cycle branch", async () => {
+        const id = await seedCard({ cycleWork: { state: "integrated" } });
+
+        await cardRepository.applySync(BOARD_ID, [toDone(id)]);
+
+        expect((await read(id))?.lane).toBe("tasks");
+    });
+
     it("keeps in done a card the sync did not put there", async () => {
         const id = await seedCard({ lane: "done", doneBySync: false });
 

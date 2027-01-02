@@ -5,6 +5,7 @@ import {
     backlogPlacement,
     type CardBlocker,
     isCardReady,
+    isOnACycleBranch,
     isSpecDelivered,
     isValidSlug,
     keepsRevertedInDone,
@@ -348,6 +349,9 @@ function planNewSpecCard({
     };
 }
 
+const isHeldByACycle = (card: CardRecord | undefined): boolean =>
+    card !== undefined && (card.cycleId != null || isOnACycleBranch(card));
+
 /** The writes for one spec of the backlog: create it, move it, update its fields or leave it. */
 function planSpecCard({
     boardId,
@@ -375,15 +379,14 @@ function planSpecCard({
         spec.status,
         config.backlog.deliveredStatus
     );
-    const placement =
-        card?.cycleId == null
-            ? backlogPlacement({
-                  lane: card?.lane ?? null,
-                  doneBySync: card?.doneBySync ?? false,
-                  delivered,
-                  keepDone: card ? keepsRevertedInDone(card) : false,
-              })
-            : null;
+    const placement = isHeldByACycle(card)
+        ? null
+        : backlogPlacement({
+              lane: card?.lane ?? null,
+              doneBySync: card?.doneBySync ?? false,
+              delivered,
+              keepDone: card ? keepsRevertedInDone(card) : false,
+          });
 
     if (!card) {
         return planNewSpecCard({

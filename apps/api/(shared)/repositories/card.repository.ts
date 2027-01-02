@@ -9,6 +9,7 @@ import {
     type DeliveryRevert,
     deliveryRevertStatus,
     hasPendingSplit,
+    isOnACycleBranch,
     type ReopenPlacement,
     type RunPerson,
     type SplitDraftsRefusal,
@@ -142,6 +143,7 @@ const canRelocate = (
     data.lane === expectedLane &&
     !isLiveRun(data.activeRunId) &&
     data.cycleId == null &&
+    !isOnACycleBranch(data as Pick<CardRecord, "cycleWork">) &&
     (expectedLane === "tasks" || data.doneBySync === true);
 
 /** Firestore refuses a batch with more than 500 writes; one slot goes to the board revision. */

@@ -1,6 +1,7 @@
 import {
     type BoardConfig,
     isDiscardedOrDiscarding,
+    isIntegratedInCycle,
     stageOrderRefusal,
 } from "@repo/kanban-contract";
 import type { MoveCardRequest } from "@repo/sdk/src/types";
@@ -19,7 +20,9 @@ export type CardMoveDecision =
  */
 export function decideCardMove(
     card: Pick<CardRecord, "lane" | "ready" | "activeRunId"> &
-        Partial<Pick<CardRecord, "discard" | "stageKey" | "lastRun">>,
+        Partial<
+            Pick<CardRecord, "discard" | "stageKey" | "lastRun" | "cycleWork">
+        >,
     target: MoveCardRequest,
     config: Pick<BoardConfig, "stages"> & Partial<Pick<BoardConfig, "flow">>
 ): CardMoveDecision {
@@ -46,6 +49,13 @@ export function decideCardMove(
         return {
             ok: false,
             code: "CARD_RUN_ACTIVE",
+            status: HTTP_STATUS.CONFLICT,
+        };
+    }
+    if (isIntegratedInCycle(card)) {
+        return {
+            ok: false,
+            code: "CARD_INTEGRATED_IN_CYCLE",
             status: HTTP_STATUS.CONFLICT,
         };
     }

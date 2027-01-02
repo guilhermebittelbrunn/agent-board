@@ -171,3 +171,31 @@ describe("decideCardMove and the stage order", () => {
         ).toMatchObject({ code: "CARD_NOT_READY" });
     });
 });
+
+describe("a card already merged into a cycle branch", () => {
+    it.each(["tasks", "done"] as const)("is not moved to %s", (lane) => {
+        const decision = decideCardMove(
+            {
+                lane: "stage",
+                ready: true,
+                activeRunId: null,
+                cycleWork: {
+                    cycleId: "cycle-1",
+                    branch: "cycle/2027-01-02-abc123",
+                    state: "integrated",
+                    merges: [],
+                    reverts: [],
+                    deliveredAt: null,
+                    reapply: [],
+                },
+            },
+            { lane },
+            config
+        );
+
+        expect(decision).toMatchObject({
+            ok: false,
+            code: "CARD_INTEGRATED_IN_CYCLE",
+        });
+    });
+});
