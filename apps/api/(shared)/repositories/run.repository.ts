@@ -373,6 +373,48 @@ function discardPatch(
     };
 }
 
+/**
+ * What the end of a cycle's live run writes on the cycle: the run is freed, the task it measured
+ * goes back to the queue unless the measurement says otherwise, and an end with nothing measured
+ * is counted against that work.
+ */
+function endedCycleWork(
+    cycle: CycleRecord,
+    run: Pick<RunRecord, "cycleWork">,
+    input: { patch?: Partial<CycleItemRecord>; unmeasured: boolean }
+) {
+    const slug = run.cycleWork?.op === "integrate" ? run.cycleWork.slug : null;
+    const before =
+        slug === null
+            ? cycle.branch?.gateFailures
+            : cycle.items.find((item) => item.slug === slug)?.integration
+                  ?.gateFailures;
+    const failed = input.unmeasured ? { slug, times: (before ?? 0) + 1 } : null;
+    const items = cycle.items.map((item) =>
+        item.slug === slug && item.integration?.step === "measuring"
+            ? {
+                  ...item,
+                  integration: {
+                      ...item.integration,
+                      step: "queued" as const,
+                      ...(failed ? { gateFailures: failed.times } : {}),
+                  },
+                  ...input.patch,
+              }
+            : item
+    );
+    return {
+        failed,
+        update: {
+            "branch.activeRunId": null,
+            ...(failed?.slug === null
+                ? { "branch.gateFailures": failed.times }
+                : {}),
+            items: cycleItemsDocument(items),
+        },
+    };
+}
+
 class RunRepository extends BaseRepository<RunRecord> {
     constructor() {
         super(db, RUN_TABLE, runMapper);
@@ -945,8 +987,18 @@ class RunRepository extends BaseRepository<RunRecord> {
             item: Partial<CycleItemRecord>;
             card?: { id: string; cycleWork: CardCycleWork };
         };
+        /** The run ended with nothing measured and it was not the runner's absence. */
+        unmeasured?: boolean;
         now: Date;
-    }): Promise<{ ignored: true } | { ignored: false; cycleId: string }> {
+    }): Promise<
+        | { ignored: true }
+        | {
+              ignored: false;
+              cycleId: string;
+              /** How many runs of this same work ended with nothing measured. */
+              failed: { slug: string | null; times: number } | null;
+          }
+    > {
         if (!isUsableDocumentId(input.runId)) {
             return { ignored: true };
         }
@@ -970,44 +1022,33 @@ class RunRepository extends BaseRepository<RunRecord> {
                 finishedAt: now,
                 updatedAt: now,
             });
-            if (cycle.branch?.activeRunId === input.runId) {
-                const measured =
-                    run.cycleWork?.op === "integrate"
-                        ? run.cycleWork.slug
-                        : null;
+            const live = cycle.branch?.activeRunId === input.runId;
+            const ended = live
+                ? endedCycleWork(cycle, run, {
+                      patch: input.measured?.item,
+                      unmeasured: input.unmeasured === true,
+                  })
+                : null;
+            if (ended) {
                 transaction.update(cycleRef, {
-                    "branch.activeRunId": null,
-                    items: cycleItemsDocument(
-                        cycle.items.map((item) =>
-                            item.slug === measured &&
-                            item.integration?.step === "measuring"
-                                ? {
-                                      ...item,
-                                      integration: {
-                                          ...item.integration,
-                                          step: "queued" as const,
-                                      },
-                                      ...input.measured?.item,
-                                  }
-                                : item
-                        )
-                    ),
+                    ...ended.update,
                     updatedAt: now,
                 });
-                const card = input.measured?.card;
-                if (card) {
-                    transaction.update(this.cardRef(card.id), {
-                        cycleWork: card.cycleWork,
-                        state: "idle",
-                        updatedAt: now,
-                    });
-                }
             }
+            const card = live ? input.measured?.card : undefined;
+            if (card) {
+                transaction.update(this.cardRef(card.id), {
+                    cycleWork: card.cycleWork,
+                    state: "idle",
+                    updatedAt: now,
+                });
+            }
+            const failed = ended?.failed ?? null;
             bumpBoardInTransaction(transaction, this.db, run.boardId, {
                 now,
                 activeRuns: -1,
             });
-            return { ignored: false as const, cycleId };
+            return { ignored: false as const, cycleId, failed };
         });
     }
 

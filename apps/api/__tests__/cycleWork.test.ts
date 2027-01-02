@@ -20,6 +20,11 @@ vi.mock("@/(shared)/repositories/run.repository", () => ({
     },
 }));
 
+vi.mock("@/(shared)/lib/orchestrator/cycle", () => ({
+    advanceOnIntegration: vi.fn(),
+    onCycleBranchClosed: vi.fn(),
+}));
+
 const { driveCycle, endCycleRun } = await import(
     "@/(shared)/lib/orchestrator/cycle-work"
 );
@@ -92,8 +97,8 @@ describe("endCycleRun", () => {
         expect(enqueueMock).toHaveBeenCalledTimes(1);
     });
 
-    it("does not queue again after a failed result", async () => {
-        await end("agent");
+    it("does not queue again a run the board stopped", async () => {
+        await end("stopped");
 
         expect(enqueueMock).not.toHaveBeenCalled();
     });

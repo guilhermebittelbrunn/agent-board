@@ -2,6 +2,7 @@ import {
     CYCLE_WORK_STAGE_KEY,
     type CycleWorkOp,
     cycleGateOf,
+    effectiveLimits,
     findPullRequestStage,
     nextCycleWork,
     type RunEndReason,
@@ -10,6 +11,7 @@ import {
 import type { CycleRecord } from "@/(shared)/mappers/cycle.mapper";
 import { cycleRepository } from "@/(shared)/repositories/cycle.repository";
 import { runRepository } from "@/(shared)/repositories/run.repository";
+import { advanceOnIntegration, onCycleBranchClosed } from "./cycle";
 import type { Board } from "./orchestrator";
 
 const CYCLE_WORK_COMMAND = "/cycle-work";
@@ -109,7 +111,41 @@ export const close = (outcome: StageOutcome, endReason: RunEndReason) => ({
     stoppedBy: null,
 });
 
-/** A lost runner says nothing about the work, so the same operation is queued again. */
+const SAYS_NOTHING_ABOUT_THE_WORK: ReadonlySet<RunEndReason> = new Set([
+    "runner_lost",
+    "stopped",
+]);
+
+/** The work ended without a result too many times: it is treated as checks that failed. */
+async function giveUp(
+    board: Board,
+    cycleId: string,
+    slug: string | null,
+    now: Date
+): Promise<void> {
+    if (slug !== null) {
+        await advanceOnIntegration(
+            board,
+            cycleId,
+            [{ slug, result: "failed", code: "CYCLE_ITEM_GATE_FAILED" }],
+            now
+        );
+        return;
+    }
+    const closed = await cycleRepository.closeBranch({
+        cycleId,
+        close: { phase: "ready", code: "CYCLE_FINISH_FAILED" },
+        now,
+    });
+    if (closed) {
+        await onCycleBranchClosed(board, closed, now);
+    }
+}
+
+/**
+ * Ends a run that brought no result. A lost runner says nothing about the work, so the same
+ * operation is queued again; other endings count, up to the board's retry limit.
+ */
 export async function endCycleRun(input: {
     board: Board;
     runId: string;
@@ -117,13 +153,23 @@ export async function endCycleRun(input: {
     endReason: RunEndReason;
     now: Date;
 }): Promise<{ ignored: boolean }> {
+    const { board, endReason, now } = input;
     const settled = await runRepository.settleCycleRun({
         runId: input.runId,
-        close: close(input.outcome, input.endReason),
-        now: input.now,
+        close: close(input.outcome, endReason),
+        unmeasured:
+            input.outcome === "failed" &&
+            !SAYS_NOTHING_ABOUT_THE_WORK.has(endReason),
+        now,
     });
-    if (!settled.ignored && input.endReason === "runner_lost") {
-        await driveCycle(input.board, settled.cycleId, input.now);
+    if (settled.ignored || endReason === "stopped") {
+        return { ignored: settled.ignored };
     }
-    return { ignored: settled.ignored };
+    const { failed, cycleId } = settled;
+    if (failed && failed.times > effectiveLimits(board).maxStageRetries) {
+        await giveUp(board, cycleId, failed.slug, now);
+    } else {
+        await driveCycle(board, cycleId, now);
+    }
+    return { ignored: false };
 }

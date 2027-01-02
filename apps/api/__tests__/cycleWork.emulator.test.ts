@@ -72,7 +72,7 @@ describe("the runs of a cycle against the Firestore emulator", () => {
                 board,
                 runId,
                 outcome: "failed",
-                endReason: "agent",
+                endReason: "stopped",
                 now: AT,
             });
         expect(await end()).toEqual({ ignored: false });
