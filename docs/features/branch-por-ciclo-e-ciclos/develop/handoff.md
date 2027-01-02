@@ -1,6 +1,7 @@
 # Handoff do /develop: branch por ciclo e ciclos simultâneos
 
-Estado em 2027-01-02: **parcial**. B1 a B7 estão commitados e no remoto. O próximo bloco é o **B8**.
+Estado em 2027-01-02: **parcial**. B1 a B7 e parte do B8 estão commitados e no remoto. O próximo
+trabalho é o **resto do B8**, descrito em "O que falta do B8".
 
 Nenhum ciclo recebe `branch` ainda (isso é do B14), então o produto se comporta como antes, com uma exceção
 visível: o runner passa a anunciar o tipo de execução `cycle`, e a tela de runners já sabe nomeá-lo.
@@ -16,7 +17,7 @@ visível: o runner passa a anunciar o tipo de execução `cycle`, e a tela de ru
 | B5  | done | e82e7fa8, dcdef58b | api test (3227) + typecheck | - |
 | B6  | done | e91da225, 030c0baa | api test (3233) + typecheck | sem teste próprio de `pullRequestOpen` com base do ciclo |
 | B7  | done | e363f337, 873e3671, dc75e1aa | api test (3243), emulador (243) | resultado do runner só fecha a execução; os efeitos são do B8; sem coletor no `fake-executor` |
-| B8  | pendente | - | - | próximo |
+| B8  | parcial | fd4b4c96, e1cadc30, fcbe9728, 196ef337, 5e1e43ec, 3528032a | api (3248), contract (1229), typecheck, `pnpm check`; emulador (244) em fcbe9728 | falta a integração em si |
 | B9  | pendente | - | - | - |
 | B10 | pendente | - | - | - |
 | B11 | pendente | - | - | - |
@@ -38,6 +39,33 @@ visível: o runner passa a anunciar o tipo de execução `cycle`, e a tela de ru
 | B27 | pendente | - | - | - |
 | B28 | pendente | - | - | - |
 
+## O que falta do B8
+
+Já feito:
+
+- cartão `integrated` não é descartado nem arrastado para Tarefas ou Concluído (`CARD_INTEGRATED_IN_CYCLE`),
+  e a sincronização do backlog não move cartão `working` nem `integrated`;
+- `integrationVerdict` (`packages/kanban-contract/src/cycleWork.ts`) decide, sem efeito nenhum, o que fazer
+  com o resultado medido: mergear, voltar à fila, abrir sessão de correção ou tirar a tarefa. Ninguém a
+  chama ainda;
+- num ciclo com `branch`, o card não para antes da etapa de PR, e os gatilhos `cycle_conflict` e
+  `cycle_gate` mantêm o card no ciclo.
+
+Falta, e nada disso foi começado:
+
+- status `integrating`, `integrated` e `withdrawn` do item, com os textos do app;
+- colocar o item na fila quando o comando da etapa de PR termina com `success`;
+- `onCycleWorkResult` aplicar o veredito: conferir as pontas, mergear pela API (`sha` e `method: "merge"`),
+  adotar merge já feito, gravar item e card em `settleCycleRun`;
+- a sessão de correção (`fixing`) e o retorno dela para a fila;
+- trazer a `main` antes de cada tarefa;
+- parar o ciclo durante `measuring` e aplicar `onFailure`;
+- `pull-request-closure.ts`, `cycleGate` em `agent-card-view.ts` e `cycleIntegration.test.ts`.
+
+Dois pontos para conferir antes do B14: `executorChoice.ts` e `stageEstimate.ts` chamam
+`cycleHoldStageKey` sem saber se o ciclo tem `branch`; e `cardRepository.move` não repete, dentro da
+transação, a recusa de cartão integrado que `decideCardMove` faz antes.
+
 ## Blueprint e arquivos
 
 | bloco | arquivos |
@@ -50,13 +78,15 @@ visível: o runner passa a anunciar o tipo de execução `cycle`, e a tela de ru
 | B6 | `lib/orchestrator/{decide,executor-choice}.ts`, `lib/runner/{runner-job,runner-claim}.ts`, `lib/agent-contract/agent-card-view.ts`, `lib/pull-request/pull-request-open.ts`, `lib/branch-changes/branch-changes-read.ts` |
 | B7 | `lib/orchestrator/cycle-work.ts` (novo), `orchestrator.ts` (`endRun`), `repositories/run.repository.ts` (`enqueueCycleRun`, `settleCycleRun`), `app/(routes)/runner/runs/[runId]/cycle/route.ts`, `validation/runner.schema.ts` |
 
+| B8 (parte) | `packages/kanban-contract/src/{cardDiscard,cycleBranch,cycleWork}.ts`; `apps/api/(shared)/lib/{card-move,card-sync}.ts`, `repositories/card.repository.ts`, `lib/orchestrator/decide.ts`; `translations/packages/shared/utils.ts` |
+
 **Contrato.** `RUN_KINDS` ganhou `cycle`; `RUN_TRIGGERS`, `cycle_conflict`, `cycle_gate` e `cycle_work`;
 `RunnerJob`, `repository.workBase`, `cycleWork` e `prepare`; `AgentCardView.repository`, `configBranch`.
 `CycleDTO` ganhou `branch`, `startMode` e `startError`, opcionais. Quem consome: api, runner e, nos textos
 de execução, o app.
 
-**Códigos de erro novos:** nenhum. A rota nova responde `RUNNER_RUN_MISMATCH` e `BOARD_NOT_FOUND`, que já
-existiam.
+**Códigos de erro novos:** `CARD_INTEGRATED_IN_CYCLE`, com copy em `apiErrors`. A rota do B7 responde
+`RUNNER_RUN_MISMATCH` e `BOARD_NOT_FOUND`, que já existiam.
 
 ## O que foi medido
 
@@ -72,7 +102,22 @@ existiam.
 A falha do `supervisor.test.ts` (`writes nothing when a beat answers with a message after the result`) não se
 repetiu. O `supervisor.ts` não mudou nesta branch. Pela medição, é um teste sensível à carga da máquina.
 
+No B8, medido por volta de 04:57Z:
+
+| Comando | Resultado |
+|---|---|
+| `pnpm --filter api test` | 3248 de 3248 |
+| `pnpm --filter @repo/kanban-contract test` | 1229 de 1229 |
+| `pnpm turbo run typecheck` e `pnpm check` | sem erro |
+| `pnpm --filter api test:emulator` (JDK 21), depois de `fix(api): keep integrated cards in place` | 244 de 244 |
+
 Comportamento coberto por teste:
+
+- cartão integrado não é descartado (`cardDiscard.test.ts`), não vai para Tarefas nem Concluído (`cardMove.test.ts`) e a sincronização o deixa onde
+  está (`cardSyncRelocate.emulator.test.ts`);
+- a tabela de decisões da medição, com os dois limites (`cycleWork.test.ts` do contrato);
+- num ciclo com branch, a tarefa passa para a etapa de PR mesmo com `until: testing`, e as sessões de
+  correção mantêm o card no ciclo (`orchestratorDecide.test.ts`);
 
 - a branch nova da tarefa nasce da `workBase`, e a sessão usa a configuração de agente da `main`
   (`runJob.test.ts`, com repositório git real);
@@ -106,6 +151,8 @@ Comportamento coberto por teste:
 
 | Decisão | Regra | Produto |
 |---|---|---|
+| B8: resultado `error` do runner tira a tarefa com `CYCLE_ITEM_PULL_REQUEST_FAILED`; voltar à fila repetiria o mesmo erro sem fim | least_impact | não |
+| B8: texto de `CARD_INTEGRATED_IN_CYCLE`: "Esta tarefa já está na branch de um ciclo. Para mexer nela, retire a tarefa do ciclo." | repo_pattern | sim |
 | Rótulo do runner numa execução de ciclo: "Trabalhando na branch de um ciclo" | repo_pattern | sim |
 | Campos novos opcionais nos tipos de record e DTO | least_impact | não |
 | Status novos do item adiados para o B8 | least_impact | não |
