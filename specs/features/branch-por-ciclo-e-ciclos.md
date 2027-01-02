@@ -19,7 +19,7 @@ updated: 2027-01-01
 > - **O quê:** cada ciclo ganha uma branch própria, onde as tarefas são integradas uma a uma, e abre uma PR única para a `main`. Até três ciclos rodam ao mesmo tempo no board, e dá para retirar ou reverter uma tarefa sem desfazer o resto.
 > - **Por quê:** hoje cada tarefa abre a própria PR para a `main`, cada merge obriga as outras a rodar o CI de novo, e uma tarefa não enxerga o código da anterior.
 > - **Status:** `proposed` · valor alto · esforço G · time
-> - **Próximo passo:** aguardando as respostas de "Perguntas em aberto"; depois, aprovação e `/analyze branch-por-ciclo-e-ciclos`
+> - **Próximo passo:** aprovação da spec; depois, `/analyze branch-por-ciclo-e-ciclos`
 
 ## Problema
 
@@ -79,7 +79,7 @@ CI e textos:
 
 ## Premissas
 
-O pedido pede confirmação destas quatro. O restante da spec foi escrito como se elas valessem.
+As quatro foram confirmadas em 2027-01-01.
 
 1. Um ciclo pode começar com a PR de outro ainda aberta.
 2. O board faz merge sozinho na branch do ciclo.
@@ -127,11 +127,14 @@ Branch:
       para ela.
 - [ ] Um ciclo com uma tarefa só não cria branch de ciclo e abre a PR direto para a `main`. O que conta é o número de
       tarefas no começo do ciclo.
+- [ ] Um ciclo com duas ou mais tarefas só começa se a pessoa que o criou tiver um runner local online e atualizado. Sem
+      ele, "Começar agora" fica indisponível com o motivo, e "Entrar na fila" continua valendo. O ciclo de uma tarefa
+      não tem essa exigência.
 
 Integração de cada tarefa:
 
-- [ ] Ao chegar à etapa de PR, a tarefa abre uma PR pequena apontando para a branch do ciclo. O comando da etapa roda
-      como hoje, e depois a tarefa entra na fila de integração do ciclo.
+- [ ] Ao passar na etapa anterior à de PR, a tarefa entra na etapa de PR e abre uma PR pequena apontando para
+      a branch do ciclo. O comando da etapa roda como hoje, e depois a tarefa entra na fila de integração do ciclo.
 - [ ] A fila integra uma tarefa por vez: traz a ponta do ciclo para a branch da tarefa, resolve conflito se houver, roda
       os gates no runner e faz o merge da PR pequena. O agente só abre sessão se houver conflito ou gate vermelho.
 - [ ] O merge vale para o commit que os gates mediram. Se a branch da tarefa ou a do ciclo mudou nesse meio tempo, a
@@ -142,6 +145,9 @@ Integração de cada tarefa:
       integradas sem gate.
 - [ ] Se o conflito não se resolve ou os gates falham, a tarefa sai do ciclo com a branch guardada e o motivo no card.
       As outras seguem, ou o ciclo para, conforme a opção "o que fazer se uma falhar".
+- [ ] Se o runner local cair no meio do ciclo, a integração espera na fila, a tela diz que falta um runner e nenhuma
+      tarefa sai do ciclo por isso. Quando ele volta, a fila continua de onde parou. O mesmo vale para os gates do fim do
+      ciclo.
 - [ ] A tarefa integrada fica na coluna de PR com o selo "Integrada no ciclo" e vai para Concluído quando a PR do ciclo
       entra na `main`.
 
@@ -149,11 +155,17 @@ PR do ciclo:
 
 - [ ] Quando a última tarefa sai da fila, o board traz a `main` para a branch do ciclo, resolve conflitos, repete os
       gates e abre uma PR para a `main`. Ela abre como rascunho ou pronta conforme a configuração da etapa de PR.
+- [ ] Num ciclo "até Testando", as tarefas são integradas do mesmo jeito, com PR pequena e merge na branch do ciclo. O
+      ciclo termina sem a PR para a `main`, e a tela dele oferece "Abrir PR" e "Descartar". "Abrir PR" faz o passo
+      acima: traz a `main`, resolve conflitos, repete os gates e abre a PR.
 - [ ] A descrição lista cada tarefa integrada (nome, card, resumo, PR pequena, sha), as que saíram e por quê, as
       pendências de infraestrutura e as decisões tomadas sem você.
 - [ ] A tela do ciclo mostra a PR com estado, checks, conflito e o botão de merge, com as exigências e o papel que as
       outras PRs pedem. O merge é manual e só com commit de merge.
 - [ ] Conflito e CI vermelho da PR do ciclo disparam o agente na branch do ciclo, com os limites que hoje valem por PR.
+- [ ] Comentário de review na PR do ciclo dispara o comando `onPrComment` na branch do ciclo, com o limite por hora de
+      `maxPrCommentRunsPerHour`. Comentário acima do limite ou durante outra execução fica guardado, como nas PRs de
+      card. Sem `onPrComment` no `board.yml`, nada dispara.
 - [ ] O CI deste repositório roda só em PRs para `main` e `production`. O `kit/README.md` diz como fazer o mesmo nos
       outros.
 - [ ] Sem nenhuma tarefa integrada, não há PR e o board apaga a branch do ciclo.
@@ -172,13 +184,15 @@ PR do ciclo:
 ### Parte 3. Ciclos simultâneos
 
 - [ ] Dois ou três ciclos rodam ao mesmo tempo no board, cada um com branch, fila de integração e PR próprias. Um ciclo
-      com a PR aberta já não ocupa um desses lugares.
+      com a PR aberta, ou terminado em Testando, já não ocupa um desses lugares.
 - [ ] Ao criar, a pessoa escolhe "Começar agora" (padrão) ou "Entrar na fila". Com três ciclos rodando, só a fila fica
       disponível.
 - [ ] Um ciclo na fila começa sozinho quando nenhum outro está rodando, por ordem de chegada. Dá para iniciá-lo na hora
       enquanto houver lugar.
-- [ ] O ciclo agendado começa na hora se houver lugar e entra na fila se não houver. Ele continua sem começar se o
-      agendamento anterior ainda estiver ativo.
+- [ ] Um ciclo na fila que precisa de runner local e não tem espera por ele, com o motivo na tela, e não segura os que
+      estão atrás.
+- [ ] O ciclo agendado começa na hora se houver lugar e runner local online. Se faltar um dos dois, entra na fila. Ele
+      continua sem começar se o agendamento anterior ainda estiver ativo.
 - [ ] Os runners online alternam entre os ciclos ao pegar trabalho. Se alguém reordenou a fila de runners à mão, vale a
       ordem da pessoa.
 - [ ] Uma tarefa fica num ciclo só.
@@ -192,8 +206,9 @@ PR do ciclo:
 
 ### Parte 4. Retirar e reverter uma tarefa
 
-- [ ] Com a PR do ciclo aberta, "Retirar do ciclo" reverte o merge daquela tarefa na branch do ciclo
-      (`git revert -m 1`), roda os gates e atualiza a descrição da PR. O card volta para Tarefas.
+- [ ] Enquanto o ciclo não entra na `main`, com ou sem PR aberta, "Retirar do ciclo" reverte o merge daquela
+      tarefa na branch do ciclo (`git revert -m 1`), roda os gates no runner local e atualiza a descrição da PR, se
+      houver. O card volta para Tarefas.
 - [ ] Com o ciclo já na `main`, "Reverter entrega" cria uma branch a partir da `main` com o revert daquele sha e abre uma
       PR só dele. O merge é manual, e o card segue em Concluído com o selo "Revertida", como nas outras entregas.
 - [ ] Antes de confirmar, o board lista as tarefas que dependem da retirada e as que mudaram os mesmos arquivos.
@@ -206,9 +221,10 @@ PR do ciclo:
 
 Tarefa que saiu do ciclo carrega commits das anteriores:
 
-- [ ] Enquanto a PR do ciclo está aberta, ela pode voltar ao ciclo.
+- [ ] Enquanto o ciclo não entra na `main` nem é descartado, ela pode voltar a ele.
 - [ ] Depois do merge, ela segue sozinha, com a `main` como base.
-- [ ] Se o ciclo for abandonado, o board leva só os commits dela para uma branch nova a partir da `main`.
+- [ ] Se o ciclo for descartado, o board leva só os commits dela para uma branch nova a partir da `main`. O mesmo vale
+      para as tarefas já integradas, que voltam para Tarefas.
 
 ### Fora do corte
 
@@ -237,7 +253,7 @@ Tarefa que saiu do ciclo carrega commits das anteriores:
 
 As sessões na nuvem recebem `baseBranch` no disparo (`packages/kanban-contract/src/scheduledTask.ts:52`), então a branch
 da tarefa pode nascer da branch do ciclo também ali. A integração não pode: ela precisa de gates medidos, e quem mede é o
-runner local.
+runner local. Daí a exigência de um runner local nos ciclos com branch.
 
 ## Riscos e trade-offs
 
@@ -247,6 +263,12 @@ runner local.
   PR do ciclo, com várias tarefas juntas, e a origem fica mais difícil de achar.
 - Os gates rodam uma vez por tarefa na integração e outra no fim, além das que as etapas já rodam. Com um gate longo, a
   fila de integração vira o gargalo do ciclo. O `/analyze` mede a duração aqui.
+- O ciclo agendado de duas ou mais tarefas deixa de rodar com o computador desligado, o que a nuvem permite hoje. Ele
+  espera na fila até o runner voltar e, enquanto espera, os próximos horários do agendamento não criam outro ciclo.
+- Um ciclo "até Testando" pode ficar sem PR por muito tempo. As tarefas dele seguem fora da `main`, e as de outros ciclos
+  que dependem delas ou declaram os mesmos arquivos esperam ou voltam para Tarefas.
+- As correções que o agente faz na PR do ciclo (conflito, CI, comentário) não pertencem a nenhuma tarefa. Retirar ou
+  reverter uma tarefa não desfaz essas correções, e o revert pode conflitar com elas.
 - Trocar uma trava única por várias põe em risco a garantia de disparo único. Os testes precisam cobrir dois ciclos
   avançando juntos e um ciclo terminando enquanto outro começa.
 - `contends_on` é declarado à mão. Dois ciclos podem mexer no mesmo arquivo sem o board saber. O conflito aparece na PR
@@ -270,6 +292,9 @@ Pontos do GitHub que o `/analyze` confirma na documentação antes de fechar o p
 - A segunda tarefa usa código criado pela primeira, sem a `main` ter mudado.
 - Uma tarefa que altera `.claude/settings.json` não muda o que a tarefa seguinte do ciclo pode rodar.
 - Uma tarefa com gate vermelho sai do ciclo, e a PR abre com as outras.
+- Um ciclo "até Testando" termina com as tarefas na branch do ciclo e nenhuma PR para a `main`. "Abrir PR" cria a PR.
+- Desligar o runner local no meio do ciclo deixa a integração em espera. Ao religar, o ciclo termina sem perder tarefa.
+- Um comentário de review na PR do ciclo gera um commit na branch do ciclo.
 - Dois ciclos criados com "Começar agora" rodam juntos, e pausar um não para o outro.
 - Dois ciclos em que cada um tem uma tarefa que depende do outro terminam, e as duas tarefas voltam para Tarefas.
 - Retirar a tarefa do meio de um ciclo de três deixa a PR com as outras duas e os gates verdes.
@@ -278,7 +303,14 @@ Pontos do GitHub que o `/analyze` confirma na documentação antes de fechar o p
 
 ## Decisões desta spec
 
-O pedido não cobria estes pontos. Valem como escrito aqui, salvo objeção:
+Respondidas pela pessoa em 2027-01-01:
+
+- As quatro premissas valem.
+- "Até Testando", num ciclo com branch, integra as tarefas e não abre a PR. Ela sai por um botão na tela do ciclo.
+- Ciclo com duas ou mais tarefas exige runner local online para começar e espera se ele cair.
+- Comentário de review na PR do ciclo dispara o agente na branch do ciclo.
+
+O pedido não cobria os pontos abaixo. Valem como escrito aqui, salvo objeção:
 
 - Fim da fila automática: um ciclo que a pessoa pôs na fila espera não haver nenhum rodando. Começar assim que sobra um
   dos três lugares anularia a escolha.
@@ -288,16 +320,7 @@ O pedido não cobria estes pontos. Valem como escrito aqui, salvo objeção:
 - A tarefa integrada fica na coluna de PR, sem coluna nova: as colunas vêm do `board.yml`.
 - A branch do ciclo mergeada segue a configuração do GitHub sobre apagar branches. O board só apaga a de um ciclo sem
   tarefa integrada ou descartado.
-
-## Perguntas em aberto
-
-1. As quatro premissas valem? **Recomendação:** sim, as quatro. Dependem dela: "Premissas", a parte 1 (merge automático e
-   ciclo de uma tarefa) e a parte 3 (limite, padrão e PR aberta fora da conta).
-2. O que faz a opção "até onde vai: Testando" num ciclo com branch? **Recomendação:** integrar as tarefas ao passarem em
-   Testando e não abrir a PR, que sai por um botão na tela do ciclo. Dependem dela: "Integração de cada tarefa" e "PR do
-   ciclo".
-3. O que acontece sem runner local online, já que a nuvem não mede gates? **Recomendação:** exigir um runner local para
-   começar um ciclo com duas ou mais tarefas e, se ele cair no meio, esperar. Dependem dela: "Integração de cada tarefa"
-   e o ciclo agendado, na parte 3.
-4. Comentário de review na PR do ciclo dispara o agente, como nas PRs de card? **Recomendação:** sim, na branch do ciclo
-   e com o mesmo limite por hora. Depende dela: "PR do ciclo".
+- Num ciclo "até Testando", a tarefa integrada também vai para a coluna de PR, porque a PR pequena dela já foi aberta e
+  mergeada. Assim a integração segue um caminho só nas duas opções.
+- O runner local que conta é o de quem criou o ciclo, como nas execuções de hoje. No ciclo agendado, é o de quem criou o
+  agendamento.
