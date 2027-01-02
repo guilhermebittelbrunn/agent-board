@@ -259,6 +259,8 @@ export const sharedUtilsTranslations = {
             CYCLE_ITEM_NOT_FOUND: "Esta tarefa não está neste ciclo.",
             CYCLE_ITEM_STARTED: "Esta tarefa já começou a rodar.",
             CYCLE_ITEM_LEFT: "Esta tarefa já saiu da fila deste ciclo.",
+            CYCLE_FINISH_FAILED:
+                "O ciclo terminou, mas a branch não passou na verificação final.",
             CYCLE_ITEM_CONFLICT:
                 "O conflito com a branch do ciclo não foi resolvido.",
             CYCLE_ITEM_GATE_FAILED:
