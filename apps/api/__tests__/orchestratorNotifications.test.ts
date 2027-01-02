@@ -14,6 +14,9 @@ const {
     notifyDiscoveryFinishedMock: vi.fn(),
 }));
 
+vi.mock("@/(shared)/repositories/cycle.repository", () => ({
+    cycleRepository: {},
+}));
 vi.mock("@/(shared)/lib/board-notifications", () => ({
     notifyStageResult: (...args: unknown[]) => notifyStageResultMock(...args),
     notifyDiscoveryFinished: (...args: unknown[]) =>

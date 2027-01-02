@@ -1,4 +1,6 @@
 import {
+    type CycleWorkResult,
+    cycleWorkResultSchema,
     type RunnerFinishInput,
     type RunnerHeartbeatInput,
     type RunnerRegisterInput,
@@ -34,3 +36,6 @@ export const parseRunnerHeartbeat = (
 
 export const parseRunnerFinish = (body: unknown): Parsed<RunnerFinishInput> =>
     parseWith(runnerFinishSchema, body);
+
+export const parseCycleWorkResult = (body: unknown): Parsed<CycleWorkResult> =>
+    parseWith(cycleWorkResultSchema, body);

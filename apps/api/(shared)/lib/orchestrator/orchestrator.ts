@@ -57,6 +57,7 @@ import {
     runRepository,
 } from "@/(shared)/repositories/run.repository";
 import { onCycleItemSettled } from "./cycle";
+import { endCycleRun } from "./cycle-work";
 import {
     deadlineFor,
     findExpired,
@@ -488,6 +489,15 @@ export function endRun(input: {
             outcome,
             endReason,
             summary: null,
+            now,
+        });
+    }
+    if (run.kind === "cycle") {
+        return endCycleRun({
+            board,
+            runId: run.id,
+            outcome,
+            endReason,
             now,
         });
     }

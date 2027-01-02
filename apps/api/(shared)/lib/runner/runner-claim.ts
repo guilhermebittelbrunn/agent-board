@@ -197,6 +197,8 @@ export function findUnclaimed(
             run.status === "running" &&
             run.executor === "local" &&
             run.runnerId === null &&
+            // A run of a cycle waits for its creator's runner with no time limit.
+            run.kind !== "cycle" &&
             run.startedAt !== null &&
             now.getTime() - claimGraceFrom(run) >= RUNNER_CLAIM_GRACE_MS &&
             !waitsForSlot(run)

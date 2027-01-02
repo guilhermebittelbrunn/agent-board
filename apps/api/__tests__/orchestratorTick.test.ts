@@ -46,6 +46,9 @@ const {
     executorsMock: vi.fn(),
 }));
 
+vi.mock("@/(shared)/repositories/cycle.repository", () => ({
+    cycleRepository: {},
+}));
 vi.mock("@/(shared)/lib/board-notifications", () => ({
     notifyStageResult: vi.fn(),
     notifyDiscoveryFinished: vi.fn(),

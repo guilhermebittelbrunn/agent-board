@@ -71,6 +71,7 @@ import {
 import {
     CYCLE_TABLE,
     type CycleRecord,
+    cycleItemsDocument,
     cycleMapper,
 } from "../mappers/cycle.mapper";
 import {
@@ -859,6 +860,126 @@ class RunRepository extends BaseRepository<RunRecord> {
                 };
             }
         );
+    }
+
+    /**
+     * Queues the run of a cycle's own branch and records it on the cycle, in one transaction.
+     * It starts already running, for the creator's local runner. Answers `null` when the cycle
+     * already has a live run or no branch, so two callers cannot queue two.
+     */
+    async enqueueCycleRun(input: {
+        cycleId: string;
+        run: NewRun;
+        /** The item that leaves the queue to be measured by this run. */
+        measuring: string | null;
+        deadlineMs: number;
+        now: Date;
+    }): Promise<string | null> {
+        const { cycleId, run, measuring, now } = input;
+        const runRef = this.db.collection(this.table).doc();
+        const cycleRef = this.db.collection(CYCLE_TABLE).doc(cycleId);
+        return await this.db.runTransaction(async (transaction) => {
+            const cycle = cycleMapper.toDTO({
+                id: cycleId,
+                ...(await transaction.get(cycleRef)).data(),
+            });
+            if (!cycle.branch || cycle.branch.activeRunId !== null) {
+                return null;
+            }
+            transaction.set(runRef, {
+                ...newRunDocument(run, now),
+                executor: "local",
+                status: "running",
+                startedAt: now,
+                deadlineAt: new Date(now.getTime() + input.deadlineMs),
+            });
+            transaction.update(cycleRef, {
+                "branch.activeRunId": runRef.id,
+                items: cycleItemsDocument(
+                    cycle.items.map((item) =>
+                        item.slug === measuring && item.integration
+                            ? {
+                                  ...item,
+                                  integration: {
+                                      ...item.integration,
+                                      step: "measuring",
+                                  },
+                              }
+                            : item
+                    )
+                ),
+                updatedAt: now,
+            });
+            bumpBoardInTransaction(transaction, this.db, run.boardId, {
+                now,
+                activeRuns: 1,
+            });
+            return runRef.id;
+        });
+    }
+
+    /**
+     * Closes a live run of a cycle and frees the cycle for the next one. A task still being
+     * measured goes back to the queue. A run that is no longer live is left alone.
+     */
+    async settleCycleRun(input: {
+        runId: string;
+        close: RunClose;
+        now: Date;
+    }): Promise<{ ignored: true } | { ignored: false; cycleId: string }> {
+        if (!isUsableDocumentId(input.runId)) {
+            return { ignored: true };
+        }
+        const { now } = input;
+        const runRef = this.db.collection(this.table).doc(input.runId);
+        return await this.db.runTransaction(async (transaction) => {
+            const runData = (await transaction.get(runRef)).data();
+            if (!runData || runData.active !== true) {
+                return { ignored: true as const };
+            }
+            const run = this.toDTO(input.runId, runData);
+            const cycleId = run.cycleId ?? "";
+            const cycleRef = this.db.collection(CYCLE_TABLE).doc(cycleId);
+            const cycle = cycleMapper.toDTO({
+                id: cycleId,
+                ...(await transaction.get(cycleRef)).data(),
+            });
+            transaction.update(runRef, {
+                ...input.close,
+                active: false,
+                finishedAt: now,
+                updatedAt: now,
+            });
+            if (cycle.branch?.activeRunId === input.runId) {
+                const measured =
+                    run.cycleWork?.op === "integrate"
+                        ? run.cycleWork.slug
+                        : null;
+                transaction.update(cycleRef, {
+                    "branch.activeRunId": null,
+                    items: cycleItemsDocument(
+                        cycle.items.map((item) =>
+                            item.slug === measured &&
+                            item.integration?.step === "measuring"
+                                ? {
+                                      ...item,
+                                      integration: {
+                                          ...item.integration,
+                                          step: "queued",
+                                      },
+                                  }
+                                : item
+                        )
+                    ),
+                    updatedAt: now,
+                });
+            }
+            bumpBoardInTransaction(transaction, this.db, run.boardId, {
+                now,
+                activeRuns: -1,
+            });
+            return { ignored: false as const, cycleId };
+        });
     }
 
     /**

@@ -473,3 +473,14 @@ describe("claimDeadline", () => {
         expect(moved?.getTime()).toBe(Date.parse(deadlineAt) + TEN_MINUTES_MS);
     });
 });
+
+describe("findUnclaimed and a run of a cycle", () => {
+    it("lets it wait for its runner with no time limit", () => {
+        const run = runFixture({
+            kind: "cycle",
+            startedAt: isoBefore(RUNNER_CLAIM_GRACE_MS * 2),
+        });
+
+        expect(findUnclaimed([run], NOW)).toEqual([]);
+    });
+});

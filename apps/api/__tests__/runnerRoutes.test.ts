@@ -32,7 +32,11 @@ const {
     listPendingCommentsMock,
     tickMock,
     moveClocksMock,
+    findRunMock,
+    onCycleResultMock,
 } = vi.hoisted(() => ({
+    findRunMock: vi.fn(),
+    onCycleResultMock: vi.fn(),
     recordVerifyGateMock: vi.fn(),
     findWithTokenMock: vi.fn(),
     touchMock: vi.fn(),
@@ -77,7 +81,13 @@ vi.mock("@/(shared)/lib/orchestrator/tick-safely", () => ({
 }));
 
 vi.mock("@/(shared)/repositories/run.repository", () => ({
-    runRepository: {},
+    runRepository: {
+        findById: (...args: unknown[]) => findRunMock(...args),
+    },
+}));
+
+vi.mock("@/(shared)/lib/orchestrator/cycle-work", () => ({
+    onCycleWorkResult: (...args: unknown[]) => onCycleResultMock(...args),
 }));
 
 vi.mock("@/(shared)/repositories/runner.repository", () => ({
@@ -113,6 +123,10 @@ const { POST: HEARTBEAT } = await import(
 );
 const { POST: FINISH } = await import(
     "@/app/(routes)/runner/runs/[runId]/finish/route"
+);
+
+const { POST: CYCLE } = await import(
+    "@/app/(routes)/runner/runs/[runId]/cycle/route"
 );
 
 const HEARTBEAT_TURNS = 3;
@@ -161,6 +175,8 @@ beforeEach(() => {
         listPendingCommentsMock,
         tickMock,
         moveClocksMock,
+        findRunMock,
+        onCycleResultMock,
     ]) {
         mock.mockReset();
     }
@@ -1098,5 +1114,46 @@ describe("the verification through the runner routes", () => {
         expect(recordTurnsMock.mock.calls[0]?.[2]).toMatchObject({
             verification: { status: "failed", output: "API_KEY=***" },
         });
+    });
+});
+
+describe("POST /runner/runs/[runId]/cycle", () => {
+    const stale = { status: "stale" };
+    const cycleRun = runFixture({ kind: "cycle", runnerId: "runnerA" });
+
+    beforeEach(() => {
+        findBoardMock.mockResolvedValue({ id: "b1", config });
+        onCycleResultMock.mockResolvedValue({ ignored: false });
+    });
+
+    it("records the result of the runner that holds the run", async () => {
+        findRunMock.mockResolvedValue(cycleRun);
+
+        const response = await CYCLE(request(stale), runParams());
+
+        expect(await response.json()).toEqual({ data: { recorded: true } });
+    });
+
+    it.each([
+        ["another runner's", { ...cycleRun, runnerId: "runnerB" }],
+        ["a card's", { ...cycleRun, kind: "card" }],
+        ["a missing", null],
+    ])("refuses %s run", async (_label, run) => {
+        findRunMock.mockResolvedValue(run);
+
+        const response = await CYCLE(request(stale), runParams());
+
+        expect(await errorCode(response)).toBe("RUNNER_RUN_MISMATCH");
+        expect(onCycleResultMock).not.toHaveBeenCalled();
+    });
+
+    it("refuses a result it cannot read", async () => {
+        const response = await CYCLE(
+            request({ status: "ready", headSha: "abc" }),
+            runParams()
+        );
+
+        expect(response.status).toBe(HTTP_STATUS.BAD_REQUEST);
+        expect(findRunMock).not.toHaveBeenCalled();
     });
 });

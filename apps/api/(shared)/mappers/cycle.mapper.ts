@@ -47,6 +47,8 @@ export type CycleItemRecord = CycleItemState &
         cardId: string;
         title: string;
         removedBy: RunPerson | null;
+        /** The card's branch, recorded when the task joins a cycle with its own branch. */
+        taskBranch?: string | null;
     };
 
 export type CycleQueueChangeRecord = CycleQueueChange & {
@@ -353,7 +355,13 @@ export function toCycleDTO(cycle: CycleRecord): CycleDTO {
         options: cycle.options,
         executorPlan: cycle.executorPlan,
         items: cycle.items.map(
-            ({ cardId: _cardId, removedBy, files: _files, ...item }) => ({
+            ({
+                cardId: _cardId,
+                removedBy,
+                files: _files,
+                taskBranch: _taskBranch,
+                ...item
+            }) => ({
                 ...item,
                 removedByLogin: removedBy?.login ?? null,
             })

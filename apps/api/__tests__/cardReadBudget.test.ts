@@ -54,6 +54,9 @@ const {
     memberStore: { current: null as FakeBoardMemberRepository | null },
 }));
 
+vi.mock("@/(shared)/repositories/cycle.repository", () => ({
+    cycleRepository: {},
+}));
 vi.mock("@/(shared)/lib/orchestrator/release", () => ({
     processReleaseQueue: vi.fn(() => Promise.resolve()),
 }));

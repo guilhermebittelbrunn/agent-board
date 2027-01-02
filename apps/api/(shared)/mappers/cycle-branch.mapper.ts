@@ -62,8 +62,11 @@ function toIntegration(value: unknown): CycleIntegration | null {
 
 export function toItemProgress(
     item: Record<string, unknown>
-): CycleItemProgress {
+): CycleItemProgress & { taskBranch?: string | null } {
     return {
+        ...(textOrNull(item.taskBranch)
+            ? { taskBranch: textOrNull(item.taskBranch) }
+            : {}),
         dependsOn: textList(item.dependsOn),
         files: textList(item.files),
         merges: toMerges(item.merges),

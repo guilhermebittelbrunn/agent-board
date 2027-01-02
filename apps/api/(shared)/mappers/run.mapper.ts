@@ -182,6 +182,7 @@ export type NewRun = Pick<
     | "triggeredBy"
     | "cycleId"
     | "workBase"
+    | "cycleWork"
     | "requestedExecutor"
     | "modelOverride"
     | "verify"

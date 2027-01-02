@@ -11,6 +11,9 @@ const { enqueueMock, findCardMock, findRunMock } = vi.hoisted(() => ({
     findRunMock: vi.fn(),
 }));
 
+vi.mock("@/(shared)/repositories/cycle.repository", () => ({
+    cycleRepository: {},
+}));
 vi.mock("@/(shared)/lib/board-notifications", () => ({}));
 vi.mock("@/(shared)/lib/backlog-audit/backlog-audit-pull-request", () => ({}));
 vi.mock("@/(shared)/lib/card-discard-events", () => ({}));
