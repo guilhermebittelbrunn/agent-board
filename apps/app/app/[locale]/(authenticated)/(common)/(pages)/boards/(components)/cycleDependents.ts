@@ -1,6 +1,7 @@
 import {
     type BoardConfig,
     cycleDependencyWarnings,
+    occupiesCycleSlot,
 } from "@repo/kanban-contract";
 import type { CardDTO, CycleDTO } from "@repo/sdk/src/types";
 
@@ -17,7 +18,7 @@ export function cycleDependents({
     backlog: Pick<BoardConfig["backlog"], "doneStatus">;
 }): string[] {
     const open = cycle.items.filter(
-        (item) => item.status === "pending" || item.status === "running"
+        (item) => item.status === "pending" || occupiesCycleSlot(item.status)
     );
     const dependents = new Set(
         cycleDependencyWarnings({

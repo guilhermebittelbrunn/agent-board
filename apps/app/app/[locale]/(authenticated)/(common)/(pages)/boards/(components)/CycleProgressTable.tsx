@@ -1,6 +1,10 @@
 import { Badge } from "@repo/design-system/components/ui/badge";
 import { cn } from "@repo/design-system/lib/utils";
-import type { CycleItemStatus, StageConfig } from "@repo/kanban-contract";
+import {
+    type CycleItemStatus,
+    occupiesCycleSlot,
+    type StageConfig,
+} from "@repo/kanban-contract";
 import { CheckIcon, GitPullRequestIcon } from "lucide-react";
 import Link from "next/link";
 import type { ComponentProps, ReactNode, Ref } from "react";
@@ -28,12 +32,15 @@ const ITEM_STATUS_VARIANT: Record<
 > = {
     pending: "neutral",
     running: "info",
+    integrating: "info",
+    integrated: "success",
     done: "success",
     waiting_input: "warning",
     failed: "destructive",
     skipped: "neutral",
     stopped: "neutral",
     removed: "neutral",
+    withdrawn: "neutral",
 };
 
 function ProgressCell({
@@ -197,7 +204,7 @@ export function CycleProgressTable({
                                     <Badge
                                         className="mt-1 max-md:whitespace-normal max-md:[overflow-wrap:anywhere]"
                                         dot
-                                        pulse={row.status === "running"}
+                                        pulse={occupiesCycleSlot(row.status)}
                                         variant={
                                             ITEM_STATUS_VARIANT[row.status]
                                         }
