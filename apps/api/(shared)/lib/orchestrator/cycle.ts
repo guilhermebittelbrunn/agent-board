@@ -41,6 +41,7 @@ import { executorContextFor } from "./executor-choice";
 import { chooseStageExecutorMode } from "./executor-mode";
 import { executorRefusal } from "./executor-refusal";
 import {
+    dropCycleBranch,
     pumpBoard,
     stopRun,
     triggerStage,
@@ -335,7 +336,9 @@ async function closeAdvance(
     advanced: { cycle: CycleRecord; ended: boolean },
     now: Date
 ): Promise<void> {
-    if (advanced.cycle.branch) {
+    if (advanced.cycle.branch?.phase === "discarded") {
+        await discardCycleBranch(board, advanced.cycle);
+    } else if (advanced.cycle.branch) {
         await cardRepository.leaveCycleWork(
             advanced.cycle.items
                 .filter(
@@ -358,6 +361,34 @@ async function closeAdvance(
         await applyDecisionChanges(board, advanced.cycle, now);
         await startNextQueued(board, now);
     }
+}
+
+/** Nothing was integrated, so the branch goes away and its tasks go back to the base. */
+async function discardCycleBranch(
+    board: Board,
+    cycle: CycleRecord
+): Promise<void> {
+    const ids = new Set(cycle.items.map((item) => item.cardId));
+    const cards = (await cardRepository.listByBoard(board.id)).filter((card) =>
+        ids.has(card.id)
+    );
+    const removed = await dropCycleBranch(
+        board,
+        cycle.branch?.name ?? "",
+        cards
+    );
+    if (removed) {
+        await cardRepository.leaveCycleWork([...ids], cycle.id, true);
+    }
+}
+
+/** The finished branch reached its pull request, or gave up on it: the cycle is over. */
+export async function onCycleBranchClosed(
+    board: Board,
+    cycle: CycleRecord,
+    now: Date
+): Promise<void> {
+    await closeAdvance(board, { cycle, ended: true }, now);
 }
 
 async function startNextQueued(board: Board, now: Date): Promise<boolean> {
@@ -543,10 +574,14 @@ export async function stopCycle(input: {
                 now,
             });
         }
-        await cardRepository.leaveCycleWork(
-            stopped.cycle.items.map((item) => item.cardId),
-            stopped.cycle.id
-        );
+        if (branch.phase === "discarded") {
+            await discardCycleBranch(board, stopped.cycle);
+        } else {
+            await cardRepository.leaveCycleWork(
+                stopped.cycle.items.map((item) => item.cardId),
+                stopped.cycle.id
+            );
+        }
     }
     if (stopped.wasRunning) {
         await startNextQueued(board, now);

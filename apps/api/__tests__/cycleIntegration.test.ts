@@ -7,12 +7,14 @@ const github = {
     getBranchHead: vi.fn(),
     mergePullRequest: vi.fn(),
 };
-const cycles = { findInBoard: vi.fn() };
-const cards = { findById: vi.fn() };
+const cycles = { findInBoard: vi.fn(), closeBranch: vi.fn() };
+const cards = { findById: vi.fn(), listByBoard: vi.fn() };
 const runs = { settleCycleRun: vi.fn() };
 const advance = vi.fn();
 const trigger = vi.fn();
 const end = vi.fn();
+const closed = vi.fn();
+const openPullRequest = vi.fn();
 
 vi.mock("@/(shared)/lib/github/github-client", () => ({
     getGithubClient: () => github,
@@ -28,6 +30,13 @@ vi.mock("@/(shared)/repositories/run.repository", () => ({
 }));
 vi.mock("@/(shared)/lib/orchestrator/cycle", () => ({
     advanceOnIntegration: advance,
+    onCycleBranchClosed: closed,
+}));
+vi.mock("@/(shared)/lib/pull-request/pull-request-open", () => ({
+    openCyclePullRequest: openPullRequest,
+    fitPullRequestBody: (body: string, footer: string) => body + footer,
+    boardUrlOf: () => null,
+    cardUrlOf: () => null,
 }));
 vi.mock("@/(shared)/lib/orchestrator/cycle-work", () => ({
     close: () => ({}),
@@ -211,5 +220,71 @@ describe("applying what the runner measured", () => {
 
         expect(github.mergePullRequest).not.toHaveBeenCalled();
         expect(end).toHaveBeenCalled();
+    });
+});
+
+describe("the finished branch of a cycle", () => {
+    const finish = (
+        result: Parameters<typeof onCycleWorkResult>[0]["result"]
+    ) =>
+        onCycleWorkResult({
+            board,
+            run: {
+                id: "run",
+                cycleId: "cycle",
+                cycleWork: {
+                    op: "finish",
+                    cycleBranch: "cycle/x",
+                    base: "main",
+                },
+            },
+            result,
+            now: NOW,
+        });
+
+    beforeEach(() => {
+        cycles.findInBoard.mockResolvedValue({
+            id: "cycle",
+            createdAt: NOW.toISOString(),
+            branch: { name: "cycle/x", phase: "finishing", activeRunId: "run" },
+            startedBy: { userId: "u", login: "octo" },
+            items: [
+                { slug: "first", title: "First", status: "integrated" },
+                { slug: "second", title: "Second", status: "failed" },
+            ],
+        });
+        cards.listByBoard.mockResolvedValue([]);
+        cycles.closeBranch.mockResolvedValue({ id: "cycle" });
+    });
+
+    it("opens one pull request for what was integrated", async () => {
+        openPullRequest.mockResolvedValue({ number: PR_NUMBER });
+
+        await finish(ready);
+
+        expect(openPullRequest.mock.calls[0]?.[1]).toMatchObject({
+            head: "cycle/x",
+            title: "Ciclo de 2027-01-02: 1 tarefa(s)",
+        });
+        expect(cycles.closeBranch).toHaveBeenCalledWith(
+            expect.objectContaining({
+                close: {
+                    phase: "pull_request",
+                    pullRequest: { number: PR_NUMBER },
+                },
+            })
+        );
+        expect(closed).toHaveBeenCalled();
+    });
+
+    it("leaves the branch ready with the reason when the checks fail", async () => {
+        await finish({ status: "conflict", files: [] });
+
+        expect(openPullRequest).not.toHaveBeenCalled();
+        expect(cycles.closeBranch).toHaveBeenCalledWith(
+            expect.objectContaining({
+                close: { phase: "ready", code: "CYCLE_FINISH_FAILED" },
+            })
+        );
     });
 });

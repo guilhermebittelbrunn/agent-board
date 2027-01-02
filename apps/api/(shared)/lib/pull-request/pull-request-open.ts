@@ -331,3 +331,84 @@ export async function mergeBaseIntoCycle(
         });
     }
 }
+
+/**
+ * Removes the branch of a cycle that integrated nothing. The pull requests still open against it
+ * move to the configured base first: deleting their base would close them. Answers `false` when
+ * GitHub refused a step, which leaves the branch for the next pass.
+ */
+export async function removeCycleBranch(
+    board: Pick<BoardDTO, "id" | "config" | "repository">,
+    branch: string,
+    cards: readonly Pick<CardRecord, "id" | "pullRequest">[]
+): Promise<boolean> {
+    const client = getGithubClient();
+    if (client === null) {
+        return false;
+    }
+    try {
+        for (const card of cards) {
+            const pullRequest = card.pullRequest;
+            if (
+                pullRequest?.state === "open" &&
+                pullRequest.baseRef === branch
+            ) {
+                await client.updatePullRequest(
+                    board.repository,
+                    pullRequest.number,
+                    { base: board.config.baseBranch }
+                );
+                await cardRepository.updatePullRequest(card.id, (current) =>
+                    current.pullRequest
+                        ? {
+                              pullRequest: {
+                                  ...current.pullRequest,
+                                  baseRef: board.config.baseBranch,
+                              },
+                          }
+                        : null
+                );
+            }
+        }
+        await client.deleteBranchRef(board.repository, branch);
+        return true;
+    } catch {
+        logEvent("github", "cycle-branch-removal-failed", {
+            boardId: board.id,
+        });
+        return false;
+    }
+}
+
+/** The one pull request of a cycle branch; `null` when GitHub would not open or adopt it. */
+export async function openCyclePullRequest(
+    board: Pick<BoardDTO, "id" | "config" | "repository">,
+    input: {
+        head: string;
+        title: string;
+        body: string;
+        draft: boolean;
+        dispatchAs: RunPerson;
+        now: Date;
+    }
+): Promise<CardPullRequest | null> {
+    const client = getGithubClient();
+    if (client === null) {
+        return null;
+    }
+    try {
+        const opened = await openOrAdopt(client, board.repository, {
+            head: input.head,
+            base: board.config.baseBranch,
+            title: input.title,
+            body: input.body,
+            draft: input.draft,
+        });
+        return toCardPullRequest(opened, input.dispatchAs, input.now);
+    } catch {
+        logEvent("github", "cycle-pull-request-open-failed", {
+            boardId: board.id,
+        });
+        return null;
+    }
+}

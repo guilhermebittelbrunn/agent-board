@@ -46,6 +46,7 @@ import {
 import {
     ensurePullRequest,
     mergeBaseIntoCycle,
+    removeCycleBranch,
 } from "@/(shared)/lib/pull-request/pull-request-open";
 import { findLost, findUnclaimed } from "@/(shared)/lib/runner/runner-claim";
 import type { BoardSyncState } from "@/(shared)/mappers/board.mapper";
@@ -517,6 +518,14 @@ export function updateCycleBranch(
     cycle: Pick<CycleRecord, "id" | "branch">
 ): Promise<void> {
     return mergeBaseIntoCycle(board, cycle);
+}
+
+export function dropCycleBranch(
+    board: Board,
+    branch: string,
+    cards: readonly CardRecord[]
+): Promise<boolean> {
+    return removeCycleBranch(board, branch, cards);
 }
 
 /**

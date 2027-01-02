@@ -1,7 +1,10 @@
 import {
+    type CardPullRequest,
     type CycleAdvance,
+    type CycleBranchPhase,
     type CycleQueueChange,
     type CycleState,
+    cycleBranchPhaseAfter,
     cycleBusySlugs,
     holdsCycleLock,
     isCycleActive,
@@ -19,6 +22,7 @@ import {
     CYCLE_TABLE,
     type CycleItemRecord,
     type CycleRecord,
+    cycleBranchDocument,
     cycleItemsDocument,
     cycleMapper,
     cycleQueueChangesDocument,
@@ -92,6 +96,29 @@ function notDrivingRefusal(
               status: HTTP_STATUS.CONFLICT,
           };
 }
+
+const releasedLocks = (boardSnap: DocumentSnapshot, cycleId: string) => ({
+    ...(boardSnap.data()?.runningCycleId === cycleId
+        ? { runningCycleId: null }
+        : {}),
+    ...(boardSnap.data()?.pausedCycleId === cycleId
+        ? { pausedCycleId: null }
+        : {}),
+});
+
+/** `undefined` leaves the stored phase alone. */
+const withPhase = (
+    branch: CycleRecord["branch"],
+    phase: CycleBranchPhase | undefined
+): CycleRecord["branch"] => (branch && phase ? { ...branch, phase } : branch);
+
+const branchPhasePatch = (
+    stored: Pick<CycleRecord, "branch">,
+    phase: CycleBranchPhase | undefined
+) =>
+    phase && stored.branch && phase !== stored.branch.phase
+        ? { "branch.phase": phase }
+        : {};
 
 /**
  * A board runs one cycle at a time. `runningCycleId` on the board document is the lock: the
@@ -257,6 +284,7 @@ class CycleRepository extends BaseRepository<CycleRecord> {
             status: advanced.cycle.status,
             endReason: advanced.cycle.endReason,
             items: cycleItemsDocument(advanced.cycle.items),
+            ...branchPhasePatch(stored, advanced.cycle.branch?.phase),
             ...(queueChanges
                 ? { queueChanges: cycleQueueChangesDocument(queueChanges) }
                 : {}),
@@ -280,6 +308,7 @@ class CycleRepository extends BaseRepository<CycleRecord> {
             cycle: {
                 ...stored,
                 ...advanced.cycle,
+                branch: withPhase(stored.branch, advanced.cycle.branch?.phase),
                 ...(queueChanges ? { queueChanges } : {}),
                 finishedAt: advanced.ended
                     ? now.toISOString()
@@ -386,6 +415,68 @@ class CycleRepository extends BaseRepository<CycleRecord> {
         });
     }
 
+    /**
+     * Ends the finishing of a cycle branch: with its pull request open, or ready with the reason it
+     * could not be. Answers `null` when the branch is no longer finishing, so a repeat writes nothing.
+     */
+    async closeBranch(input: {
+        cycleId: string;
+        close:
+            | { phase: "pull_request"; pullRequest: CardPullRequest }
+            | { phase: "ready"; code: string };
+        now: Date;
+    }): Promise<CycleRecord | null> {
+        if (!isUsableDocumentId(input.cycleId)) {
+            return null;
+        }
+        const { now, close } = input;
+        const cycleRef = this.db.collection(this.table).doc(input.cycleId);
+        return await this.db.runTransaction(async (transaction) => {
+            const stored = this.live(await transaction.get(cycleRef));
+            if (stored?.branch?.phase !== "finishing") {
+                return null;
+            }
+            const boardSnap = await transaction.get(
+                this.boardRef(stored.boardId)
+            );
+            const error =
+                close.phase === "ready"
+                    ? { code: close.code, at: now.toISOString(), slugs: [] }
+                    : null;
+            const branch = {
+                ...stored.branch,
+                phase: close.phase,
+                error,
+                pullRequest:
+                    close.phase === "pull_request"
+                        ? close.pullRequest
+                        : stored.branch.pullRequest,
+            };
+            const stopped = stored.status === "stopped";
+            transaction.update(cycleRef, {
+                branch: cycleBranchDocument(branch),
+                status: stopped ? "stopped" : "finished",
+                endReason: stopped ? stored.endReason : "completed",
+                pausedAt: null,
+                pausedBy: null,
+                finishedAt: now,
+                updatedAt: now,
+            });
+            bumpBoardInTransaction(transaction, this.db, stored.boardId, {
+                now,
+                extra: releasedLocks(boardSnap, stored.id),
+            });
+            return {
+                ...stored,
+                branch,
+                status: stopped ? ("stopped" as const) : ("finished" as const),
+                endReason: stopped ? stored.endReason : ("completed" as const),
+                finishedAt: now.toISOString(),
+                updatedAt: now.toISOString(),
+            };
+        });
+    }
+
     /** Pausing a running cycle: its items finish the stage, nothing new starts. */
     async pause(input: {
         boardId: string;
@@ -485,7 +576,13 @@ class CycleRepository extends BaseRepository<CycleRecord> {
                     };
                 }
                 const items = stopCycleItems(stored.items, now.toISOString());
+                const phase = cycleBranchPhaseAfter({
+                    ...stored,
+                    status: "stopped",
+                    items,
+                });
                 transaction.update(cycleRef, {
+                    ...branchPhasePatch(stored, phase ?? undefined),
                     pausedAt: null,
                     pausedBy: null,
                     status: "stopped",
@@ -497,20 +594,14 @@ class CycleRepository extends BaseRepository<CycleRecord> {
                 });
                 bumpBoardInTransaction(transaction, this.db, input.boardId, {
                     now,
-                    extra: {
-                        ...(boardSnap.data()?.runningCycleId === stored.id
-                            ? { runningCycleId: null }
-                            : {}),
-                        ...(boardSnap.data()?.pausedCycleId === stored.id
-                            ? { pausedCycleId: null }
-                            : {}),
-                    },
+                    extra: releasedLocks(boardSnap, stored.id),
                 });
                 return {
                     ok: true,
                     wasRunning: isCycleDriving(stored.status),
                     cycle: {
                         ...stored,
+                        branch: withPhase(stored.branch, phase ?? undefined),
                         status: "stopped",
                         endReason: "stopped",
                         stoppedBy: input.by,

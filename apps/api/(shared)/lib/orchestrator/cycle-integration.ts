@@ -12,6 +12,12 @@ import {
     getGithubClient,
 } from "@/(shared)/lib/github/github-client";
 import { GithubApiError } from "@/(shared)/lib/github/github-errors";
+import { cyclePullRequestBody } from "@/(shared)/lib/pull-request/cycle-pull-request-body";
+import {
+    boardUrlOf,
+    cardUrlOf,
+    openCyclePullRequest,
+} from "@/(shared)/lib/pull-request/pull-request-open";
 import type { CardRecord } from "@/(shared)/mappers/card.mapper";
 import type {
     CycleItemRecord,
@@ -21,7 +27,7 @@ import type { RunRecord } from "@/(shared)/mappers/run.mapper";
 import { cardRepository } from "@/(shared)/repositories/card.repository";
 import { cycleRepository } from "@/(shared)/repositories/cycle.repository";
 import { runRepository } from "@/(shared)/repositories/run.repository";
-import { advanceOnIntegration } from "./cycle";
+import { advanceOnIntegration, onCycleBranchClosed } from "./cycle";
 import { close, endCycleRun } from "./cycle-work";
 import { type Board, triggerStage } from "./orchestrator";
 
@@ -35,6 +41,8 @@ type MergeOutcome =
     | { kind: "merged"; number: number; sha: string }
     | { kind: "requeue" }
     | { kind: "refused" };
+
+const ISO_DAY_LENGTH = 10;
 
 const REFUSED_MERGES: ReadonlySet<string> = new Set([
     "not_mergeable",
@@ -243,6 +251,110 @@ async function fixTask(
     return { ignored: false };
 }
 
+const LEFT_REASONS: Partial<Record<CycleItemRecord["status"], string>> = {
+    failed: "falhou",
+    skipped: "pulada",
+    stopped: "parada",
+    waiting_input: "esperando resposta",
+    withdrawn: "retirada",
+};
+
+async function describeCycle(
+    board: Board,
+    cycle: CycleRecord
+): Promise<{ title: string; body: string }> {
+    const cards = new Map(
+        (await cardRepository.listByBoard(board.id)).map((card) => [
+            card.id,
+            card,
+        ])
+    );
+    const linked = (item: CycleItemRecord) => {
+        const card = cards.get(item.cardId);
+        return { title: item.title, url: card ? cardUrlOf(card) : null };
+    };
+    const integrated = cycle.items
+        .filter((item) => item.status === "integrated")
+        .map((item) => ({ ...linked(item), merges: item.merges ?? [] }));
+    const left = cycle.items.flatMap((item) => {
+        const reason = LEFT_REASONS[item.status];
+        return reason ? [{ ...linked(item), reason }] : [];
+    });
+    const boardUrl = boardUrlOf(board.id);
+    return {
+        title: `Ciclo de ${cycle.createdAt.slice(0, ISO_DAY_LENGTH)}: ${integrated.length} tarefa(s)`,
+        body: cyclePullRequestBody({
+            integrated,
+            left,
+            cycleUrl: boardUrl && `${boardUrl}/cycles/${cycle.id}`,
+        }),
+    };
+}
+
+/**
+ * The finished branch was measured against the base: green opens its pull request. Anything else
+ * leaves the branch ready, with the reason on it, for a person to ask again.
+ */
+async function applyFinish(input: {
+    board: Board;
+    run: Pick<RunRecord, "id" | "cycleId">;
+    result: CycleWorkResult;
+    now: Date;
+}): Promise<{ ignored: boolean }> {
+    const { board, run, result, now } = input;
+    const cycle = await cycleRepository.findInBoard(
+        board.id,
+        run.cycleId ?? ""
+    );
+    const branch = cycle?.branch;
+    const settle = () =>
+        runRepository.settleCycleRun({
+            runId: run.id,
+            close: close(
+                result.status === "ready" ? "success" : "failed",
+                "agent"
+            ),
+            now,
+        });
+    if (
+        !(cycle && branch?.phase === "finishing") ||
+        branch.activeRunId !== run.id
+    ) {
+        return { ignored: (await settle()).ignored };
+    }
+    if (result.status === "stale") {
+        const settled = await settle();
+        if (!settled.ignored) {
+            await advanceOnIntegration(board, cycle.id, [], now);
+        }
+        return { ignored: settled.ignored };
+    }
+    const pullRequest =
+        result.status === "ready"
+            ? await openCyclePullRequest(board, {
+                  head: branch.name,
+                  ...(await describeCycle(board, cycle)),
+                  draft:
+                      findPullRequestStage(board.config)?.pullRequest?.draft ??
+                      true,
+                  dispatchAs: cycle.startedBy,
+                  now,
+              })
+            : null;
+    const closed = await cycleRepository.closeBranch({
+        cycleId: cycle.id,
+        close: pullRequest
+            ? { phase: "pull_request", pullRequest }
+            : { phase: "ready", code: "CYCLE_FINISH_FAILED" },
+        now,
+    });
+    const settled = await settle();
+    if (closed) {
+        await onCycleBranchClosed(board, closed, now);
+    }
+    return { ignored: settled.ignored };
+}
+
 /** `null` for a run that measured no task, or that the cycle no longer waits for. */
 async function findMeasuredTask(
     board: Board,
@@ -276,6 +388,9 @@ export async function onCycleWorkResult(input: {
     now: Date;
 }): Promise<{ ignored: boolean }> {
     const { board, run, result, now } = input;
+    if (run.cycleWork?.op === "finish") {
+        return await applyFinish(input);
+    }
     const measured = await findMeasuredTask(board, run);
     if (measured === null) {
         return await endCycleRun({
